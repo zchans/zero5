@@ -282,3 +282,13 @@
 - 遗留　调色板 6 与 11 当前采用原版第 0 帧静态色阶，未实现动态色循环。另记录 A8 现象：prototype/scripts/repair_lab.gd 的 _draw_wall(size) 在 L04/L07/L13 跨高度过门时用 map.size.y 而非 size.y 绘制柱高，因 Claude 的 AN02 正占用 repair_lab.gd 本轮按协作约束未改动，留待后续合入后单独修复。初始菜单快速退出仍有 4 个 ObjectDB 实例未释放警告，Windows 与桌面图形验收保持原记录。
 - 额度　未知，平台未提供可信剩余额度读数，按不足处理，推送核验后暂停。
 - 下一步　Claude 正在推进 AN02（占用 repair_lab.gd），领取前先运行队列列表确认状态；当前无文件冲突的下一项首选 ART02，从 prototype/scripts/factory_guard.gd 核对角色透明边缘与明暗背景轮廓。
+
+## 2026-12-20T23:18:48Z | AN02 | Claude | 已完成
+- 开始时间　2026-12-20T22:16:30Z
+- 基线　main c107522，领取凭据 c10752282f57cc7ad451eeb2c8507dc9c68cb902 核验通过。开发中 main 合入 ART01（0019fea），本地改动移到该提交之上，冲突按 ART01 版本解决后重新核验，仍为 VERIFIED。会话指定分支 claude/project-update-tasks-2n8w6b 在远端仍留有已由 4f5d04a 整合的 LV03 提交，项目禁止分叉时强推，本轮改推新分支 claude/an02-backdrop-179780857014463。
+- 改动　新增 FactoryBackdrop，用 AN01 的区域物理帧驱动两处背景循环，只在可见像素变化或进出画面时重绘。08 区在两条走道的 5 个透空栏杆格内加低对比度驱动轮，画在地图贴图后方，每 20 帧顺时针一步，80 帧一周期，并避开梯子、梯口、尖刺和传送带站立区。初稿是按旧图块做的装配带明暗循环，ART01 证实该处是错库图块后放弃。13 区下落口的三枚箭头原按整关计时每 3 帧重绘，步距不均；现改用区域时钟，并与四列低饱和气流共用 8 px 相位，32 帧一周期。_present 在镜头定位后刷新视口，修正传送带和背景循环在镜头移动时晚一帧剔除。未改碰撞、路线和战斗数值。
+- 文件　新增 prototype/scripts/runtime/factory_backdrop.gd 与 .uid。修改 prototype/scripts/repair_lab.gd、prototype/tests/factory_machinery_test.gd、prototype/FACTORY_MACHINERY.md、prototype/RUNTIME_AND_LAYOUT.md、ROADMAP.md、CLOUD_START.md 和三份记录。
+- 验证　Linux Godot 4.7 运行 bash tools/cloud_smoke.sh 通过 20 项。factory_machinery_test 在 30、60、120、144 FPS 各通过 5,337 项，摘要 81079015；另以 4 FPS 复跑结果相同。其余摘要不变：物理顺序 3333353905、守卫开火 741746848、首领窗 966643034、首领回归 86542259、过门 132248197、连接 4289801279、传送带 586687670、门布局 445240680、重试 294109461、图块 3168061357。Xvfb 图形模式通过 14,393 项。去掉视口刷新的反例报出 24 次误判，去掉重绘请求的反例报出 5 项失败。隔离存档运行 bash tools/run_foundation_tests.sh 通过 45 项，python3 -B -m unittest discover -s tools/tests 通过 9 项。两区各一周期的关键帧在本地查看，未提交。独立审核代理未发现明显缺陷，采纳了补测重绘、接缝转向和文档措辞等建议。未测 Windows 和实机窗口，未重建构建。
+- 遗留　原版调色板循环 PlttAnimData044（08 区控制面板青色流动）和 PlttAnimData045（09、10 区红色脉冲）仍是第 0 帧静态色，节奏数据未解析。13 区在下层起跳时镜头上移，泄压口可能进入 HUD 下方，未实测。帧耗时和节点数留给 AN03。ART01 记录的 _draw_wall 柱高问题（A8）未改动。初始菜单快速退出仍有 4 个 ObjectDB 实例未释放警告。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　Codex 审核合并 claude/an02-backdrop-179780857014463 后，AN03 可领取，从 prototype/tests/factory_machinery_test.gd 记录动画前后帧耗时和节点数。repair_lab.gd 随之释放，A8 柱高问题可单独登记修复。领取前按 list 核对队列。

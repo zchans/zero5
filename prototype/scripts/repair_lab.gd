@@ -4,6 +4,7 @@ const Map := preload("res://scripts/runtime/factory_map.gd")
 const Passage := preload("res://scripts/runtime/factory_passage.gd")
 const UI := preload("res://scripts/ui_style.gd")
 const Hellbat := preload("res://scripts/factory_hellbat.gd")
+const Backdrop := preload("res://scripts/runtime/factory_backdrop.gd")
 const PADS := {
 	1:[[304,256,48],[526,112,52]],
 	2:[[334,192,60]],
@@ -25,6 +26,7 @@ var player: FeelPlayer
 var boss: Hellbat
 var world: Node2D
 var machinery: Node2D
+var backdrop := Backdrop.new(-1)
 var passage: Passage
 var door_art := Passage.Door.new()
 var belt_ticks := 0
@@ -99,6 +101,16 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 	scenery.texture = ImageTexture.create_from_image(map.image)
 	scenery.centered = false
 	world.add_child(scenery)
+	# Zone loops run on belt_ticks. The 08 wheels draw behind the map image, so
+	# opaque tiles always cover them; the 13 vent draws with the machinery.
+	backdrop = Backdrop.new(zone)
+	if backdrop.kind == Backdrop.Kind.WHEELS:
+		var rear := Node2D.new()
+		rear.show_behind_parent = true
+		# Bind the loop itself, so this layer keeps the state it was made with.
+		rear.draw.connect(_draw_wheels.bind(rear, backdrop))
+		scenery.add_child(rear)
+		backdrop.canvas = rear
 	map.build(world)
 	passage = Passage.new()
 	passage.setup(zone, Map.ZONES[zone], map.size.x, from_x, door_art)
@@ -107,6 +119,7 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 	machinery = Node2D.new()
 	machinery.draw.connect(_draw_machinery.bind(scenery.texture))
 	world.add_child(machinery)
+	if backdrop.kind == Backdrop.Kind.VENT: backdrop.canvas = machinery
 	for spec in PADS.get(zone,[]):
 		var pad := OneWayPlatform.new()
 		pad.position = Vector2(spec[0],spec[1]+3)
@@ -173,7 +186,6 @@ func _physics_process(_delta: float) -> void:
 		_door_step()
 		return
 	belt_ticks += 1
-	if elapsed % 3 == 0 and zone == 12: machinery.queue_redraw()
 	var feet := player.position+Vector2(0,15)
 	var panning := passage.arrival > 0 and passage.pan_distance > 0
 	passage.update_gate(feet, _locked())
@@ -344,11 +356,14 @@ func _present() -> void:
 		if layer != 2: pos.x = maxf(pos.x,360)
 	if door_phase != Door2D.SCROLL:
 		camera.position = _camera_target(pos)
-	if not map.belts.is_empty():
-		var view := Rect2(camera.get_screen_center_position() - Vector2(120,80), Vector2(240,160))
-		for belt in map.belts:
-			if belt.advance(belt_ticks, view):
-				machinery.queue_redraw()
+	# Cull belts and loops against this frame's view, not the last one.
+	camera.force_update_scroll()
+	var view := Rect2(camera.get_screen_center_position() - Vector2(120,80), Vector2(240,160))
+	for belt in map.belts:
+		if belt.advance(belt_ticks, view):
+			machinery.queue_redraw()
+	if backdrop.advance(belt_ticks, view):
+		backdrop.canvas.queue_redraw()
 	hud.queue_redraw()
 
 func _draw() -> void:
@@ -368,6 +383,9 @@ func _draw_wall(size: Vector2i) -> void:
 			draw_rect(Rect2(x+4,y,36,28),Color("1c2c40"))
 			draw_rect(Rect2(x+6,y+2,12,2),Color("395565"))
 
+func _draw_wheels(target: CanvasItem, loop: Backdrop) -> void:
+	loop.draw_wheels(target)
+
 func _draw_machinery(atlas: Texture2D) -> void:
 	for belt in map.belts:
 		belt.draw(machinery, atlas)
@@ -378,10 +396,7 @@ func _draw_machinery(atlas: Texture2D) -> void:
 			for dx in [0,36]:
 				machinery.draw_rect(Rect2(rim+Vector2(dx,-6),Vector2(4,6)),UI.EDGE)
 				machinery.draw_rect(Rect2(rim+Vector2(dx,-6),Vector2(4,2)),UI.ACCENT)
-		for i in 3:
-			var point := Vector2(202,126+i*8+(elapsed/4)%8)
-			machinery.draw_line(point-Vector2(5,4),point,UI.ACCENT,2)
-			machinery.draw_line(point+Vector2(5,-4),point,UI.ACCENT,2)
+		backdrop.draw_vent(machinery)
 
 func _tip() -> String:
 	if passage.near_exit:
