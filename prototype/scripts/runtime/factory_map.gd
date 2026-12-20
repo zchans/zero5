@@ -13,8 +13,10 @@ const SPIKE := 17
 const WEST := 0x2001
 const EAST := 0x4001
 
-# Matrices are our traversal layout, not a recovered stage script.
-# Rows run top to bottom. Zero denotes unused space, never a warp destination.
+# Each matrix is a block of the original terrain chunk map, except that the
+# pressure room stacks 49 above 50 where the original has 50 on top. Rows run
+# top to bottom. Zero marks a null, filler or pit chunk, never a warp
+# destination. Evidence: FACTORY_CONNECTIONS.md, tests/factory_connection_test.gd.
 const ZONES := [
 	["装卸廊", [[0,8,9],[0,7,6],[3,4,5]], Vector2(32,448), Vector2(692,144)],
 	["冲压段", [[0,0,13],[10,11,12]], Vector2(48,224), Vector2(688,80)],

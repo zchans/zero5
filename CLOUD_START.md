@@ -8,7 +8,7 @@
 bash tools/cloud_smoke.sh
 ```
 
-脚本使用 Python 3 标准库恢复两处素材和 Linux 版 Godot 4.7 Stable，不需联网下载。接着导入 `prototype/project.godot`，运行十七项快速测试，包括三条路线、[二维门拼接过场](prototype/FACTORY_PASSAGES.md#二维门拼接过场)、[房间连接](prototype/FACTORY_PASSAGES.md)、[传送带动画](prototype/FACTORY_MACHINERY.md)、[首领战](prototype/FACTORY_BOSS_WINDOWS.md)、[守卫开火](prototype/FACTORY_GUARD_FIRE.md)和物理顺序的四档帧率回放。详见[运行和关卡标准](prototype/RUNTIME_AND_LAYOUT.md)。需要 Bash、timeout、grep 和能够运行 Godot 的系统库。已指定 `GODOT_BIN` 时会使用该引擎，只恢复素材。
+脚本使用 Python 3 标准库恢复两处素材和 Linux 版 Godot 4.7 Stable，不需联网下载。接着导入 `prototype/project.godot`，运行十八项快速测试，包括三条路线、[二维门拼接过场](prototype/FACTORY_PASSAGES.md#二维门拼接过场)、[房间连接](prototype/FACTORY_PASSAGES.md)、[原始连接核对](prototype/FACTORY_CONNECTIONS.md)、[传送带动画](prototype/FACTORY_MACHINERY.md)、[首领战](prototype/FACTORY_BOSS_WINDOWS.md)、[守卫开火](prototype/FACTORY_GUARD_FIRE.md)和物理顺序的四档帧率回放。详见[运行和关卡标准](prototype/RUNTIME_AND_LAYOUT.md)。需要 Bash、timeout、grep 和能够运行 Godot 的系统库。已指定 `GODOT_BIN` 时会使用该引擎，只恢复素材。
 
 单独恢复和执行完整测试可用以下命令。测试过程会读写游戏存档，建议使用临时数据目录。
 

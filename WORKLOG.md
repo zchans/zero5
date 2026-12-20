@@ -241,3 +241,13 @@
 - 遗留　B 标沿用项目固定值，未确认原作首领登场充能帧。图形脚本快速退出时曾出现音频资源释放提示，停止测试音效并留出退出时间后专项通过，AUD01 仍待单独验收。未测 Windows，未更新 ZIP。
 - 额度　未知，平台未提供可信账号剩余额度，按不足处理，完成推送后暂停。
 - 下一步　LV03 先在 prototype/scripts/runtime/factory_map.gd 核查 03–19 屏开口与梯口，整理连接证据，预计需逐屏对照与过门复测。
+
+## 2026-12-20T09:01:10Z | LV03 | Claude | 已完成
+- 开始时间　2026-12-20T08:30:54Z
+- 基线　main f490156，领取凭据 f4901567ae4b4b433d3007592daeede2db5907f0 核验通过。会话指定工作分支 claude/project-update-tasks-2n8w6b，作用等同领取输出的 agent/Claude-LV03-f4901567。收尾前快进到 main 76f2b0a（AI03 claim Gemini）并再次核验。
+- 改动　只读取社区逆向仓库固定提交 2a28700e 中修理工厂的地形排布表 sChunkMap1、镜头滚动类型 sScreenBehavior 和刷点表，结合本地 screen 与 metatile_attr 逐条核对拼缝。51 屏在原版镜头可见区各有唯一位置，14 区为原版排布的整块截取，泄压室 49、50 上下颠倒。区内 40 处相邻有 39 处确定、1 处改编。14 处区间连接两端都是原版相邻屏，六道门与原版二维门刷点重合，镜头也在这六处切换。另记回收井出口方向、拆区重建、门色、装卸廊镜头边界、坑底等效、首领区上方、可破坏地板、赛博空间门和图块集差异。未改玩法。
+- 文件　新增 prototype/FACTORY_CONNECTIONS.md 连接核对表，prototype/tests/factory_connection_test.gd 及 UID，登记到 tools/cloud_smoke.sh。更新 factory_map.gd 的 ZONES 注释，FACTORY_PASSAGES.md、RUNTIME_AND_LAYOUT.md、ROADMAP.md、AGENTS.md、CLOUD_START.md 和三份记录。
+- 验证　Linux Godot 4.7 运行 bash tools/cloud_smoke.sh 通过 18 项，四档回放摘要与改动前相同。新测试 84 项检查 0 失败，摘要 4101999071，六个反例均被报告。把记录表改错的临时副本按预期失败，副本已删除。隔离存档 bash tools/run_foundation_tests.sh 通过 43 项，python3 -B -m unittest discover -s tools/tests 通过 9 项。文档本地链接、锚点和表格列数检查通过。未改打包、素材和画面，未跑图形模式和 PCK 构建，未测 Windows。
+- 遗留　原版事件和检查点在 update.c 的汇编里，未解析。门参数 2、属性 0x801 和可破坏地板的触发来源未核实。逆向仓库没有提交进本项目，取证命令写在核对表里。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　主 Agent 审核合并后，决定是否登记泄压室恢复原顺序和灰色竖门换图，并依 spawn.c 刷点表重新判断 REF01 的阻塞条件。队列下一项按 list 重新领取，当前首个候选为 AN02，从 prototype/scripts/repair_lab.gd 的 _draw_machinery 开始。
