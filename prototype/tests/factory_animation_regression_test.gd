@@ -181,6 +181,15 @@ func _crossing(z: int) -> void:
 			await physics_frame
 			guard += 1
 			_check(stage.belt_ticks == 0 and _in_step(_shown(), z + 1, 0, _speeds()), label + " moved during %d" % stage.door_phase)
+			if guard != 5: continue
+			# The pause menu can open while the camera crosses the seam.
+			paused = true
+			await physics_frame
+			var held_door := [stage.door_phase, stage.door_tick, stage.belt_ticks, stage.player.position]
+			await _wait(10)
+			_check(stage.door_phase == Phase.SCROLL and held_door == [stage.door_phase, stage.door_tick, stage.belt_ticks, stage.player.position], label + " door moved while paused")
+			paused = false
+		_mix(guard)
 		_check(stage.old_world == null and stage.door_phase == Phase.NONE, label + " door did not finish")
 	# No jump when control returns: one step per tick from zero.
 	for tick in range(1, 4):
@@ -225,6 +234,7 @@ func _pauses() -> void:
 			_check(stage.belt_ticks - last == 1, "Z%02d resume step %d" % [zone + 1, stage.belt_ticks - last])
 			_check(_in_step(_shown(), zone, stage.belt_ticks, speeds), "Z%02d resume phase" % (zone + 1))
 			last = stage.belt_ticks
+		for value: int in _shown(): _mix(value)
 		print("ANIMATION pause Z%02d draws=%s" % [zone + 1, draws])
 
 # A real death, or the retry key, until the stage has built the next player.

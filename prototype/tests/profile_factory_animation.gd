@@ -21,7 +21,7 @@ class Freezer extends Node:
 		stage.belt_ticks = 0
 
 var stage: Node
-# Two belt cycles per segment. Short segments in many rotated rounds spread any
+# Two full 80-tick cycles of belts and wheels per segment. Short segments in many rotated rounds spread any
 # drift of the machine over all three modes.
 var rounds := 12
 var frames := 160
@@ -40,6 +40,7 @@ func _run() -> void:
 		if arg.begins_with("rounds="): rounds = int(arg.substr(7))
 		if arg.begins_with("frames="): frames = int(arg.substr(7))
 	headless = DisplayServer.get_name() == "headless"
+	if headless: print("ANIMATION PROFILE headless: script cost only, nothing is rendered")
 	Engine.max_fps = 0
 	viewport_rid = root.get_viewport_rid()
 	rendering.viewport_set_measure_render_time(viewport_rid, true)
@@ -162,6 +163,7 @@ func _report(args: PackedStringArray) -> void:
 			if mode == "on":
 				row["median_redraw_frames_ms"] = _pct(_split(iv, c["rd"], true), 50)
 				row["median_plain_frames_ms"] = _pct(_split(iv, c["rd"], false), 50)
+			# Shows that the 60 FPS project cap was off.
 			for v in iv: fast += int(v < 16.0)
 			entry[mode] = row
 			print("ANIMATION PROFILE Z%02d %-6s n=%d med=%.3f p95=%.3f p99=%.3f mean=%.3f max=%.3f rd/s=%.1f calls=%.1f nodes=%d/%d/%d" % [zone[0] + 1, mode, row["n"], row["median_ms"], row["p95_ms"], row["p99_ms"], row["mean_ms"], row["max_ms"], row["redraws_per_s"], row["draw_calls_mean"], c["nodes"]["object_nodes"], c["nodes"]["world"], c["nodes"]["orphans"]])

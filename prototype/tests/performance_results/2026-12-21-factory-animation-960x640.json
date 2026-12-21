@@ -1,0 +1,482 @@
+{
+	"meta": {
+		"adapter": "llvmpipe (LLVM 20.1.2, 256 bits)",
+		"cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+		"cpu_count": 4,
+		"display_driver": "X11",
+		"frames_under_16ms": 14110,
+		"godot": "4.7-stable (official)",
+		"max_fps": 0,
+		"render_time_measured": true,
+		"rendering_method": "gl_compatibility",
+		"rounds": 6,
+		"samples_per_segment": 160,
+		"warmup_frames": 30,
+		"window": [
+			960,
+			640
+		]
+	},
+	"zones": {
+		"zone08": {
+			"frozen": {
+				"draw_calls_mean": 18.0,
+				"max_ms": 19.934,
+				"mean_ms": 12.815334375,
+				"median_ms": 12.752,
+				"n": 960,
+				"nodes": {
+					"object_nodes": 252,
+					"orphans": 0,
+					"world": 231
+				},
+				"p95_ms": 16.137,
+				"p99_ms": 17.314,
+				"redraws_per_s": 0.0,
+				"render_cpu_ms_mean": 4.51943333055824,
+				"render_gpu_ms_mean": 9.70305417925119,
+				"round_medians_ms": [
+					13.265,
+					13.784,
+					13.201,
+					11.912,
+					12.589,
+					11.127
+				],
+				"ticks_not_one_frame": 0
+			},
+			"off": {
+				"draw_calls_mean": 12.0,
+				"max_ms": 17.135,
+				"mean_ms": 11.58419375,
+				"median_ms": 11.55,
+				"n": 960,
+				"nodes": {
+					"object_nodes": 251,
+					"orphans": 0,
+					"world": 230
+				},
+				"p95_ms": 13.92,
+				"p99_ms": 15.38,
+				"redraws_per_s": 0.0,
+				"render_cpu_ms_mean": 3.99519583185514,
+				"render_gpu_ms_mean": 8.63095832963785,
+				"round_medians_ms": [
+					12.05,
+					11.54,
+					11.563,
+					11.654,
+					12.269,
+					9.921
+				],
+				"ticks_not_one_frame": 0
+			},
+			"on": {
+				"draw_calls_mean": 18.0,
+				"max_ms": 22.294,
+				"mean_ms": 13.221603125,
+				"median_ms": 13.18,
+				"median_plain_frames_ms": 13.171,
+				"median_redraw_frames_ms": 13.181,
+				"n": 960,
+				"nodes": {
+					"object_nodes": 252,
+					"orphans": 0,
+					"world": 231
+				},
+				"p95_ms": 16.358,
+				"p99_ms": 17.763,
+				"redraws_per_s": 39.0,
+				"render_cpu_ms_mean": 4.37774375552932,
+				"render_gpu_ms_mean": 9.87364062219858,
+				"round_medians_ms": [
+					13.695,
+					12.442,
+					13.236,
+					14.028,
+					13.926,
+					11.03
+				],
+				"ticks_not_one_frame": 0
+			},
+			"on_minus_frozen": {
+				"max_ms": 2.116,
+				"median_ms": 0.0350000000000001,
+				"min_ms": -1.342
+			},
+			"on_minus_off": {
+				"max_ms": 2.374,
+				"median_ms": 1.645,
+				"min_ms": 0.902000000000001
+			}
+		},
+		"zone09": {
+			"frozen": {
+				"draw_calls_mean": 17.0,
+				"max_ms": 19.135,
+				"mean_ms": 12.0367072916667,
+				"median_ms": 11.843,
+				"n": 960,
+				"nodes": {
+					"object_nodes": 130,
+					"orphans": 0,
+					"world": 109
+				},
+				"p95_ms": 14.96,
+				"p99_ms": 16.821,
+				"redraws_per_s": 0.0,
+				"render_cpu_ms_mean": 4.16234062581013,
+				"render_gpu_ms_mean": 8.97518959095081,
+				"round_medians_ms": [
+					11.693,
+					12.191,
+					12.052,
+					11.605,
+					13.096,
+					10.569
+				],
+				"ticks_not_one_frame": 0
+			},
+			"off": {
+				"draw_calls_mean": 11.0,
+				"max_ms": 21.167,
+				"mean_ms": 11.292675,
+				"median_ms": 11.307,
+				"n": 960,
+				"nodes": {
+					"object_nodes": 130,
+					"orphans": 0,
+					"world": 109
+				},
+				"p95_ms": 14.073,
+				"p99_ms": 15.881,
+				"redraws_per_s": 0.0,
+				"render_cpu_ms_mean": 3.90611250561972,
+				"render_gpu_ms_mean": 8.43038647323847,
+				"round_medians_ms": [
+					11.691,
+					9.246,
+					12.347,
+					11.231,
+					12.045,
+					10.206
+				],
+				"ticks_not_one_frame": 0
+			},
+			"on": {
+				"draw_calls_mean": 17.0,
+				"max_ms": 27.272,
+				"mean_ms": 11.9161572916667,
+				"median_ms": 11.913,
+				"median_plain_frames_ms": 11.811,
+				"median_redraw_frames_ms": 11.963,
+				"n": 960,
+				"nodes": {
+					"object_nodes": 130,
+					"orphans": 0,
+					"world": 109
+				},
+				"p95_ms": 14.834,
+				"p99_ms": 16.008,
+				"redraws_per_s": 36.0,
+				"render_cpu_ms_mean": 4.06590729914606,
+				"render_gpu_ms_mean": 8.79292499572039,
+				"round_medians_ms": [
+					11.592,
+					9.02,
+					12.73,
+					12.702,
+					12.278,
+					11.536
+				],
+				"ticks_not_one_frame": 0
+			},
+			"on_minus_frozen": {
+				"max_ms": 1.097,
+				"median_ms": -0.100999999999999,
+				"min_ms": -3.171
+			},
+			"on_minus_off": {
+				"max_ms": 1.471,
+				"median_ms": 0.233000000000001,
+				"min_ms": -0.226000000000001
+			}
+		},
+		"zone10": {
+			"frozen": {
+				"draw_calls_mean": 14.0,
+				"max_ms": 27.032,
+				"mean_ms": 12.224753125,
+				"median_ms": 12.146,
+				"n": 960,
+				"nodes": {
+					"object_nodes": 202,
+					"orphans": 0,
+					"world": 181
+				},
+				"p95_ms": 15.694,
+				"p99_ms": 17.717,
+				"redraws_per_s": 0.0,
+				"render_cpu_ms_mean": 4.18073854763061,
+				"render_gpu_ms_mean": 9.12065208206574,
+				"round_medians_ms": [
+					12.577,
+					12.241,
+					12.226,
+					12.897,
+					12.529,
+					9.812
+				],
+				"ticks_not_one_frame": 0
+			},
+			"off": {
+				"draw_calls_mean": 10.0,
+				"max_ms": 20.136,
+				"mean_ms": 11.1159520833333,
+				"median_ms": 11.043,
+				"n": 960,
+				"nodes": {
+					"object_nodes": 202,
+					"orphans": 0,
+					"world": 181
+				},
+				"p95_ms": 13.813,
+				"p99_ms": 15.783,
+				"redraws_per_s": 0.0,
+				"render_cpu_ms_mean": 3.77112916254749,
+				"render_gpu_ms_mean": 8.15458958297968,
+				"round_medians_ms": [
+					11.636,
+					10.624,
+					11.749,
+					10.885,
+					11.286,
+					9.418
+				],
+				"ticks_not_one_frame": 0
+			},
+			"on": {
+				"draw_calls_mean": 14.0,
+				"max_ms": 18.309,
+				"mean_ms": 12.202134375,
+				"median_ms": 12.202,
+				"median_plain_frames_ms": 12.082,
+				"median_redraw_frames_ms": 12.303,
+				"n": 960,
+				"nodes": {
+					"object_nodes": 202,
+					"orphans": 0,
+					"world": 181
+				},
+				"p95_ms": 15.282,
+				"p99_ms": 16.732,
+				"redraws_per_s": 36.0,
+				"render_cpu_ms_mean": 4.19099687884251,
+				"render_gpu_ms_mean": 9.15437500923872,
+				"round_medians_ms": [
+					10.495,
+					13.214,
+					12.894,
+					12.352,
+					12.908,
+					10.463
+				],
+				"ticks_not_one_frame": 0
+			},
+			"on_minus_frozen": {
+				"max_ms": 0.973000000000001,
+				"median_ms": 0.379,
+				"min_ms": -2.082
+			},
+			"on_minus_off": {
+				"max_ms": 2.59,
+				"median_ms": 1.145,
+				"min_ms": -1.141
+			}
+		},
+		"zone11": {
+			"frozen": {
+				"draw_calls_mean": 11.0,
+				"max_ms": 18.18,
+				"mean_ms": 11.9957083333333,
+				"median_ms": 11.971,
+				"n": 960,
+				"nodes": {
+					"object_nodes": 167,
+					"orphans": 0,
+					"world": 146
+				},
+				"p95_ms": 15.3,
+				"p99_ms": 17.133,
+				"redraws_per_s": 0.0,
+				"render_cpu_ms_mean": 4.13481770961856,
+				"render_gpu_ms_mean": 8.9487593755126,
+				"round_medians_ms": [
+					11.304,
+					13.019,
+					10.695,
+					13.197,
+					10.841,
+					12.401
+				],
+				"ticks_not_one_frame": 0
+			},
+			"off": {
+				"draw_calls_mean": 11.0,
+				"max_ms": 18.579,
+				"mean_ms": 11.1862552083333,
+				"median_ms": 11.12,
+				"n": 960,
+				"nodes": {
+					"object_nodes": 167,
+					"orphans": 0,
+					"world": 146
+				},
+				"p95_ms": 14.021,
+				"p99_ms": 15.771,
+				"redraws_per_s": 0.0,
+				"render_cpu_ms_mean": 3.96016249687721,
+				"render_gpu_ms_mean": 8.45715208550294,
+				"round_medians_ms": [
+					11.805,
+					11.543,
+					11.341,
+					10.919,
+					11.135,
+					9.103
+				],
+				"ticks_not_one_frame": 0
+			},
+			"on": {
+				"draw_calls_mean": 11.0,
+				"max_ms": 17.432,
+				"mean_ms": 11.573003125,
+				"median_ms": 11.656,
+				"median_plain_frames_ms": 11.656,
+				"median_redraw_frames_ms": 0.0,
+				"n": 960,
+				"nodes": {
+					"object_nodes": 167,
+					"orphans": 0,
+					"world": 146
+				},
+				"p95_ms": 14.749,
+				"p99_ms": 16.186,
+				"redraws_per_s": 0.0,
+				"render_cpu_ms_mean": 3.9309927143467,
+				"render_gpu_ms_mean": 8.72306979546944,
+				"round_medians_ms": [
+					13.005,
+					12.904,
+					9.512,
+					11.756,
+					11.81,
+					9.702
+				],
+				"ticks_not_one_frame": 0
+			},
+			"on_minus_frozen": {
+				"max_ms": 1.701,
+				"median_ms": -1.183,
+				"min_ms": -2.699
+			},
+			"on_minus_off": {
+				"max_ms": 1.361,
+				"median_ms": 0.675000000000001,
+				"min_ms": -1.829
+			}
+		},
+		"zone13": {
+			"frozen": {
+				"draw_calls_mean": 13.0,
+				"max_ms": 17.775,
+				"mean_ms": 10.7948177083333,
+				"median_ms": 10.971,
+				"n": 960,
+				"nodes": {
+					"object_nodes": 121,
+					"orphans": 0,
+					"world": 100
+				},
+				"p95_ms": 13.655,
+				"p99_ms": 15.957,
+				"redraws_per_s": 0.0,
+				"render_cpu_ms_mean": 3.73623645842696,
+				"render_gpu_ms_mean": 8.05358645717303,
+				"round_medians_ms": [
+					9.363,
+					10.825,
+					11.272,
+					11.593,
+					11.974,
+					8.3
+				],
+				"ticks_not_one_frame": 0
+			},
+			"off": {
+				"draw_calls_mean": 12.0,
+				"max_ms": 18.956,
+				"mean_ms": 10.425390625,
+				"median_ms": 10.443,
+				"n": 960,
+				"nodes": {
+					"object_nodes": 121,
+					"orphans": 0,
+					"world": 100
+				},
+				"p95_ms": 12.855,
+				"p99_ms": 14.502,
+				"redraws_per_s": 0.0,
+				"render_cpu_ms_mean": 3.73554792214806,
+				"render_gpu_ms_mean": 7.77091666112343,
+				"round_medians_ms": [
+					10.677,
+					9.179,
+					11.165,
+					11.155,
+					10.841,
+					8.454
+				],
+				"ticks_not_one_frame": 0
+			},
+			"on": {
+				"draw_calls_mean": 13.0,
+				"max_ms": 17.501,
+				"mean_ms": 11.55803125,
+				"median_ms": 11.519,
+				"median_plain_frames_ms": 11.468,
+				"median_redraw_frames_ms": 11.623,
+				"n": 960,
+				"nodes": {
+					"object_nodes": 121,
+					"orphans": 0,
+					"world": 100
+				},
+				"p95_ms": 14.232,
+				"p99_ms": 16.096,
+				"redraws_per_s": 15.0,
+				"render_cpu_ms_mean": 3.9473510408774,
+				"render_gpu_ms_mean": 8.58748854299386,
+				"round_medians_ms": [
+					11.873,
+					12.582,
+					10.828,
+					11.417,
+					11.904,
+					9.791
+				],
+				"ticks_not_one_frame": 0
+			},
+			"on_minus_frozen": {
+				"max_ms": 2.51,
+				"median_ms": -0.0700000000000003,
+				"min_ms": -0.444000000000001
+			},
+			"on_minus_off": {
+				"max_ms": 3.403,
+				"median_ms": 1.063,
+				"min_ms": -0.337
+			}
+		}
+	}
+}

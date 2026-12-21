@@ -312,3 +312,13 @@
 - 遗留　范围外项保持原状并登记核对表：预烘焙共享库 assets_local/rmz3_classic_enemies/（feel_lab.gd 与 ferric_slice.gd 使用）因离线工具未去索引 0 黑底留有黑框与躯干缺口；rmz_classic_enemy.gd 第 151 行开火仍固定播放 submotion 0 未串联 1、2；非工厂的 foundry_boar.gd 全局蓝键存在机身内部误抠。初始菜单快速退出仍有 4 个 ObjectDB 实例未释放提示，Windows 与桌面图形验收保持原记录。
 - 额度　未知，平台未提供可信剩余额度读数，按不足处理，推送核验后暂停。
 - 下一步　领取前运行队列列表确认最新状态；当前队列首选 AN03，从 prototype/tests/factory_machinery_test.gd 记录动画前后帧耗时和节点数，并复测四档回放、连续切区和 15 区通关。
+
+## 2026-12-21T20:36:27Z | AN03 | Claude | 已完成
+- 开始时间　2026-12-21T20:00:06Z
+- 基线　main 84be9c0，领取凭据 84be9c0f114330dcc5903d05e808d887dacdff55 核验通过，收尾前合入 main 6fe0ff5（LV01 claim Gemini）并再次核验，仍为 VERIFIED。会话指定分支 claude/project-update-tasks-2n8w6b 在远端仍停在已由 4f5d04a 整合的 LV03 提交，项目禁止分叉时强推，本轮推送到 claude/an03-perf-179788321431714。
+- 改动　只加测试、采样脚本和记录，未改动画与关卡代码，未发现需要修复的缺陷。新回归测试用独立公式核对 08、09、10、13 区的带面、驱动轮和泄压口，覆盖连续回放、一小时后的时钟、15 区反复进出、六处实际过区、过门途中暂停、普通暂停、真实死亡和手动重试，并比较节点、对象与孤立节点数。采样脚本在同一构建内交替比较动画开、冻结、关三种状态，另设无动画的 11 区作对照。
+- 文件　新增 prototype/tests/factory_animation_regression_test.gd、prototype/tests/profile_factory_animation.gd 及两份 .uid，prototype/tests/performance_results/ 下两份 2026-12-21 汇总。tools/cloud_smoke.sh 与 tools/run_foundation_tests.sh 登记新测试。更新 prototype/FACTORY_MACHINERY.md、PERFORMANCE.md、RUNTIME_AND_LAYOUT.md、AGENTS.md、CLOUD_START.md、ROADMAP.md 和三份记录。
+- 验证　Linux Godot 4.7 运行 bash tools/cloud_smoke.sh 通过 22 项。新测试在 30、60、120、144 FPS 各通过 3,973 项，摘要 421653073，另以 4 FPS 复跑相同；九种改坏的副本均被检出。原有摘要不变：机械 81079015、过门 132248197、重试 294109461、传送带 586687670、物理顺序 3333353905、守卫开火 741746848、首领窗 966643034、首领回归 86542259，15 区通关通过。隔离存档 bash tools/run_foundation_tests.sh 通过 47 项，python3 -B -m unittest discover -s tools/tests 通过 9 项，bash tools/build_playtest.sh check 通过双包并拒绝三份反例。Xvfb 图形专项通过 14,405 项。Xvfb 与 llvmpipe 原生 240 × 160 每格 1,920 帧，动画开相对关的中位数在 08、09、10 区增加 0.67、0.31、0.38 ms，13 区 0.02 ms，对照区 −0.04 ms；P95 见性能记录。AN01 合入前后节点数相同，AN02 仅 08 区多 1 个。未测实体显卡、Windows 和真实显示器，未重建预构建包。
+- 遗留　默认 960 × 640 窗口的软件渲染噪声较大，只有 08 区增量稳定可见，P95 为 16.36 ms，实机余量需另测。落地后的玩家和进程内首次死亡各多留一个对象，不随重试增长，具体类型未查明。图形模式退出时仍提示 2 个资源未释放，归 AUD01。调色板 044、045 的循环节奏仍未核实。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　Codex 审核合并 claude/an03-perf-179788321431714。LV01 已由 Gemini 领取（6fe0ff5，已合入本分支），其余 P1 待领取项或与它共用 repair_lab.gd，或需要 Windows，队列暂无可领项。LV01 收尾后按 list 核对，预计首选 LV02，从 prototype/scripts/repair_lab.gd 的 _present 检查 02 区走落和 10 区四次下穿的镜头。
