@@ -69,7 +69,7 @@
 
 ## 可直接分给其他 AI 的工作
 
-- **关卡 AI** 按 [QA02 风险清单](prototype/FACTORY_JUMP_AUDIT.md)与 [LV01 实测](prototype/FACTORY_JUMP_AUDIT.md#lv01-低顶尖刺与坑道起跳容错实测)按队列推进 LV02（检查 02 区走落、08 区装配线与 10 区回收井镜头）。LV03 的[原始连接核对](prototype/FACTORY_CONNECTIONS.md)列出泄压室顺序、回收井出口、门色和装卸廊镜头等改编项，需要改路线时由主 Agent 另行登记。
+- **关卡 AI** 按 [QA02 风险清单](prototype/FACTORY_JUMP_AUDIT.md)与 [LV01 实测](prototype/FACTORY_JUMP_AUDIT.md#lv01-低顶尖刺与坑道起跳容错实测)复测新路线。镜头规则见 [LV02](prototype/FACTORY_JUMP_AUDIT.md#lv02-上下梯与长下落镜头)。LV03 的[原始连接核对](prototype/FACTORY_CONNECTIONS.md)列出泄压室顺序、回收井出口、门色和装卸廊镜头等改编项，需要改路线时由主 Agent 另行登记。
 - **工程 AI** 在有 Windows 实机的环境做 OPS02，对照源码版与快照版的启动入口。
 - **性能 AI** 按队列领取 PERF01，先用外部测试脚本采样，不与关卡 AI 同改场景控制器。可沿用 [AN03 的采样方法](prototype/PERFORMANCE.md#工厂背景动画耗时2026-12-21)。
 
