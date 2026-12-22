@@ -1,0 +1,254 @@
+{ "compressionlevel":-1,
+ "height":10,
+ "infinite":true,
+ "layers":[
+        {
+         "class":"room",
+         "id":1,
+         "layers":[
+                {
+                 "chunks":[
+                        {
+                         "data":[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                         "height":16,
+                         "width":16,
+                         "x":0,
+                         "y":0
+                        }, 
+                        {
+                         "data":[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0,
+                            0, 0, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 0, 0,
+                            0, 0, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 0, 0,
+                            0, 0, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 0, 0,
+                            2, 2, 4, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                         "height":16,
+                         "width":16,
+                         "x":16,
+                         "y":0
+                        }],
+                 "class":"terrain",
+                 "height":16,
+                 "id":2,
+                 "name":"\u5730\u5f62",
+                 "opacity":1,
+                 "startx":0,
+                 "starty":0,
+                 "type":"tilelayer",
+                 "visible":true,
+                 "width":32,
+                 "x":0,
+                 "y":0
+                }, 
+                {
+                 "class":"objects",
+                 "color":"#ffd23f",
+                 "draworder":"topdown",
+                 "id":3,
+                 "name":"\u5bf9\u8c61",
+                 "objects":[
+                        {
+                         "height":0,
+                         "id":1,
+                         "name":"\u51fa\u751f\u70b9",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"start"
+                                }],
+                         "rotation":0,
+                         "type":"player_start",
+                         "visible":true,
+                         "width":0,
+                         "x":40,
+                         "y":144
+                        }, 
+                        {
+                         "height":6,
+                         "id":2,
+                         "name":"\u8e0f\u677f 1",
+                         "opacity":1,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"pad-1"
+                                }],
+                         "rotation":0,
+                         "type":"pad",
+                         "visible":true,
+                         "width":40,
+                         "x":220,
+                         "y":112
+                        }, 
+                        {
+                         "height":0,
+                         "id":3,
+                         "name":"\u5b88\u536b A",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"guard-a"
+                                }],
+                         "rotation":0,
+                         "type":"guard",
+                         "visible":true,
+                         "width":0,
+                         "x":168,
+                         "y":144
+                        }, 
+                        {
+                         "height":0,
+                         "id":4,
+                         "name":"\u5b88\u536b B",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"cooldown",
+                                 "type":"int",
+                                 "value":90
+                                }, 
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"guard-b"
+                                }, 
+                                {
+                                 "name":"patrol",
+                                 "type":"float",
+                                 "value":8
+                                }],
+                         "rotation":0,
+                         "type":"guard",
+                         "visible":true,
+                         "width":0,
+                         "x":432,
+                         "y":80
+                        }],
+                 "opacity":1,
+                 "type":"objectgroup",
+                 "visible":true,
+                 "x":0,
+                 "y":0
+                }, 
+                {
+                 "class":"links",
+                 "color":"#4dffb8",
+                 "draworder":"topdown",
+                 "id":4,
+                 "name":"\u8fde\u63a5",
+                 "objects":[
+                        {
+                         "height":0,
+                         "id":5,
+                         "name":"\u51fa\u53e3",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"exit"
+                                }],
+                         "rotation":0,
+                         "type":"exit",
+                         "visible":true,
+                         "width":0,
+                         "x":464,
+                         "y":80
+                        }],
+                 "opacity":1,
+                 "type":"objectgroup",
+                 "visible":true,
+                 "x":0,
+                 "y":0
+                }],
+         "name":"\u8d77\u6b65\u573a",
+         "offsetx":96,
+         "offsety":64,
+         "opacity":1,
+         "properties":[
+                {
+                 "name":"height",
+                 "type":"int",
+                 "value":160
+                }, 
+                {
+                 "name":"id",
+                 "type":"string",
+                 "value":"intro"
+                }, 
+                {
+                 "name":"width",
+                 "type":"int",
+                 "value":480
+                }],
+         "type":"group",
+         "visible":true,
+         "x":0,
+         "y":0
+        }],
+ "nextlayerid":5,
+ "nextobjectid":6,
+ "orientation":"orthogonal",
+ "properties":[
+        {
+         "name":"level_id",
+         "type":"string",
+         "value":"demo"
+        }, 
+        {
+         "name":"name",
+         "type":"string",
+         "value":"\u4e24\u5c4f\u793a\u4f8b"
+        }, 
+        {
+         "name":"schema_version",
+         "type":"int",
+         "value":1
+        }],
+ "renderorder":"right-down",
+ "tiledversion":"1.12.2",
+ "tileheight":16,
+ "tilesets":[
+        {
+         "firstgid":1,
+         "source":"greybox.tsj"
+        }],
+ "tilewidth":16,
+ "type":"map",
+ "version":"1.10",
+ "width":30
+}

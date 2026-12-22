@@ -1,0 +1,124 @@
+{
+  "level": {"schema_version": 1, "level_id": "demo", "name": "两屏示例"},
+  "room": {
+    "id": "intro",
+    "name": "起步场",
+    "offset": [96, 64],
+    "size_px": [480, 160],
+    "size_cells": [30, 10],
+    "screens": [2, 1]
+  },
+  "layer_names": {"terrain": "地形", "objects": "对象", "links": "连接"},
+  "terrain": {
+    "kind": "solid",
+    "cell_px": 16,
+    "solid_cells": 78,
+    "runs": [[5, 18, 29], [6, 18, 29], [7, 18, 29], [8, 18, 29], [9, 0, 29]],
+    "rects_room": [[288, 80, 192, 64], [0, 144, 480, 16]],
+    "rects_canvas": [[384, 144, 192, 64], [96, 208, 480, 16]]
+  },
+  "objects": [
+    {
+      "id": "intro.exit",
+      "kind": "exit",
+      "name": "出口",
+      "room": [464, 80],
+      "canvas": [560, 144],
+      "properties": {"style": "hall", "target": ""},
+      "defaults": ["style", "target"],
+      "runtime": {"foot": [464, 80]}
+    },
+    {
+      "id": "intro.guard-a",
+      "kind": "guard",
+      "name": "守卫 A",
+      "room": [168, 144],
+      "canvas": [264, 208],
+      "properties": {"template": "factory_guard", "patrol": 12, "cooldown": 75},
+      "defaults": ["cooldown", "patrol", "template"],
+      "runtime": {"foot": [168, 144]}
+    },
+    {
+      "id": "intro.guard-b",
+      "kind": "guard",
+      "name": "守卫 B",
+      "room": [432, 80],
+      "canvas": [528, 144],
+      "properties": {"template": "factory_guard", "patrol": 8, "cooldown": 90},
+      "defaults": ["template"],
+      "runtime": {"foot": [432, 80]}
+    },
+    {
+      "id": "intro.pad-1",
+      "kind": "pad",
+      "name": "踏板 1",
+      "room": [220, 112],
+      "canvas": [316, 176],
+      "size": [40, 6],
+      "properties": {},
+      "defaults": [],
+      "runtime": {"node_centre": [240, 115], "pad": [240, 112, 40]}
+    },
+    {
+      "id": "intro.start",
+      "kind": "player_start",
+      "name": "出生点",
+      "room": [40, 144],
+      "canvas": [136, 208],
+      "properties": {},
+      "defaults": [],
+      "runtime": {"foot": [40, 144], "node_centre": [40, 129]}
+    }
+  ],
+  "cells": [
+    "..............................",
+    "..............................",
+    "..............................",
+    "..............................",
+    "..............................",
+    "..................############",
+    "..................############",
+    "..................############",
+    "..................############",
+    "##############################"
+  ],
+  "moved_room": {
+    "offset": [-160, 320],
+    "canvas": {
+      "intro.exit": [304, 400],
+      "intro.guard-a": [8, 464],
+      "intro.guard-b": [272, 400],
+      "intro.pad-1": [60, 432],
+      "intro.start": [-120, 464]
+    },
+    "rects_canvas": [[128, 400, 192, 64], [-160, 464, 480, 16]],
+    "changes": ["room.offset", "objects[].canvas", "terrain.rects_canvas"],
+    "unchanged": [
+      "level",
+      "room.id",
+      "room.name",
+      "room.size_px",
+      "room.size_cells",
+      "room.screens",
+      "layer_names",
+      "terrain.runs",
+      "terrain.solid_cells",
+      "terrain.rects_room",
+      "cells",
+      "objects[].id",
+      "objects[].kind",
+      "objects[].name",
+      "objects[].room",
+      "objects[].size",
+      "objects[].properties",
+      "objects[].defaults",
+      "objects[].runtime"
+    ]
+  },
+  "odd_pad": {
+    "id": "intro.pad-1",
+    "room": [220, 112],
+    "size": [41, 6],
+    "runtime": {"node_centre": [240.5, 115], "pad": [240.5, 112, 41]}
+  }
+}

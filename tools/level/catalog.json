@@ -1,0 +1,89 @@
+{
+  "catalog": 1,
+  "schema_versions": [1],
+  "module": "core",
+  "owner": "ED01",
+  "units": {
+    "px": "逻辑像素，向右、向下为正",
+    "tick": "60 Hz 物理帧"
+  },
+  "properties": {
+    "id": {"label": "编号", "type": "string", "format": "id", "required": true, "edit": "fixed"}
+  },
+  "level": {
+    "properties": {
+      "schema_version": {"label": "格式版本", "type": "int", "required": true, "edit": "fixed"},
+      "level_id": {"label": "关卡编号", "type": "string", "format": "id", "required": true, "edit": "fixed"},
+      "name": {"label": "关卡名", "type": "string", "required": true, "edit": "human"}
+    }
+  },
+  "room": {
+    "class": "room",
+    "properties": {
+      "width": {"label": "宽", "type": "int", "unit": "px", "min": 240, "step": 16, "required": true, "edit": "human"},
+      "height": {"label": "高", "type": "int", "unit": "px", "min": 160, "step": 16, "required": true, "edit": "human"}
+    }
+  },
+  "layers": {
+    "terrain": {"label": "地形", "type": "tilelayer"},
+    "objects": {"label": "对象", "type": "objectgroup"},
+    "links": {"label": "连接", "type": "objectgroup"}
+  },
+  "terrain": {
+    "solid": {"label": "实心地面", "edit": "any", "cell": "#", "runtime": "prototype/scripts/runtime/factory_map.gd"}
+  },
+  "templates": {
+    "factory_guard": {"label": "潘特翁猎兵", "kind": "guard", "runtime": "prototype/scripts/factory_guard.gd", "assets": "local"}
+  },
+  "kinds": {
+    "player_start": {
+      "label": "出生点",
+      "layer": "objects",
+      "shape": "point",
+      "anchor": "feet",
+      "edit": "human",
+      "preview": {"color": "#38b6ff", "box": [16, 30]},
+      "runtime": {"source": "prototype/scripts/player.gd", "offset": [0, -15]},
+      "properties": {}
+    },
+    "guard": {
+      "label": "守卫",
+      "layer": "objects",
+      "shape": "point",
+      "anchor": "feet",
+      "edit": "any",
+      "preview": {"color": "#ff5a4f", "box": [16, 30], "range": "patrol"},
+      "runtime": {"source": "prototype/scripts/factory_guard.gd", "offset": [0, 0]},
+      "properties": {
+        "template": {"label": "敌人模板", "type": "string", "values": "templates", "default": "factory_guard", "edit": "any"},
+        "patrol": {"label": "巡逻半径", "type": "float", "unit": "px", "min": 1, "max": 240, "default": 12, "edit": "any"},
+        "cooldown": {"label": "首次开火冷却", "type": "int", "unit": "tick", "min": 0, "max": 600, "default": 75, "edit": "any"}
+      }
+    },
+    "pad": {
+      "label": "单向踏板",
+      "layer": "objects",
+      "shape": "rectangle",
+      "anchor": "surface-left",
+      "height": 6,
+      "min_width": 16,
+      "edit": "any",
+      "preview": {"color": "#8be6cb"},
+      "runtime": {"source": "prototype/scripts/one_way_platform.gd", "offset": ["width / 2", 3]},
+      "properties": {}
+    },
+    "exit": {
+      "label": "出口",
+      "layer": "links",
+      "shape": "point",
+      "anchor": "feet",
+      "edit": "human",
+      "preview": {"color": "#ffd24a", "box": [16, 30]},
+      "runtime": {"source": "prototype/scripts/runtime/factory_passage.gd", "offset": [0, 0]},
+      "properties": {
+        "style": {"label": "出口样式", "type": "string", "values": ["hall", "shutter", "lock", "drop", "bend", "ladder", "boss"], "default": "hall", "edit": "human"},
+        "target": {"label": "通往", "type": "string", "ref": "player_start", "default": "", "edit": "human"}
+      }
+    }
+  }
+}
