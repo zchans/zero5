@@ -53,6 +53,7 @@ var cut_view := true
 # next map while the player walks through, the leaf closes, control returns.
 enum Door2D { NONE, OPEN, SCROLL, CLOSE }
 const SCROLL_SPEED := 4.0
+const TIP_X := 100.0
 var door_phase := Door2D.NONE
 var door_tick := 0
 var scroll_ticks := 0
@@ -482,51 +483,61 @@ func _draw_machinery(atlas: Texture2D) -> void:
 				machinery.draw_rect(Rect2(rim+Vector2(dx,-6),Vector2(4,2)),UI.ACCENT)
 		backdrop.draw_vent(machinery)
 
-func _tip() -> String:
+# Wordings from fullest to shortest; the top bar shows the first that fits.
+func _tips() -> Array[String]:
+	var up := InputPrompts.label([&"move_up"])
+	var down := InputPrompts.label([&"move_down"])
+	var jump := InputPrompts.label([&"jump"])
+	var ladder: Array[String] = ["跳起按 %s 抓梯" % up, "按 %s 抓梯" % up, "跳起按上抓梯"]
+	var fall: Array[String] = ["%s＋%s 穿过传送带" % [down, jump], "%s＋%s 下穿" % [down, jump], "下＋跳 下穿"]
 	if passage.near_exit:
-		if _locked(): return "击破守卫开门"
+		if _locked(): return ["击破守卫开门"]
 		var next: String = Map.ZONES[zone+1][0]
 		match passage.outgoing:
-			Passage.Kind.LADDER: return "上行至" + next
-			Passage.Kind.DROP: return "下行至" + next
-			Passage.Kind.BEND: return "向左进" + next
-			Passage.Kind.BOSS: return "首领门 · " + next
-			_: return "通往" + next
+			Passage.Kind.LADDER: return ["上行至" + next]
+			Passage.Kind.DROP: return ["下行至" + next]
+			Passage.Kind.BEND: return ["向左进" + next]
+			Passage.Kind.BOSS: return ["首领门 · " + next]
+			_: return ["通往" + next]
 	match zone:
 		0:
-			if layer > 0 and absf(player.position.x - (680 if layer == 2 else 280)) < 70: return "跳起按上抓梯"
-			if layer == 1: return "向左越过台阶"
+			if layer > 0 and absf(player.position.x - (680 if layer == 2 else 280)) < 70: return ladder
+			if layer == 1: return ["向左越过台阶"]
 		1:
-			if player.position.y < 145: return "从左侧跳上平台"
-			if player.position.x > 570: return "跳起按上抓梯"
-		3,10: return "梯口按下"
-		5: if _locked(): return "击破守卫解锁"
-		7,11: return "跳起按上抓梯"
-		8: return "跳过尖刺"
+			if player.position.y < 145: return ["从左侧跳上平台"]
+			if player.position.x > 570: return ladder
+		3,10: return ["梯口按 %s" % down]
+		5: if _locked(): return ["击破守卫解锁"]
+		7,11: return ladder
+		8: return ["跳过尖刺"]
 		9:
-			if player.position.y > 528: return "向左进通道"
-			return "下＋跳 穿过传送带"
-		12: if player.position.y < 160: return "右侧传送至下层"
-		14: return "地狱蝙蝠"
-	return "向右前进"
+			if player.position.y > 528: return ["向左进通道"]
+			return fall
+		12: if player.position.y < 160: return ["右侧传送至下层"]
+		14: return ["地狱蝙蝠"]
+	return ["向右前进"]
 
 func _draw_hud() -> void:
 	if not player: return
 	hud.draw_rect(Rect2(0,0,240,16),Color("091527ed"))
 	UI.text(hud,"%02d/15 %s" % [zone+1,Map.ZONES[zone][0]],Vector2(5,12),9,UI.ACCENT)
-	UI.text(hud,_tip(),Vector2(100,12),9)
-	UI.text(hud,"Esc 返回",Vector2(183,12),9,UI.MUTED)
+	var back := "%s 返回" % InputPrompts.label([&"pause"])
+	var back_x := 236.0-ceilf(UI.width_of(back,9))
+	var room := back_x-TIP_X-4
+	UI.text(hud,UI.fit(_tips(),room,9),Vector2(TIP_X,12),9,UI.TEXT,room)
+	UI.text(hud,back,Vector2(back_x,12),9,UI.MUTED)
 	if clear:
 		UI.panel(hud,Rect2(34,46,172,68))
 		UI.text(hud,"修理工厂通关",Vector2(83,65),12,UI.ACCENT)
 		UI.text(hud,"用时 %02d:%02d    重试 %d" % [elapsed/3600,elapsed/60%60,retries],Vector2(64,83),9)
-		UI.text(hud,"R 重试    Enter 返回标题",Vector2(64,101),9)
+		var choices := "%s 重试    %s 返回标题" % [InputPrompts.result_retry_label(),InputPrompts.result_title_label()]
+		UI.text(hud,choices,Vector2(minf(64,202-ceilf(UI.width_of(choices,9))),101),9)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause") or (clear and event.is_action_pressed("ui_accept")):
-		get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
-	elif clear and event.is_action_pressed("reset_lab"):
+	if clear and InputPrompts.is_result_retry(event):
 		get_tree().reload_current_scene()
+	elif event.is_action_pressed("pause") or (clear and event.is_action_pressed("ui_accept")):
+		get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
 
 func _exit_tree() -> void:
 	music.stop()

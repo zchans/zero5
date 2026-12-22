@@ -20,7 +20,7 @@
 
 默认操作：A/D 或左右移动，空格/K 跳跃，Shift/L 冲刺，J 光剑，I 爆破枪，Q 切换装备方案，Esc/Enter 暂停。W/上键交互、抓梯；S/下键下梯；**下 + 跳**穿过单向平台。梯上不按上键时按跳跃脱离。J/I 长按蓄力，松开释放。R 检查点重试。F1/F2 在原有训练场分别显示调试信息、碰撞箱。
 
-菜单：方向键/WASD 移动，空格/Enter 确认，Esc 返回，Q/E 翻页。手柄支持 D-pad/左摇杆、A 确认、B 返回、LB/RB 翻页，Start 暂停。键盘绑定可修改，冲突时自动交换；保留 Esc 与标准 UI 导航作为返回路径。
+菜单：方向键/WASD 移动，空格/Enter 确认，Esc 返回，Q/E 翻页。手柄支持 D-pad/左摇杆、A 确认、B 返回、LB/RB 翻页，Start 暂停。键盘绑定可修改，冲突时自动交换；保留 Esc 与标准 UI 导航作为返回路径。提示文字随绑定和当前设备变化，见[按键提示对照表](INPUT_PROMPTS.md)。
 
 蓄力按攻击键的持续按住状态计时：跑动挥剑切换冲刺、跳跃，以及空中挥剑落地/贴墙，都保留已累计蓄力；在上一击尚未结束时重新长按也能蓄力。剑、枪分别计时，40 Tick 半蓄力、120 Tick 满蓄力，松开释放。受伤仍中断当前攻击和蓄力，但恢复后只要按键仍按住便自动重新计时，不需要松开再按。死亡、换装和菜单确认的输入保护仍保留。
 
@@ -66,11 +66,11 @@
 | environment_area.tscn | WATER、DAMAGE、SPIKES、VOID；area_size / damage |
 | pickup.tscn | HEALTH / CRYSTAL、amount；水晶为计数接口，尚无消费系统 |
 | breakable.tscn | hp / drop_health；broken 信号 |
-| interaction_terminal.tscn | title / message；每三行一页；teleport / destination；确认传送、Esc 取消 |
+| interaction_terminal.tscn | title / message；每三行一页；teleport / destination；确认传送、Esc 或 B 取消。message 可用 {confirm}、{cancel}、{up}、{down}、{jump} 代入当前按键 |
 | checkpoint.tscn | spawn_offset；activated 信号 |
 | room_door.tscn | door_size / starts_open；open_door / close_door；门口有人则延迟关闭 |
 
-新场景需设置玩家 `fall_limit_y`；默认 240px。用 `SessionService.register_stage` 注册场景，扩展 `SCENES` 白名单，按需实现 `capture_progress` / `restore_progress` 保存场景状态。`interaction_lab.gd` 是小型接入示例；`ferric_slice.gd` 展示机关与敌人进度恢复。
+新场景需设置玩家 `fall_limit_y`；默认 240px。用 `SessionService.register_stage` 注册场景，扩展 `SCENES` 白名单，按需实现 `capture_progress` / `restore_progress` 保存场景状态。`interaction_lab.gd` 是小型接入示例；`ferric_slice.gd` 展示机关与敌人进度恢复。退出游戏调用 `SoundService.quit_game()`，它会等声音释放后再退出，见[音频释放](AUDIO_RELEASE.md)。
 
 ## 验证
 

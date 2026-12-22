@@ -3,7 +3,8 @@ extends Node2D
 
 signal activated(player: FeelPlayer)
 const UI := preload("res://scripts/ui_style.gd")
-@export_multiline var message := "终端已连接。\n按空格继续，Esc 返回。"
+# {confirm}, {cancel}, {up}, {down} and {jump} become the current buttons.
+@export_multiline var message := "终端已连接。\n按 {confirm} 继续，{cancel} 返回。"
 @export var title := "通讯终端"
 @export var destination := Vector2.ZERO
 @export var teleport := false
@@ -27,6 +28,7 @@ func _ready() -> void:
 	_dialog.draw.connect(_draw_dialog)
 	_overlay.add_child(_dialog)
 	_dialog.hide()
+	get_node("/root/PromptService").changed.connect(_dialog.queue_redraw)
 	_lines = message.split("\n")
 
 func _process(_delta: float) -> void:
@@ -84,18 +86,31 @@ func _exit_tree() -> void:
 	if _opened:
 		get_tree().paused = _previous_pause
 
+# Claims follow the check order in _unhandled_input: by default Enter closes.
+func _buttons() -> Dictionary:
+	return {
+		"confirm": InputPrompts.label([&"jump", &"ui_accept"], [&"ui_cancel", &"pause"]),
+		"cancel": InputPrompts.label([&"ui_cancel", &"pause"]),
+		"up": InputPrompts.label([&"move_up"]),
+		"down": InputPrompts.label([&"move_down"]),
+		"jump": InputPrompts.label([&"jump"]),
+	}
+
 func _draw_dialog() -> void:
+	var buttons := _buttons()
 	UI.panel(_dialog, Rect2(8, 77, 224, 75))
 	UI.text(_dialog, title, Vector2(16, 92), 11, UI.ACCENT)
 	for i in 3:
 		var index := _page * 3 + i
 		if index < _lines.size():
-			UI.text(_dialog, _lines[index], Vector2(16, 106 + i * 12), 10, UI.TEXT, 208)
-	UI.text(_dialog, "空格 继续 / Esc 关闭", Vector2(123, 147), 8, UI.MUTED)
+			UI.text(_dialog, _lines[index].format(buttons), Vector2(16, 106 + i * 12), 10, UI.TEXT, 208)
+	var help := "{confirm} 继续 / {cancel} 关闭".format(buttons)
+	UI.text(_dialog, help, Vector2(224 - UI.width_of(help, 8), 147), 8, UI.MUTED)
 
 func _draw() -> void:
 	draw_rect(Rect2(-8,-14,16,29), Color("284557"))
 	draw_rect(Rect2(-6,-12,12,12), UI.ACCENT)
 	draw_line(Vector2(-4,-7),Vector2(4,-7), UI.INK, 2)
 	if can_interact() and not _opened and not get_tree().paused:
-		UI.text(self, "↑ 交互", Vector2(-16,-20), 9, UI.ACCENT)
+		var hint := "%s 交互" % InputPrompts.label([&"move_up"])
+		UI.text(self, hint, Vector2(-roundf(UI.width_of(hint, 9) / 2), -20), 9, UI.ACCENT)

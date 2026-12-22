@@ -415,7 +415,7 @@ func _confirm_system(action: String) -> void:
 		return
 	_confirm_action = ""
 	if action == "quit":
-		get_tree().quit()
+		get_node("/root/SoundService").quit_game()
 	elif action == "retry":
 		var player := get_tree().get_first_node_in_group("player")
 		if player != null:
@@ -537,7 +537,7 @@ func _set_volume(bus: String, value: float) -> void:
 
 func _start_binding_capture(action: StringName) -> void:
 	_capture_action = action
-	_show_status("按下新按键；Esc 取消")
+	_show_status("按下新按键；%s 取消" % InputPrompts.label([&"ui_cancel"]))
 	_play_ui_sound("confirm")
 	queue_redraw()
 
@@ -786,6 +786,9 @@ func _make_ui_tone(frequency: float, duration: float) -> AudioStreamWAV:
 	return stream
 
 
+# Checked before confirm in _input, so confirm never shows one of these.
+const CLAIMED_BEFORE_CONFIRM := [KEY_Q, KEY_E, KEY_PAGEUP, KEY_PAGEDOWN, KEY_ESCAPE, &"ui_cancel",
+	&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"move_up", &"move_down", &"move_left", &"move_right"]
 const CONTROL_ZH := ["向上 / 交互", "向下", "向左", "向右", "跳跃", "主武器", "副武器", "冲刺", "切换装备", "暂停"]
 const PAGE_ZH := ["装备", "补给", "操作", "系统", "声音"]
 
@@ -842,8 +845,10 @@ func _draw() -> void:
 		UI.text(self, "%d / %d" % [_rows[_page] + 1, labels.size()], Vector2(194, 130), 8, UI.MUTED)
 	UI.text(self, hint, Vector2(12, 132), 8, UI.MUTED, 216)
 	draw_line(Vector2(12, 139), Vector2(228, 139), UI.EDGE)
-	var help := "Q / E 翻页   空格 确认   Esc 返回" if Input.get_connected_joypads().is_empty() else "LB / RB 翻页   A 确认   B 返回"
-	UI.text(self, help, Vector2(12, 152), 9, UI.MUTED)
+	var confirm := InputPrompts.label([&"jump", &"ui_accept"], CLAIMED_BEFORE_CONFIRM)
+	var cancel := InputPrompts.label([&"ui_cancel"])
+	var help := "%s 翻页   %s 确认   %s 返回" % ["LB / RB" if InputPrompts.gamepad else "Q / E", confirm, cancel]
+	UI.text(self, help, Vector2(12, 152), 9, UI.MUTED, 216)
 	if not _status_text.is_empty():
 		draw_rect(Rect2(10, 121, 220, 17), UI.INK)
 		UI.text(self, _status_text, Vector2(14, 133), 9, UI.ACCENT, 212)
@@ -851,8 +856,8 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, 240, 160), Color(0, 0, 0, 0.75))
 		UI.panel(self, Rect2(22, 49, 196, 63))
 		UI.text(self, "按下新按键" if is_capturing_binding() else "选择主武器" if _selector_slot == "main" else "选择副武器", Vector2(34, 65), 11)
-		UI.text(self, "Esc 取消" if is_capturing_binding() else "<   " + _weapon_label(_selector_weapon) + "   >", Vector2(42, 86), 12, UI.ACCENT)
-		UI.text(self, "占用的按键会自动交换" if is_capturing_binding() else "左右选择   空格确认   Esc取消", Vector2(34, 102), 9, UI.MUTED)
+		UI.text(self, "%s 取消" % cancel if is_capturing_binding() else "<   " + _weapon_label(_selector_weapon) + "   >", Vector2(42, 86), 12, UI.ACCENT)
+		UI.text(self, "占用的按键会自动交换" if is_capturing_binding() else "左右选择   %s 确认   %s 取消" % [confirm, cancel], Vector2(34, 102), 9, UI.MUTED, 180)
 
 	if _transition_kind == TransitionKind.OPEN or _transition_kind == TransitionKind.CLOSE:
 		var fade := float(_transition_tick) / TRANSITION_TICKS

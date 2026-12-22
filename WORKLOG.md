@@ -343,6 +343,27 @@
 - 额度　未知，平台未提供可信剩余额度读数，按不足处理，推送核验后暂停。
 - 下一步　领取前先运行队列列表确认远端状态；当前首选 LV02，从 prototype/scripts/repair_lab.gd 的 _present 检查 02 区走落、08 区装配线与 10 区回收井四次下穿的镜头跟随与下一落点可见帧数。
 
+## 2026-12-21T21:25:20Z | UX01 | Claude | 已完成
+- 开始时间　2026-12-21T21:14:29Z
+- 基线　frank-xjh/zero5 分支 claude/intelligent-babbage-6cmkyz，起始提交 `9b52e5d`。按用户要求直接在该 fork 开发，未在上游 zchans/zero5 领取，上游任务表不会显示本轮占用。
+- 改动　先实测再修改。确认提示写死、`ui_accept` 与 `ui_cancel` 没有手柄事件、设置菜单按 B 无效、`reset_lab` 无手柄键，并复现三个结算画面把重试键改成空格或 Enter 后误回标题。新增按键提示模块，从 InputMap 现查键名，跳过在当前画面已被先行判断占用的键，跟随最后使用的键盘或手柄。七处画面改用该模块。为 `ui_cancel` 补上手柄 B。结算先判断重试。海堤和工厂结算的手柄重试用 Select，避免击破首领时连按攻击误触。工厂顶栏的返回提示右对齐，路线提示按余宽选用长短写法。
+- 文件　新增 prototype/scripts/runtime/input_prompts.gd（自动加载名 PromptService）、prototype/tests/input_prompts_test.gd、prototype/INPUT_PROMPTS.md。改 prototype/project.godot 和 prototype/scripts/ 下的 game_settings、ui_style、initial_menu、settings_menu、interaction_terminal、interaction_lab、skyway、foundry、repair_lab。测试登记在 tools/cloud_smoke.sh、tools/run_foundation_tests.sh。同步 AGENTS.md、CLOUD_START.md、ROADMAP.md、prototype/README.md、prototype/BASE_SYSTEMS.md、prototype/RUNTIME_AND_LAYOUT.md。
+- 验证　Linux Godot 4.7 运行 bash tools/cloud_smoke.sh 通过 23 项，隔离存档 bash tools/run_foundation_tests.sh 通过 48 项，工具测试 12 项，build_playtest.sh check 通过双包并拒绝三份反例。新测试 624 项断言，逐个检查 172 个可绑定的键。换回 repair_lab、skyway、foundry、game_settings 四个旧脚本后，新测试检出改键误回标题、B 无效和手柄无法重试。Xvfb 下以默认键位、手柄、极端改键各截 13 张图，人工查看无重叠和截断。
+- 遗留　手柄全部为模拟输入，真实手柄的识别、热插拔和按钮编号未验证。键名按物理位置显示，非 QWERTY 布局可能与键帽不符。关卡进行中手柄仍不能一键重试，游戏动作只响应第一个手柄，两者均为原有行为。未测 Windows，未重建预构建包。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　用真实手柄按 prototype/INPUT_PROMPTS.md 的对照表逐行核对，先查设置菜单的 B 和工厂结算的 Select，预期与表中一致。之后可做 AUD01，从 prototype/scripts/repair_lab.gd 的 music 入手。
+
+## 2026-12-21T22:05:28Z | AUD01 | Claude | 已完成
+- 开始时间　2026-12-21T21:51:53Z
+- 基线　frank-xjh/zero5 分支 claude/intelligent-babbage-6cmkyz，起始提交 `c2043de`，登记提交 `1e935c4`。领取工具不支持 fork，只在该分支登记，上游任务表不显示占用。LV02 排序在前，因交接要求等 Gemini 的 LV01 收尾而未选。
+- 改动　先用正常启动的游戏复现。切场无残留，25 轮往返对象数不变。退出时只要有声音就泄漏，原因是音频服务器在声音停止后还需几次混音才释放，而退出不等待。由 SoundService 接管标题、设置和关闭窗口三个退出入口，停声并确认释放后再退出。初始菜单测试退出时的 4 个 ObjectDB 提示同因，一并消除。
+- 文件　改 prototype/scripts/sound_service.gd、initial_menu.gd、settings_menu.gd，prototype/tests/initial_menu_test.gd、capture_foundation.gd。新增 prototype/tests/audio_release_test.gd、tools/check_audio_exit.sh、prototype/AUDIO_RELEASE.md。登记 tools/cloud_smoke.sh、tools/run_foundation_tests.sh，同步 AGENTS.md、CLOUD_START.md、ROADMAP.md、prototype/BASE_SYSTEMS.md。未改 repair_lab.gd。
+- 验证　Linux Godot 4.7 运行 cloud_smoke.sh 24 项、隔离存档 run_foundation_tests.sh 49 项、工具测试 12 项、build_playtest.sh check 双包和三份反例，全部通过，日志无未释放提示。check_audio_exit.sh 在 Xvfb 下检查 9 种退出状态，连跑 5 遍共 45 次无泄漏，换回旧脚本则多数状态失败。去掉最短等待后，刚离开工厂即退出的状态会偶发泄漏。另以 X11 关窗消息关闭正常启动的游戏，退出码 0，无泄漏。
+- 遗留　使用 Dummy 音频驱动，未验证真实声卡、Windows 和听感，退出瞬间是否有爆音需实机确认。未重建预构建包。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　PERF01 切区耗时，先用外部脚本调用 prototype/scripts/repair_lab.gd 的 _enter，在同一机器上分开采样 15 区的首次进入与重试，预期得到最慢三区。改动 repair_lab.gd 前先核对 LV01 是否收尾。
+- 整合　2026-12-22 合入上游 `202b853`（LV01），冲突只在 AGENTS.md、CLOUD_START.md、HANDOFF.md、WORKLOG.md 和 tools/run_foundation_tests.sh，两边内容都保留。重跑快速测试 25 项、基础测试 50 项、工具测试 12 项、双包检查和 check_audio_exit.sh，全部通过。
+
 ## 2026-12-22T09:56:15Z | LV02 | Claude | 已完成
 - 开始时间　2026-12-22T09:09:48Z
 - 基线　main 202b853，领取凭据 fbbe4e735c13fe801b8553910abdf01b00d27290 核验通过，收尾前再次核验仍为 VERIFIED，期间 main 无新提交。会话指定分支 claude/project-update-tasks-2n8w6b 的远端停在已整合的旧提交，项目禁止分叉时强推，本次改用 claude/lv02-camera-179793059315215。
@@ -352,3 +373,4 @@
 - 遗留　普查未包含 05–07 区和 14–15 区，未覆盖真实过门和守卫击退时的镜头。触地时仍看不全的 10 次与原镜头相同，位于 01 区左侧和 03 区左端窄台，不在通关路线上。08 区从中间长梯左跳、身体只擦到平台边缘不足 0.5 px 时，镜头在落地后再移 28 px。落点推演在下落帧耗时中位约 0.05 ms、P95 约 0.14 ms，只在本机测过。菜单快速退出仍提示 4 个 ObjectDB 实例未释放，图形模式退出仍提示 2 个资源未释放，归 AUD01。未验证 Windows 和桌面实机，未更新预构建包。
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　Codex 审核合并 claude/lv02-camera-179793059315215。随后按 list 核对队列，首选 UX01，从 prototype/scripts/repair_lab.gd 的 _tip 核对改键后的键盘与手柄提示。AUD01、PERF01、EXT01 与它共用 repair_lab.gd，不宜同时领取。
+- 整合　2026-12-22 合入 main 99fed03（UX01、AUD01），冲突只在 AGENTS.md、CLOUD_START.md、HANDOFF.md、WORKLOG.md 和 tools/run_foundation_tests.sh，两边内容都保留。重跑快速测试 26 项、基础测试 51 项、工具测试 12 项和双包隔离，全部通过，镜头摘要仍为 597673395，重试摘要仍为 10229289。独立核对未发现内容丢失。01 区的顶栏提示随镜头所在楼层切换，长下落时会比落地早几十帧变化，不影响操作。UX01 与 AUD01 已完成，下一步改为 PERF01。

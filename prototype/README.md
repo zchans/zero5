@@ -118,7 +118,7 @@ tools/godot-4.7/Godot_v4.7-stable_linux.x86_64 --path prototype
 | 冲刺 | `Shift` 或 `L` | Left Shoulder / L |
 | 暂停 | `Esc` 或 `Enter` | Start |
 | 快速切换装备 A / B | `Q` | Back / Select |
-| 从当前检查点重试 | `R` | 无，仅调试构建 |
+| 从当前检查点重试 | `R` | 关卡中无。海堤和工厂的结算画面用 Back / Select 重开 |
 | 显示或隐藏帧数据 HUD | `F1` | 无，仅调试构建 |
 | 显示或隐藏碰撞箱 | `F2` | 无，仅调试构建 |
 
@@ -128,7 +128,7 @@ tools/godot-4.7/Godot_v4.7-stable_linux.x86_64 --path prototype
 
 默认装备 A 中，`I` 按下时立即发射普通 Buster 弹；继续按住并在 40/120 Tick 后松开，会分别发射半蓄力弹和全蓄力弹。交换装备槽后，`J` 与 `I` 仍分别操作主、副武器，Saber/Buster 的攻击输入和对应主、副武器蓄力动画会随槽位一起交换；达到全蓄力时只切换调色板，不重置动画进度。
 
-键位的唯一实现来源是 Godot `InputMap`。主、副武器槽的动作 ID 分别是 `main_attack`、`sub_attack`；`saber`、`buster` 只表示装备和伤害类型，不再作为输入动作。旧版 `settings.cfg` 中同名的 Saber/Buster 键位会在读取时迁移到主/副攻击。增加操作时先复用现有动作，不要引入无法映射到 GBA 按键预算的核心机制。`F1`、`F2` 与 `R` 是开发辅助键，不属于正式玩法输入。
+键位的唯一实现来源是 Godot `InputMap`。画面上的按键提示也从中读取，并跟随最后使用的键盘或手柄，见[按键提示对照表](INPUT_PROMPTS.md)。主、副武器槽的动作 ID 分别是 `main_attack`、`sub_attack`；`saber`、`buster` 只表示装备和伤害类型，不再作为输入动作。旧版 `settings.cfg` 中同名的 Saber/Buster 键位会在读取时迁移到主/副攻击。增加操作时先复用现有动作，不要引入无法映射到 GBA 按键预算的核心机制。`F1`、`F2` 与 `R` 是开发辅助键，不属于正式玩法输入。
 
 ### 设置菜单
 

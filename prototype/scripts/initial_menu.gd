@@ -26,6 +26,7 @@ func _ready() -> void:
 	settings_menu.title_context = true
 	settings_menu.bind_settings(get_node("/root/SettingsService"))
 	$Interface.add_child(settings_menu)
+	get_node("/root/PromptService").changed.connect(queue_redraw)
 	queue_redraw()
 
 func _input(event: InputEvent) -> void:
@@ -74,7 +75,7 @@ func _activate_selection() -> void:
 	elif selected_index == MENU_SCENES.size():
 		settings_menu.open_menu()
 	elif selected_index > MENU_SCENES.size():
-		get_tree().quit()
+		get_node("/root/SoundService").quit_game()
 	else:
 		get_tree().change_scene_to_file(MENU_SCENES[selected_index])
 
@@ -100,4 +101,11 @@ func _draw() -> void:
 	UI.text(self, "修理工厂" if repair else "海堤接力" if selected_index == 5 else "磁轨熔炉", Vector2(149,119), 12, UI.TEXT)
 	draw_rect(Rect2(0,128,240,32), Color("0a1024f0"))
 	UI.text(self, MENU_DESCRIPTIONS[selected_index], Vector2(11,140), 9, UI.ACCENT)
-	UI.text(self, "方向键选择    空格 / Enter 确认", Vector2(11,153), 8, UI.MUTED)
+	UI.text(self, _controls_hint(), Vector2(11,153), 8, UI.MUTED, 220)
+
+# Claims follow the check order in _input.
+func _controls_hint() -> String:
+	var up := InputPrompts.label([&"ui_up", &"move_up"])
+	var down := InputPrompts.label([&"ui_down", &"move_down"], [&"ui_up", &"move_up"])
+	var accept := InputPrompts.label([&"jump", &"ui_accept"], [&"ui_up", &"move_up", &"ui_down", &"move_down"])
+	return "%s / %s 选择    %s 确认" % [up, down, accept]

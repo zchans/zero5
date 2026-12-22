@@ -7,7 +7,7 @@ const Guard := preload("res://scripts/foundry_enemy.gd")
 const Sensor := preload("res://scripts/foundry_hurtbox.gd")
 const Progress := preload("res://scripts/foundry_progress.gd")
 const SECTORS := ["落日装卸场", "磁轨吊桥", "冷却管廊", "高架控制室", "熔流转运", "炉心回路", "检修通道", "压铸车间"]
-const COMMANDS := ["攻击蓝色开关，接通磁轨", "向右越过吊桥", "越过熔沟，前往上层", "按上爬梯，击中高处开关", "搭乘移动平台越过熔池", "接通最后一座磁轨", "补给后向右进入车间", "红灯起跳，停机时反击"]
+const COMMANDS := ["攻击蓝色开关，接通磁轨", "向右越过吊桥", "越过熔沟，前往上层", "按 {up} 爬梯，击中高处开关", "搭乘移动平台越过熔池", "接通最后一座磁轨", "补给后向右进入车间", "红灯起跳，停机时反击"]
 const RELAY_POINTS := [Vector2(206,126),Vector2(831,56),Vector2(1258,126)]
 const GATE_X := [452,936,1440]
 const ARENA := 1680
@@ -380,12 +380,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if clear:
 		if finish_delay:
 			return
-		if event.is_action_pressed("jump") or event.is_action_pressed("ui_accept") or event.is_action_pressed("pause"):
-			get_tree().paused = false
-			get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
-		elif event.is_action_pressed("reset_lab") or event.is_action_pressed("main_attack"):
+		# Retry first: it may be rebound to Enter or Space, which are also ui_accept.
+		if event.is_action_pressed("main_attack") or event.is_action_pressed("reset_lab"):
 			get_tree().paused = false
 			get_tree().reload_current_scene()
+		elif event.is_action_pressed("jump") or event.is_action_pressed("ui_accept") or event.is_action_pressed("pause"):
+			get_tree().paused = false
+			get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
 		return
 	if event.is_action_pressed("toggle_hitboxes"):
 		overlay.toggle()
@@ -417,7 +418,7 @@ func _draw_hud() -> void:
 		if boss.current_state == ScrapBehemoth.State.RECOVER:
 			UI.text(hud,"核心暴露",Vector2(101,30),9,UI.ACCENT)
 	if not in_arena or message_ticks > 0:
-		var tip: String = message if message_ticks > 0 else COMMANDS[sector]
+		var tip: String = message if message_ticks > 0 else COMMANDS[sector].format({"up": InputPrompts.label([&"move_up"])})
 		if not message_ticks and sector == 1 and player.position.x > 401:
 			tip = "前方检查点   →"
 		if not message_ticks and relays < 3 and player.position.x > RELAY_POINTS[relays].x + 18:
@@ -441,4 +442,5 @@ func _draw_results() -> void:
 	UI.text(hud,"水晶   %d/3" % session.crystals,Vector2(34,98),9,Color("ffcd78"))
 	UI.text(hud,"已保存" if save_ok else "保存失败",Vector2(151,98),8,UI.MUTED)
 	hud.draw_line(Vector2(33,110),Vector2(204,110),UI.EDGE)
-	UI.text(hud,"确认  返回标题      主攻击  再挑战",Vector2(34,130),9)
+	var title := InputPrompts.label([&"jump",&"ui_accept",&"pause"],[&"main_attack",&"reset_lab"])
+	UI.text(hud,"%s  返回标题      %s  再挑战" % [title,InputPrompts.label([&"main_attack",&"reset_lab"])],Vector2(34,130),9)
