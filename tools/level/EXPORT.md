@@ -7,11 +7,12 @@ python3 tools/level/validate.py levels/demo.tmj     # 只检查，不写文件
 python3 tools/level/export.py levels/demo.tmj       # 检查并导出到 build/levels/demo.json
 ```
 
-- 地图有错就不导出，上次导出的文件保持原样。一次列出全部错误。
-- 同一份内容每次导出都逐字节相同。在画布上挪动房间、调整图层或对象顺序、隐藏、锁定、换区块划分、改文件名，都不影响结果。
-- `-o` 指定输出位置，`--json` 输出机器可读的结果。返回值 0 为成功，1 为地图有错，2 为命令写错。
+- 地图有错就不导出，上次导出的文件保持原样。检查会尽量一次列出所有错误，改完后请再检查一次。
+- 同一份内容每次导出都逐字节相同。在画布上挪动房间、调整图层或对象顺序、隐藏、锁定、改文件名，都不改变关卡文件，只有索引会跟着变。
+- `-o` 指定输出位置，`--json` 输出机器可读的结果。返回值 0 为成功，1 为没有通过或没有导出，2 为命令写错。
+- 只覆盖以前导出的文件。输出位置上如果是地图、图块集或别的文件，会报错并保持原样。
 
-没保存的地图可以从标准输入读取，`--base` 写图块集路径相对的目录。
+没保存的地图可以从标准输入读取，`--base` 写图块集路径相对的目录。下面的写法用于 bash 或 cmd。
 
 ```bash
 python3 tools/level/export.py - --base levels --name levels/demo.tmj < 快照.tmj
@@ -30,26 +31,29 @@ python3 tools/level/export.py - --base levels --name levels/demo.tmj < 快照.tm
 | `rooms[].objects[]` | `id` 完整编号，`kind` 类型，`name` 显示名，`at` 坐标，矩形另有 `size` |
 | `properties` | 其余登记过的属性，默认值已填好 |
 
-- 坐标都从房间左上角算起，单位为整数像素。`runtime.offset` 没有加进去，由游戏加载时加。
-- 房间和对象按编号排序，地形按上边、左边排序。整数不带小数点。
+- 坐标都从房间左上角算起，单位为整数像素。类型表里的 `runtime.offset` 没有加进去，由游戏加载时加。矩形的 `at` 是左上角，而偏移从上边中点算起，中点的横坐标是 `at[0] + size[0] / 2`。
+- 房间和对象按编号排序，地形按上边、左边排序。整数不带小数点。Godot 会把 JSON 里的数字都读成小数，加载时要按类型表转换。
 - 每种地形分开处理。每行连续的格子算一段，起止列相同的上下相邻段合成一个矩形，所以矩形互不重叠。
 - 不含画布位置、Tiled 编号和图块外观。需要外观时由 ED14 扩展格式。
 
 ## 索引文件
 
-与关卡文件同名，后缀为 `.index.json`，用来从试玩结果找回地图里的对象。每个房间和对象记录 Tiled 编号、图层、画布坐标，以及在 `.tmj` 里的 JSON 指针。`digest` 是关卡文件的 SHA-256，两者对不上说明索引过期。
+与关卡文件同名，后缀为 `.index.json`，用来从试玩结果找回地图里的对象。每个房间和对象记录 Tiled 编号、图层、画布坐标，以及 `pointer`，也就是它在 `.tmj` 里的位置（JSON 指针）。使用前要核对两处：
 
-索引随画布排版变化，关卡文件不变。
+- `digest` 是关卡文件的 SHA-256。对不上说明两个文件不是同一次导出的，重新导出即可。
+- `pointer` 只对导出时的那份地图有效。那里的 `id` 与 `tiled_id` 不同（房间对应 `layer_id`），说明地图之后改过。
+
+新增模块给已有类型加属性时，没改过的地图也会导出新的默认值，`digest` 随之改变。
 
 ## 错误
 
-加 `--json` 时，每条错误都有 `code`、`message` 和 `pointer`，能确定时还有 `room`、`object`、`tiled_id`、`layer`、`property`、`value`、`canvas`。编号重复时 `others` 列出另外几处。图块错误用 `cells` 列出前 10 格，`count` 为总数。
+加 `--json` 时，每条错误都有 `code`、`message` 和 `pointer`，能确定时还有 `room`、`object`、`name`（显示名）、`tiled_id`、`layer`、`layer_id`、`property`、`value`、`canvas`。编号重复时 `others` 列出另外几处，最多 10 个。图块错误用 `cells` 列出前 10 格，`count` 为总数。
 
 | `code` | 原因 |
 | --- | --- |
-| `unreadable`、`malformed` | 文件读不了，或者结构残缺 |
+| `unreadable`、`malformed` | 文件读不了，或者结构残缺、数字过大、Tiled 编号重复 |
 | `catalog` | 类型表本身有错 |
-| `unwritable` | 地图没错，但输出文件写不了 |
+| `unwritable` | 地图没错，但输出位置写不了，或者已有别的文件 |
 | `schema-version` | 版本缺失或不认识，此时不再检查其他内容 |
 | `map-format`、`tileset`、`tile-data` | 地图设置、图块集或图块层格式不对 |
 | `missing-property`、`unknown-property`、`property-type`、`property-value` | 自定义属性缺失、未登记、类型不对或超出范围 |
@@ -62,7 +66,9 @@ python3 tools/level/export.py - --base levels --name levels/demo.tmj < 快照.tm
 ## 在其他工具中使用
 
 ```python
-import export, validate                                  # 目录 tools/level
+import sys
+sys.path.insert(0, "tools/level")
+import export, validate
 level, errors = validate.check(data, "levels")           # data 是解析好的 .tmj，不会被修改
 level_text, index_text = export.export(data, "levels")   # 有错时抛出 validate.MapError
 ```
