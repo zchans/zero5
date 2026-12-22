@@ -93,6 +93,8 @@ CASES = [
     ("object property", "unknown-property", lambda m: setp(find(m, "guard-a"), "speed", 3, "int"),
      {**A, "property": "speed"}),
     ("room property", "unknown-property", lambda m: setp(group(m), "music", "x"), {**ROOM, "property": "music"}),
+    ("layer property", "unknown-property", lambda m: setp(layer(m, "terrain"), "speed", 3, "int"),
+     {**ROOM, "layer_id": 2, "property": "speed"}),
     ("level property", "unknown-property", lambda m: setp(m, "author", "x"), {"property": "author"}),
     ("cooldown as float", "property-type", lambda m: setp(find(m, "guard-b"), "cooldown", 90.5, "float"),
      {**B, "property": "cooldown"}),
@@ -285,6 +287,14 @@ class ErrorTest(unittest.TestCase):
                     if key in node:
                         node[key].reverse()
         self.assertEqual(strip(self.errors(m, base)), strip(first))
+
+    def test_finite_map_is_one_error(self):
+        m = load()
+        m["infinite"] = False
+        terrain = layer(m, "terrain")
+        terrain.update(data=[0] * 300, width=30, height=10)
+        del terrain["chunks"]
+        self.assertEqual([e["code"] for e in self.errors(m)], ["map-format"])
 
     def test_unreadable(self):
         self.assertEqual([e["code"] for e in self.errors([])], ["unreadable"])

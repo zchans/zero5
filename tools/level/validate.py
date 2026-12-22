@@ -77,6 +77,7 @@ class _Reader:
         self.known = set()    # (full object id, kind) of everything a reference can name
         self.tiles = {}       # tile number -> class
         self.tilesets_complete = True
+        self.finite = False
 
     def error(self, code, message, pointer, **where):
         entry = {"code": code, "message": _printable(message), "pointer": pointer}
@@ -194,6 +195,8 @@ class _Reader:
 
     def cells(self, layer, pointer, where):
         """(column, row) -> tile number."""
+        if self.finite:
+            return {}  # already reported, and stored in another way
         if layer.get("encoding", "csv") != "csv" or "data" in layer:
             self.error("tile-data", "图块层格式须为 CSV，请在地图属性里修改。", pointer, **where)
             return {}
@@ -314,6 +317,7 @@ class _Reader:
                         "%s（类别 %s）" % (v["label"], k) for k, v in self.registry["layers"].items()), here, **inside, value=role)
                     continue
                 roles.setdefault(role, []).append((here, inside))
+                self.properties(layer, {}, here, inside)
                 if any(self.number(layer, k, here, inside, 0) for k in ("offsetx", "offsety", "x", "y")):
                     self.error("layer-offset", "房间里的图层不能单独移动，请把偏移改回 0。", here, **inside)
                 if spec["type"] == "tilelayer":
@@ -357,6 +361,7 @@ class _Reader:
             return None
         head = self.properties(data, specs, "", {})
         if [data.get(k) for k in ("orientation", "tilewidth", "tileheight", "infinite")] != ["orthogonal", CELL, CELL, True]:
+            self.finite = data.get("infinite") is not True
             self.error("map-format", "地图须为正交、%d × %d px 图块、无限画布。" % (CELL, CELL), "")
         for here, entry in self.entries(data, "tilesets", "", {}):
             try:
