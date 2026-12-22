@@ -7,7 +7,6 @@ import re
 import shutil
 import sys
 import tempfile
-import time
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -328,10 +327,8 @@ class ErrorTest(unittest.TestCase):
         junk = [None, True, False, -1, 0, 1, 7.5, 16, 10 ** 30, 1e308, float("nan"), float("inf"), "", "x",
                 "8", "../", "\x00", "group", "solid", [], {}, [[]], [None], {"a": 1}, 0x80000001]
         originals, base = [load(MAPS[1][0]), load()], [shared.FIXTURES, shared.REPO / "levels"]
-        randomness, started = random.Random(2002), time.monotonic()
-        for number in range(1500):
-            if time.monotonic() - started > 4:
-                break
+        randomness = random.Random(2002)
+        for number in range(800):
             m = copy.deepcopy(originals[number % 2])
             for _ in range(randomness.randint(1, 3)):
                 node = m

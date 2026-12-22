@@ -408,3 +408,13 @@
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　审核合并 claude/ed01-catalog-17979772636766。随后按 list 核对队列，领取 ED02，从 tools/tests/fixtures/level_demo_expected.json 核对导出结果，规则见 tools/level/README.md。
 - 整合　2026-12-22 用户授权直接合入 main，将 4d4e376 压缩合并到 ca6ecdf，未经 Codex 审核。合并前再次核验领取仍为 VERIFIED，main 无新提交，内容与已验收的分支一致，只改交接说明。
+
+## 2026-12-22T23:14:14Z | ED02 | Claude | 已完成
+- 开始时间　2026-12-22T22:38:50Z
+- 基线　main 4905776，领取凭据 490577634799d68bf24462a74b8a52e747a28ed3 核验通过，收尾前再次核验仍为 VERIFIED，期间 main 无新提交。会话指定分支保留旧历史且不能强推，改用 claude/ed02-export-179797913313599。
+- 改动　新增地图检查和导出程序。导出稳定的关卡文件，以及从对象回到地图的索引，支持从标准输入读取未保存的地图。错误含代码、说明、房间、对象、画布坐标和地图内位置。只覆盖以前导出的文件，写到一半失败时恢复旧文件。类型表给房间宽高加上限 16384，并限制所有数字不超过 2 的 31 次方。独立审查后修正：Windows 下中文输出中断，重复键、区块重叠、缺少图块数据等坏地图被放行，输出可能覆盖源地图，连带误报掩盖原因，绝对路径泄露，图块集数量过大时占用大量内存。图块集编号重叠按 Tiled 的规则归属，不报错。
+- 文件　新增 tools/level/ 下的 validate.py、export.py、EXPORT.md，tools/tests/ 下的 test_level_export.py、test_level_export_errors.py、test_level_export_edges.py，fixtures/ 下的 level_demo 与 level_two_rooms 标准答案、level_two_rooms.tmj 和 .gitattributes。修改 tools/level/ 下的 catalog.py、catalog.json、README.md、ELEMENTS.md，以及 ROADMAP.md、.gitignore。
+- 验证　python3 -B -m unittest discover -s tools/tests 共 87 项通过。bash tools/cloud_smoke.sh 28 项、run_foundation_tests.sh 53 项、build_playtest.sh check 双包与三份反例通过，这三套在最后两处小修和补测试前运行，之后只改了 tools，prototype 相对 main 无改动。两张地图四份标准答案由未看过程序的子代理手写，逐字节一致。Linux 的 Tiled 1.12.2 生成 94 份编辑变体，91 份与事先预期一致，其余 3 份核对后以程序的结果为准。23921 份逐处改坏的地图没有引发异常，错误位置都能找到。91 处故意破坏有 90 处被测试检出，剩下 1 处不影响结果。
+- 遗留　游戏还不能读取导出文件。未测 Windows 和 macOS，只模拟了 Windows 的输出编码和换行。Tiled 项目里的类别默认值不会写进地图，程序无法发现，要由 ED04 避免。两次导出同时写同一位置时可能不配套，读取方要核对 digest。Tiled 变体和改坏地图的临时脚本未提交。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　审核合并 claude/ed02-export-179797913313599。随后按 list 核对队列，主线领取 ED03，从 tools/tests/fixtures/level_demo.json 写加载程序，先读 tools/level/README.md 的“交给 ED03”。ED04 和 ED07 可由其他代号并行。

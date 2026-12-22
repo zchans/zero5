@@ -460,7 +460,7 @@ class _Reader:
         for value, spec, name, here, where in self.references:
             target, room_id = self.known.get(value), value.partition(".")[0]
             if target is None:  # not found, but it may be in a part that was not read
-                fine = room_id in self.unread or None in self.unread and room_id not in layer_ids
+                fine = "." in value and (room_id in self.unread or None in self.unread and room_id not in layer_ids)
             else:
                 fine = spec["ref"] in target or None in target
             if not fine:
@@ -542,7 +542,7 @@ def parse(raw):
     try:
         return _json(raw), []
     except (ValueError, RecursionError) as error:
-        return None, [{"code": "unreadable", "message": "不是有效的 UTF-8 JSON。详情：%s" % error, "pointer": ""}]
+        return None, [{"code": "unreadable", "message": utf8_safe("不是有效的 UTF-8 JSON。详情：%s" % error), "pointer": ""}]
 
 
 def read(path):
