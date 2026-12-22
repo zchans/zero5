@@ -21,8 +21,8 @@
   "room": {
     "class": "room",
     "properties": {
-      "width": {"label": "宽", "type": "int", "unit": "px", "min": 240, "step": 16, "required": true, "edit": "human"},
-      "height": {"label": "高", "type": "int", "unit": "px", "min": 160, "step": 16, "required": true, "edit": "human"}
+      "width": {"label": "宽", "type": "int", "unit": "px", "min": 240, "max": 16384, "step": 16, "required": true, "edit": "human"},
+      "height": {"label": "高", "type": "int", "unit": "px", "min": 160, "max": 16384, "step": 16, "required": true, "edit": "human"}
     }
   },
   "layers": {

@@ -1,0 +1,2 @@
+# 逐字节比较的样例，换行符不能随系统改变。
+level_*.json text eol=lf
