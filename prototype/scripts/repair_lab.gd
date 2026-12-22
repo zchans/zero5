@@ -46,6 +46,7 @@ var gate_ticks := 0
 const LOOK_AHEAD := 36.0
 const LANDING_IN_VIEW := 63.0
 const LOOK_STEP := 4.0
+const VIEW_STEP := 8.0
 var support_y := 0.0
 var followed_y := 0.0
 var cut_view := true
@@ -352,9 +353,7 @@ func _room_limits() -> void:
 func _follow() -> void:
 	var held := player.ladder != null or player.is_on_floor()
 	if held or cut_view: support_y = player.position.y
-	# Jumps that stay above their take-off height keep the plain follow.
-	var falling := not held and player.velocity.y > 0 and player.position.y >= support_y
-	var landing := _landing_below() if falling else INF
+	var landing := INF if held or player.velocity.y <= 0 else _landing_ahead()
 	var y := _floor_view(landing) if zone == 0 else _fall_view(landing)
 	var target := _camera_target(Vector2(player.position.x, y))
 	if zone == 0 and layer != 2: target.x = maxf(target.x,360)
@@ -364,16 +363,28 @@ func _follow() -> void:
 	camera.position = target
 	cut_view = false
 
-# Where the player's centre comes to rest on the first surface below, or INF.
-func _landing_below() -> float:
+# Where the player's centre comes to rest if it keeps its present course, or INF.
+# Looking straight down would find a ledge only once the player is above it.
+func _landing_ahead() -> float:
 	var space := get_world_2d().direct_space_state
-	var found := INF
-	for x in [-7, 0, 7]:
-		var feet := player.position + Vector2(x, 15)
-		var ray := PhysicsRayQueryParameters2D.create(feet, feet + Vector2(0, map.size.y), 1)
-		var hit := space.intersect_ray(ray)
-		if hit: found = minf(found, hit.position.y - 15)
-	return found
+	var at := player.position
+	var speed := player.velocity
+	var wall := KinematicCollision2D.new()
+	while at.y < map.size.y:
+		var step := speed / FeelTuning.PHYSICS_FPS
+		speed.y = minf(speed.y + FeelTuning.GRAVITY / FeelTuning.PHYSICS_FPS, FeelTuning.MAX_FALL_SPEED)
+		if step.x and player.test_move(Transform2D(0, at), Vector2(step.x, 0), wall):
+			step.x = wall.get_travel().x
+		at.x += step.x
+		# The body is 14 px wide on a wall and 15 elsewhere. Wider rays would run
+		# inside the wall and stop at every tile.
+		for x in [-7, 0, 7]:
+			var feet := at + Vector2(x, 15)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(feet, feet + Vector2(0, step.y), 1))
+			# A ray that starts on the seam of two tiles reports no normal there.
+			if hit and hit.normal.y < 0: return hit.position.y - 15
+		at.y += step.y
+	return INF
 
 # The view follows the player's height. In a long fall it runs ahead, stops where
 # it will rest after the landing, and lets the player catch up.
@@ -384,13 +395,15 @@ func _fall_view(landing: float) -> float:
 		return y
 	var ahead := camera.position.y - followed_y
 	var goal := 0.0
-	if landing != INF and (ahead >= 1 or landing - y > LANDING_IN_VIEW):
+	var unseen := landing - clampf(support_y, 80, map.size.y - 80) > LANDING_IN_VIEW
+	if landing != INF and (ahead >= 1 or unseen):
 		var rest := minf(landing, map.size.y - 80)
 		goal = clampf(rest - y, 0, maxf(0, player.position.y + LOOK_AHEAD - y))
 	# Ease the lead in. It may shrink as fast as the player falls, which holds the
 	# view still, but the view itself backs up by no more than LOOK_STEP.
-	var gain := clampf(1 + minf(ahead, goal - ahead)/4, 1, LOOK_STEP)
-	ahead = clampf(goal, ahead - maxf(0, LOOK_STEP + y - followed_y), ahead + gain)
+	var fall := y - followed_y
+	var gain := clampf(minf(1 + minf(ahead, goal - ahead)/4, VIEW_STEP - fall), 1, LOOK_STEP)
+	ahead = clampf(goal, ahead - maxf(0, LOOK_STEP + fall), ahead + gain)
 	followed_y = y
 	return y + ahead
 
@@ -403,13 +416,16 @@ func _floor_view(landing: float) -> float:
 	var goal := layer*160.0 + 80
 	var step := 6.0
 	if ladder:
-		# Reach the upper floor's view exactly as the climb ends.
+		# Move only with the climb, from one floor's view to the other. A jump
+		# from the lower floor grabs at most 20 px above the ladder's foot.
 		var top: float = player.ladder.position.y - 15
+		var foot: float = player.ladder.position.y + player.ladder.height - 20
 		var upper := _floor_at(top)*160.0 + 80
-		goal = remap(clampf(y, top, upper + 160), top, upper + 160, upper, upper + 160)
+		goal = remap(clampf(y, top, foot), top, foot, upper, upper + 160)
+		step = LOOK_STEP
 	elif landing != INF:
 		goal = minf(goal, maxf(camera.position.y, y + LOOK_AHEAD))
-		step = 8
+		step = VIEW_STEP
 	return goal if cut_view else move_toward(camera.position.y, goal, step)
 
 static func _floor_at(y: float) -> int:
