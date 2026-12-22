@@ -43,7 +43,7 @@
 | REF01 | P2 | 进行中 | Antigravity | 原始刷怪与事件对照 | RUNTIME_AND_LAYOUT.md | LV03 | 收到来源后逐区列出位置、触发条件和差异 | 大 | — |
 | ED00 | P2 | 已完成 | Codex | 人与 AI 协作的关卡编辑器规划 | ../tasks/EDITOR.md | OPS05 | 明确对象边界、首个可玩样例与后续分工，验证队列依赖和互斥 | 中 | 2026-12-20T08:06:57Z |
 | EXT01 | P2 | 已完成 | Claude | 抽取可复用分区配置 | scripts/runtime/factory_map.gd、scripts/repair_lab.gd、scripts/runtime/factory_passage.gd [任务书](tasks/EDITOR.md#ext01) | QA01、QA02、QA03 | 新增最小测试区无需修改通用流程，原路线仍通过 | 大 | 2026-12-22T21:59:37Z |
-| ED01 | P2 | 待领取 | — | 定义可编辑对象及坐标规范 | ../tools/level/catalog.json、../levels/demo.tmj [任务书](tasks/EDITOR.md#ed01) | ED00、EXT01、LV03、LV01、LV02、AI03、AN03 | 原创两屏地图和类型表能表达出生、地形、踏板、守卫及出口，列出未支持对象 | 中 | — |
+| ED01 | P2 | 进行中 | Claude | 定义可编辑对象及坐标规范 | ../tools/level/catalog.json、../levels/demo.tmj [任务书](tasks/EDITOR.md#ed01) | ED00、EXT01、LV03、LV01、LV02、AI03、AN03 | 原创两屏地图和类型表能表达出生、地形、踏板、守卫及出口，列出未支持对象 | 中 | — |
 | ED02 | P2 | 待领取 | — | Tiled 导出与格式验证 | ../tools/level/export.py、../tools/level/validate.py [任务书](tasks/EDITOR.md#ed02) | ED01 | 两次导出一致，坐标往返无偏移，重复 ID、坏引用和未知版本报错定位 | 中 | — |
 | ED03 | P2 | 待领取 | — | Godot 加载可玩样例 | scripts/runtime/level_loader.gd、scripts/runtime/level_builder.gd [任务书](tasks/EDITOR.md#ed03) | ED02 | 只改地图再导出就能改变地形与刷怪点，进场、死亡重试和抵达出口通过 | 中 | — |
 | ED04 | P2 | 待领取 | — | 人工布局与刷怪工具 | ../tools/tiled/author.js、../tools/tiled/main.js [任务书](tasks/EDITOR.md#ed04) | ED02 | 拖放、吸附、复制、锁定和撤销可用，重开地图保留脚点与独立 ID | 中 | — |
