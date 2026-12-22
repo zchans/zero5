@@ -103,7 +103,8 @@ func _run() -> void:
 	for pass_index in passes:
 		if failed: return
 		if pass_index > 0: await _load("reload")
-		# Retries go in the last pass, so they do not warm anything before "first".
+		# Retries go in the last pass. They rebuild only the current zone, so even
+		# with a single pass the next zone is still new when it is entered.
 		await _route("first" if pass_index == 0 else "switch", pass_index == passes - 1)
 	if failed: return
 	stage.music.stop()

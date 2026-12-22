@@ -158,10 +158,9 @@ def run_process(args, work, cache, passes, retries):
             if proc.poll() is None:
                 os.killpg(proc.pid, signal.SIGKILL)
                 proc.wait()
-    with open(log, "rb") as out:
-        out.seek(max(0, log.stat().st_size - 4000))
-        tail = out.read().decode(errors="replace")
-    if not problem and "SCRIPT ERROR:" in tail:
+    text = log.read_text(errors="replace")
+    tail = text[-4000:]
+    if not problem and "SCRIPT ERROR:" in text:
         problem = "script error"
     if not problem and not report.is_file():
         problem = "no report written"
@@ -214,7 +213,7 @@ def parse(argv):
     p.add_argument("--retries", type=not_negative, default=8, help="retries per zone in a repeating process (default %(default)s)")
     p.add_argument("--resolution", type=resolution, default="240x160")
     p.add_argument("--headless", action="store_true", help="no rendering; frame_ms is then not the visible hitch")
-    p.add_argument("--cold", action="store_true", help="drop the project's page cache before each process; only load and first")
+    p.add_argument("--cold", action="store_true", help="drop the page cache of prototype/ before each process; only load and first")
     p.add_argument("--fresh-shaders", action="store_true",
                    help="empty shader caches for each process, as on the first launch after installing; only load and first")
     p.add_argument("--draw-all", action="store_true", help="draw the waiting frames too (to check that skipping them changes nothing)")
@@ -291,4 +290,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    # The engine has its own process group. Unwind on SIGTERM too, so that it ends
+    # and the temporary directory goes.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     sys.exit(main())

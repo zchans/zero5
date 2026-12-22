@@ -2,9 +2,13 @@
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
+import signal
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
+import time
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -114,6 +118,24 @@ class DriverTest(unittest.TestCase):
                 self.assertEqual(code, 1, text)
                 self.assertIn(expected, text)
                 self.assertFalse(self.report.exists())
+
+    def test_termination_ends_the_engine(self):
+        pid_file = self.directory / "pid"
+        self.godot.write_text("#!%s\nimport os, time\nopen(%r, 'w').write(str(os.getpid()))\ntime.sleep(30)\n"
+                              % (sys.executable, str(pid_file)))
+        self.godot.chmod(0o755)
+        driver = subprocess.Popen([sys.executable, "-B", tool.__file__, "--headless", "--godot", str(self.godot)],
+                                  env=dict(os.environ, TMPDIR=str(self.directory)), stdout=subprocess.DEVNULL)
+        self.addCleanup(driver.kill)
+        deadline = time.monotonic() + 10
+        while not (pid_file.exists() and pid_file.read_text()) and time.monotonic() < deadline:
+            time.sleep(0.02)
+        engine = int(pid_file.read_text())
+        driver.send_signal(signal.SIGTERM)
+        self.assertEqual(driver.wait(timeout=10), 143)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(engine, 0)
+        self.assertEqual(sorted(p.name for p in self.directory.iterdir()), ["godot", "pid"])
 
 
 if __name__ == "__main__":
