@@ -38,7 +38,7 @@
 | ART02 | P1 | 已完成 | Gemini | 角色透明边缘检查 | scripts/factory_guard.gd、scripts/runtime/hellbat_frames.gd、tests/factory_sprite_edge_test.gd [核对表](prototype/FACTORY_SPRITE_EDGE_AUDIT.md) | DEV03 | 明暗背景对照，黑底消失且有效轮廓保留 | 小 | 2026-12-20T23:54:00Z |
 | UX01 | P1 | 已完成 | Claude | 提示适配按键重映射 | scripts/runtime/input_prompts.gd | DEV03 | 键盘和手柄提示符合绑定，240 像素内无遮挡 | 中 | 2026-12-21T21:25:20Z |
 | AUD01 | P1 | 已完成 | Claude | 切场和退出音频释放 | scripts/sound_service.gd | DEV03 | 图形模式反复进出后无播放残留或资源泄漏日志 | 小 | 2026-12-21T22:05:28Z |
-| PERF01 | P1 | 进行中 | Claude | 统计切区耗时 | scripts/repair_lab.gd 中 _enter | DEV03 | 同机记录首进与重试耗时，列出最慢三区和复现条件 | 中 | — |
+| PERF01 | P1 | 已完成 | Claude | 统计切区耗时 | scripts/repair_lab.gd 中 _enter | DEV03 | 同机记录首进与重试耗时，列出最慢三区和复现条件 | 中 | 2026-12-22T20:47:17Z |
 | OPS02 | P1 | 待领取 | — | Windows 源码启动复核 | ../CLOUD_START.md | DEV04、Windows | 新克隆恢复并从源码进工厂，注明快照包版本差异 | 小 | — |
 | REF01 | P2 | 进行中 | Antigravity | 原始刷怪与事件对照 | RUNTIME_AND_LAYOUT.md | LV03 | 收到来源后逐区列出位置、触发条件和差异 | 大 | — |
 | ED00 | P2 | 已完成 | Codex | 人与 AI 协作的关卡编辑器规划 | ../tasks/EDITOR.md | OPS05 | 明确对象边界、首个可玩样例与后续分工，验证队列依赖和互斥 | 中 | 2026-12-20T08:06:57Z |
@@ -71,6 +71,6 @@
 
 - **关卡 AI** 按 [QA02 风险清单](prototype/FACTORY_JUMP_AUDIT.md)与 [LV01 实测](prototype/FACTORY_JUMP_AUDIT.md#lv01-低顶尖刺与坑道起跳容错实测)复测新路线。镜头规则见 [LV02](prototype/FACTORY_JUMP_AUDIT.md#lv02-上下梯与长下落镜头)。LV03 的[原始连接核对](prototype/FACTORY_CONNECTIONS.md)列出泄压室顺序、回收井出口、门色和装卸廊镜头等改编项，需要改路线时由主 Agent 另行登记。
 - **工程 AI** 在有 Windows 实机的环境做 OPS02，对照源码版与快照版的启动入口。
-- **性能 AI** 按队列领取 PERF01，先用外部测试脚本采样，不与关卡 AI 同改场景控制器。可沿用 [AN03 的采样方法](prototype/PERFORMANCE.md#工厂背景动画耗时2026-12-21)。
+- **性能 AI** 切区耗时与原因见 [PERF01](prototype/PERFORMANCE.md#切区耗时2026-12-22)，其中的[优化建议](prototype/PERFORMANCE.md#可以优化的地方)尚未登记为任务。改动前后用 `tools/profile_factory_enter.py` 在同一机器上交替测量。背景动画沿用 [AN03 的采样方法](prototype/PERFORMANCE.md#工厂背景动画耗时2026-12-21)。
 
 各任务只提交本项改动。并行时指定一名整合者合并表格与交接，修改同一文件的任务串行处理。

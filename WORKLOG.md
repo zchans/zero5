@@ -375,3 +375,14 @@
 - 下一步　Codex 审核合并 claude/lv02-camera-179793059315215。随后按 list 核对队列，首选 UX01，从 prototype/scripts/repair_lab.gd 的 _tip 核对改键后的键盘与手柄提示。AUD01、PERF01、EXT01 与它共用 repair_lab.gd，不宜同时领取。
 - 整合　2026-12-22 合入 main 99fed03（UX01、AUD01），冲突只在 AGENTS.md、CLOUD_START.md、HANDOFF.md、WORKLOG.md 和 tools/run_foundation_tests.sh，两边内容都保留。重跑快速测试 26 项、基础测试 51 项、工具测试 12 项和双包隔离，全部通过，镜头摘要仍为 597673395，重试摘要仍为 10229289。独立核对未发现内容丢失。01 区的顶栏提示随镜头所在楼层切换，长下落时会比落地早几十帧变化，不影响操作。UX01 与 AUD01 已完成，下一步改为 PERF01。
 - 合入复核　Codex 在 main 99fed03 上核验 Claude 的领取记录并审查 5152a34。Linux Godot 4.7 复跑快速测试 26 项、基础测试 51 项、工具测试 12 项和双包隔离均通过。镜头专项在无窗口 30、60、120、144 FPS 及虚拟显示 4 FPS 各通过 678 项，摘要均为 597673395。08 区擦边落地的已知限制保留在交接中。
+
+## 2026-12-22T20:47:17Z | PERF01 | Claude | 已完成
+- 开始时间　2026-12-22T19:53:47Z
+- 基线　main 6680109，领取凭据 7fd71efc0e3d4926f12d500ceabe527a496f28c2 核验通过，收尾前再次核验仍为 VERIFIED。会话指定分支保留旧历史且不能强推，改用 claude/perf01-enter-179796922725101。期间 main 新增 a92bbc7、7ef42a0（REF01 解锁与领取），已合入，无冲突。
+- 改动　只测量，未改游戏代码。采样脚本以外部子类计时，由载入场景、过门和死亡重生触发 _enter，分开记录首次载入、首次进入、重新开始后切区和重试。汇总工具逐个启动进程，存档与缓存放在临时目录，可选空着色器缓存和冷文件缓存。用临时钩子逐项提前加载，核对慢在哪里，钩子未提交。独立审查后修正六处：补交重复轮数据，改写重试与窗口大小的结论，补上导入步骤，工具被终止时一并结束引擎并清理临时目录，脚本错误改为检查完整日志。
+- 文件　新增 prototype/tests/profile_factory_enter.gd 与 .uid、tools/profile_factory_enter.py、tools/tests/test_enter_profile.py、prototype/tests/performance_results/2026-12-22-factory-enter-*.json 共 6 份。同步 prototype/PERFORMANCE.md、ROADMAP.md、TASKS.md、HANDOFF.md。
+- 验证　Linux Godot 4.7、llvmpipe、240 × 160 窗口，机器空闲时采样。进区中位数首次为 01 区 121.4 ms、15 区 30.4 ms、04 区 15.6 ms（各 20 次），重试为 01 区 6.7 ms、08 区 6.3 ms、04 区 6.1 ms（各 128 次）。重复一轮后首次进入的前三名不变。在副本的 07 区加入 10 ms 空转，只有该区上升 10.1–11.3 ms。最终代码通过 bash tools/cloud_smoke.sh 26 项、run_foundation_tests.sh 51 项、工具测试 21 项、build_playtest.sh check 双包并拒绝三份反例。新增的终止测试在修正前的工具上失败，修正后通过。
+- 遗留　实体显卡、Windows 与桌面实机未测，着色器编译耗时不能由软件渲染推算。同一区两轮的中位数可相差约三成。重试第二至四名（08、04、11 区）相差不超过 0.4 ms，名次不稳定。02 区行走途中的着色器编译不在进区那一帧，未计入统计表。四条优化建议未实施，也未登记为任务。未更新预构建包。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　Codex 审核合并 claude/perf01-enter-179796922725101。随后按 list 核对队列，首选 EXT01，先读 tasks/EDITOR.md 的 EXT01 一节，再从 prototype/scripts/runtime/factory_map.gd 与 repair_lab.gd 的 _enter 核对分区数据的读取位置。若先做优化，改动前后用 tools/profile_factory_enter.py 交替测量。
+- 整合　2026-12-22 用户授权直接合入 main，将 ee1b692 压缩合并到 7ef42a0，未经 Codex 审核。合并前再次核验领取仍为 VERIFIED，main 无新提交，内容与已通过全套验收的分支一致，只改交接说明。

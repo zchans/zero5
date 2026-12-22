@@ -64,7 +64,7 @@ tools/godot-4.7/Godot_v4.7-stable_linux.x86_64 --headless --fixed-fps 60 --path 
 | [ART02 角色](prototype/FACTORY_SPRITE_EDGE_AUDIT.md) | 对守卫取待机、跑动、开火帧，分别置于明暗背景，核对黑边与轮廓。 | [15 帧透明边缘核对表](prototype/FACTORY_SPRITE_EDGE_AUDIT.md)、`tests/factory_sprite_edge_test.gd`、守卫缓存与首领 3 帧翼尖裁切修复。 |
 | UX01 提示 | 修改键位，切换手柄，依次检查抓梯、下穿、重试提示及 HUD 宽度。 | [绑定和提示对照表](prototype/INPUT_PROMPTS.md)，注明真实设备与模拟输入的区别。 |
 | AUD01 音频 | 图形模式连续进出标题、工厂和首领房，再退出进程，比较声音与资源释放日志。 | [次数、平台、退出日志和复测步骤](prototype/AUDIO_RELEASE.md)。无声模式不能证明听感。 |
-| PERF01 耗时 | 固定设备、渲染方式和构建，分开记录首次载入、切区、重试，多次采样。 | 毫秒统计、样本数、最慢三区和可重复运行的采样脚本。 |
+| [PERF01 耗时](prototype/PERFORMANCE.md#切区耗时2026-12-22) | 固定设备、渲染方式和构建，分开记录首次载入、切区、重试，多次采样。 | [15 区统计与最慢三区](prototype/PERFORMANCE.md#最慢三区与复现条件)、`tools/profile_factory_enter.py`。首次进入最慢为 01、15、04 区，重试最慢为 01 区，其后 08、04、11 区十分接近。原因与优化建议已列出，未改游戏代码。 |
 | OPS02 Windows | 在 Windows 新克隆上恢复，运行源码启动脚本，再对照快照预构建入口。 | 系统版本、命令、两种入口的菜单和版本差异，更新 `../CLOUD_START.md`。 |
 
 ## 第四阶段 · 证据补齐与复用
