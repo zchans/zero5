@@ -7,6 +7,9 @@ const HUD := 16
 const HEADROOM := 30
 const SURFACE := 2
 const VIEW := Vector2i(Rules.WIDTH, Rules.HEIGHT)
+# Fully visible frames before contact when a landing starts out of view. Falling
+# at 7 px a frame with the player as high as the sprite allows leaves 14.
+const DESCENT_LEAD := 14
 var step := ""
 var failures := 0
 var jumps := 0
@@ -150,6 +153,7 @@ func _land(stage: Node, now: Dictionary, x: float, half: float) -> void:
 				if sample.missing_x + sample.above + sample.below > 0: break
 				lead += 1
 			info += " DESCENT_OUT_OF_VIEW lead=%d" % lead
+			_check(lead >= DESCENT_LEAD, info)
 	print("LAND ", info)
 
 func _check_boundaries() -> void:

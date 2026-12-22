@@ -39,12 +39,13 @@ var zone := 0
 var elapsed := 0
 var retries := 0
 var gate_ticks := 0
-# A fall whose landing is out of sight pulls the view ahead of the player, by at
-# most LOOK_AHEAD so the body stays clear of the status bar.
-const LOOK_AHEAD := 44.0
-const LOOK_STEP := 4.0
-# Player centre to the second pixel row of the floor: 15 + 2, in an 80 px half view.
+# When a landing is out of sight, the view runs ahead of the falling player.
+# From the middle of the view it is 80 px to either edge. The status bar takes
+# 16 and the falling sprite 28 above the player's centre, so 36 are left. A floor
+# shows two pixel rows once it lies 80 - 15 - 2 below a standing centre.
+const LOOK_AHEAD := 36.0
 const LANDING_IN_VIEW := 63.0
+const LOOK_STEP := 4.0
 var support_y := 0.0
 var followed_y := 0.0
 var cut_view := true
@@ -328,9 +329,6 @@ func _finish_door() -> void:
 	_hold(world, false)
 	player.end_door_2d()
 	gate_ticks = 0
-	# An airborne crossing ends above the floor the view already rests on.
-	support_y = player.position.y
-	followed_y = _camera_target(player.position).y
 
 func _cross(source_id: int) -> void:
 	# A retry can invalidate a queued crossing during the same physics tick.
@@ -389,10 +387,10 @@ func _fall_view(landing: float) -> float:
 	if landing != INF and (ahead >= 1 or landing - y > LANDING_IN_VIEW):
 		var rest := minf(landing, map.size.y - 80)
 		goal = clampf(rest - y, 0, maxf(0, player.position.y + LOOK_AHEAD - y))
-	# Ease the lead in and out. Holding still for a falling player shortens it by
-	# the distance fallen; otherwise it returns no faster than LOOK_STEP.
-	var gain := minf(LOOK_STEP, 1 + minf(ahead, goal - ahead)/4)
-	ahead = clampf(goal, ahead - LOOK_STEP - maxf(0, y - followed_y), ahead + maxf(1, gain))
+	# Ease the lead in. It may shrink as fast as the player falls, which holds the
+	# view still, but the view itself backs up by no more than LOOK_STEP.
+	var gain := clampf(1 + minf(ahead, goal - ahead)/4, 1, LOOK_STEP)
+	ahead = clampf(goal, ahead - maxf(0, LOOK_STEP + y - followed_y), ahead + gain)
 	followed_y = y
 	return y + ahead
 
