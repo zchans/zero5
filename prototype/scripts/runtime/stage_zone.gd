@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Backdrop := preload("res://scripts/runtime/factory_backdrop.gd")
+
 # Read-only definition of one zone. The stage, its map and its passages take
 # everything that differs between zones from here, so adding a zone means adding
 # data. Lengths are px in the zone's own coordinates. Spawn, exit, guards and
@@ -20,7 +22,7 @@ const FIELDS := {
 	"cells": [],              # or own terrain: rows of CELL_KINDS characters
 	"spawn": Vector2.ZERO,
 	"exit": Vector2.ZERO,
-	"exit_kind": NO_EXIT,     # NO_EXIT only in the last zone
+	"exit_kind": NO_EXIT,     # NO_EXIT only in the last zone, the only one that can hold a boss
 	"pads": [],               # added one-way steps: [centre x, top, width]
 	"ladders": [],            # added ladders: [centre x, top, height]
 	"guards": [],
@@ -113,11 +115,27 @@ func _check() -> void:
 	for point in points:
 		if not point is Vector2 or not area.has_point(point): _problems.append("point %s outside the zone" % [point])
 	for part in pads + ladders:
-		if not part is Array or part.size() != 3 or part[2] <= 0: _problems.append("part %s" % [part])
+		if not part is Array or part.size() != 3 or not part.all(_is_number) or part[2] <= 0:
+			_problems.append("part %s" % [part])
+	if exit_kind != NO_EXIT and not Exit.values().has(exit_kind): _problems.append("exit_kind %d" % exit_kind)
+	if boss and exit_kind != NO_EXIT: _problems.append("a boss zone has no exit")
+	if not Backdrop.Kind.values().has(loop): _problems.append("loop %d" % loop)
+	if view_right and (view_right < SCREEN.x * CELL or view_right > size.x): _problems.append("view_right %d" % view_right)
 	if warp and warp.size() != 2: _problems.append("warp needs two points")
-	if floors and floors.size() * SCREEN.y * CELL != size.y: _problems.append("one floor per 160 px")
-	for hint in hints:
-		if not hint is Dictionary or not hint.get("text"): _problems.append("hint %s" % [hint])
+	if floors and (floors.size() * SCREEN.y * CELL != size.y or not floors.all(_is_number)):
+		_problems.append("needs one floor per 160 px")
+	for entry in hints:
+		if not entry is Dictionary or not _is_hint(entry): _problems.append("hint %s" % [entry])
+
+static func _is_number(value: Variant) -> bool:
+	return value is int or value is float
+
+static func _is_hint(entry: Dictionary) -> bool:
+	var text: Variant = entry.get("text")
+	if not text is Array or text.is_empty() or not text.all(func(t): return t is String): return false
+	for key in entry:
+		if not key in ["text", "x", "y", "floor"]: return false
+	return entry.get("x", Vector2.ZERO) is Vector2 and entry.get("y", Vector2.ZERO) is Vector2 and entry.get("floor", 0) is int
 
 static func _freeze(value: Variant) -> void:
 	if value is Dictionary:

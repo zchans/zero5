@@ -1,7 +1,6 @@
 extends Node2D
 
 const Route := preload("res://scripts/runtime/stage_route.gd")
-const Zone := preload("res://scripts/runtime/stage_zone.gd")
 const Factory := preload("res://scripts/runtime/factory_zones.gd")
 const Map := preload("res://scripts/runtime/factory_map.gd")
 const Passage := preload("res://scripts/runtime/factory_passage.gd")
@@ -504,10 +503,13 @@ func _tips() -> Array[String]:
 	if _locked(): return ["击破守卫解锁"]
 	return ["向右前进"]
 
+func _title() -> String:
+	return "%02d/%02d %s" % [zone+1,route.size(),route.zone(zone).name]
+
 func _draw_hud() -> void:
 	if not player: return
 	hud.draw_rect(Rect2(0,0,240,16),Color("091527ed"))
-	UI.text(hud,"%02d/%02d %s" % [zone+1,route.size(),route.zone(zone).name],Vector2(5,12),9,UI.ACCENT)
+	UI.text(hud,_title(),Vector2(5,12),9,UI.ACCENT)
 	var back := "%s 返回" % InputPrompts.label([&"pause"])
 	var back_x := 236.0-ceilf(UI.width_of(back,9))
 	var room := back_x-TIP_X-4
