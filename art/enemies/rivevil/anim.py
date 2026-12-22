@@ -49,7 +49,7 @@ vent = [add(f"vent{i}", body=(0, (4, 3, 3)[i]), aim=(44, 40, 37)[i], open_=(35, 
 latch = add("latch", body=(0, 4), aim=34, **SPLAY)
 
 ram = [add("ram0", body=(2, 1), aim=6, recoil=4, **SPLAY), add("ram1", body=(5, 2), aim=0, recoil=6, heat=1, **SPLAY),
-       add("ram2", body=(-3, 2), aim=0, recoil=-4, glow=True, **SPLAY), add("ram3", body=(-5, 2), aim=0, recoil=-6, glow=True, **SPLAY),
+       add("ram2", body=(-4, 2), aim=0, recoil=-4, glow=True, **SPLAY), add("ram3", body=(-7, 2), aim=0, recoil=-6, glow=True, **SPLAY),
        add("ram4", body=(-2, 2), aim=8, recoil=0, **SPLAY)]
 hurt = [add("hurt0", body=(3, -1), aim=-16, recoil=2, open_=7, head_off=(1, -1)), add("hurt1", body=(2, 1), aim=12)]
 

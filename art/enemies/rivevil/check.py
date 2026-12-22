@@ -1,23 +1,21 @@
 #!/usr/bin/env python3
 """Check Rivevil against measured RMZ3 enemy norms and the project's own rules.
 
-REF holds only aggregate numbers (10th, 90th percentile over the 47 enemies in
-the local snapshot). No original art is read here or stored in this folder.
+The norms are percentiles from ../norms.json. No original art is read here.
 """
 import json
-from collections import Counter
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
+import anim
+import draw  # also puts the shared kit on the path
+import kit
+import norms
+
 HERE = Path(__file__).resolve().parent
 D = json.loads((HERE / "rivevil.json").read_text())
-REF = {
-    "edge_inner_lum": (.527, .772), "edge_in_dark5": (.562, .918), "top_minus_bottom": (-6.9, 39.9),
-    "front_minus_back": (-17.2, 21.2),
-    "isolated_px": (.025, .126), "loop_diff": (.113, .877), "loop_frames": (2, 8), "oneshot_ticks": (1, 6),
-}
 fails = []
 
 
@@ -36,50 +34,14 @@ def cells(meta):
 
 frames, pal = cells(D["sheet"])
 frames = frames[:len(D["frames"])]
-lum = pal @ np.array([.299, .587, .114])
-used = sorted(set(np.concatenate([np.unique(f) for f in frames])) - {0})
-
-edge_l, in_l, dark, tb, fb, iso = [], [], [], [], [], []
-dark5 = set(sorted(used, key=lambda i: lum[i])[:5])
-for f in frames:
-    m = f > 0
-    p = np.pad(m, 1)
-    inner = m & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
-    e = m & ~inner
-    edge_l.append(lum[f[e]].mean()); in_l.append(lum[f[inner]].mean())
-    dark.append(np.mean([v in dark5 for v in f[e]]))
-    ys = np.nonzero(inner)[0]; v = lum[f[inner]]
-    tb.append(v[ys < np.median(ys)].mean() - v[ys >= np.median(ys)].mean())
-    xs = np.nonzero(inner)[1]
-    fb.append(v[xs < np.median(xs)].mean() - v[xs >= np.median(xs)].mean())
-    q, same = np.pad(f, 1), np.zeros_like(m)
-    for dy in (-1, 0, 1):
-        for dx in (-1, 0, 1):
-            if dx or dy:
-                same |= q[1 + dy:q.shape[0] - 1 + dy, 1 + dx:q.shape[1] - 1 + dx] == f
-    iso.append((m & ~same).sum() / m.sum())
-
-
-def between(name, v):
-    lo, hi = REF[name]
-    ok(name, lo <= v <= hi, f"{v:.3f} in reference {lo}..{hi}")
-
-
-between("edge_inner_lum", np.mean(edge_l) / np.mean(in_l))
-between("edge_in_dark5", np.mean(dark))
-between("top_minus_bottom", np.mean(tb))
-between("front_minus_back", np.mean(fb))
-between("isolated_px", np.mean(iso))
 M = D["motions"]
-for n in ("walk", "idle", "vent"):
-    s = [f for f, _ in M[n]["seq"]]
-    r = np.mean([(frames[a] != frames[b]).sum() / ((frames[a] > 0) | (frames[b] > 0)).sum() for a, b in zip(s, s[1:] + s[:1])])
-    lo, hi = REF["loop_diff"]
-    print(f"INFO loop change {n}: {r:.3f} (reference {lo}..{hi})")
-between("loop_frames", len(M["walk"]["seq"]))
-
+ok("colours", len(set(np.concatenate([np.unique(f) for f in frames])) - {0}) <= 15, "at most 15 plus transparent")
+norms.judge(frames, pal, {n: [f for f, _ in M[n]["seq"]] for n in ("walk", "idle", "vent")}, ok)
+kit.Canvas.trace = True
+shown = [len(kit.visible_parts(draw.frame(**anim.FR[i]))) for i in anim.walk + anim.idle]
+kit.Canvas.trace = False
+ok("parts", min(shown) >= 30, f"{min(shown)}..{max(shown)} parts show in every standing and walking frame")
 # feet: three pads down on every walk frame, sliding back 3 px while the body goes on 3 px
-import anim  # noqa: E402  (needs the generated data first)
 step = D["spec"]["walk_px_per_tick"] * M["walk"]["seq"][0][1]
 skate = down = 0
 for i in range(6):
@@ -128,10 +90,14 @@ def hits(gap, jump_at, vx):
 
 
 # With 90 ticks of mercy invulnerability any contact is one hit, so 0 is the bar.
-span = range(S["ram_range"] + 2, S["sight"]["x"] + 1, 3)   # every centre distance where it chooses to fire
+span = range(S["ram_range"] + 1, S["sight"]["x"] + 1)   # every centre distance where it chooses to fire
 safe = {v: [d for d in span if any(hits(d + muz[0][0], j, v) == 0 for j in range(60))] for v in (0, 2)}
 ok("dodge", not safe[0] and len(safe[2]) == len(span),
    f"from {span[0]}..{span[-1]} px a forward jump clears all three at {len(safe[2])}/{len(span)} distances, a jump on the spot at {len(safe[0])}")
+
+x, _, w, _ = S["boxes"]["ram"]
+tip = min(D["frames"][f]["muzzle"][0] for f, _ in M["ram"]["seq"][2:4])
+ok("ram reach", -x + 7.5 >= S["ram_range"] and abs(x - tip) <= 4, f"box reaches {-x + 7.5} px with the player's half width, chosen inside {S['ram_range']}, drawn tip {-tip}")
 
 vent = ticks["vent"] * S["vent_loops"]
 third = 18 + 24 + 4                                    # FeelTuning.SABER_ATTACKS

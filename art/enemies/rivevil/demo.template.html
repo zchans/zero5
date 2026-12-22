@@ -27,8 +27,8 @@ button:hover{background:#5e3a85}button[aria-pressed=true]{background:var(--gold)
 .hp{display:flex;gap:2px;margin-top:8px}.hp i{height:10px;flex:1;background:#4b2c6b}.hp i.on{background:var(--hot)}
 .note{font-size:14px;color:#cdb9df;margin:0}
 #film{display:flex;gap:6px;overflow-x:auto;margin-top:14px;padding-bottom:6px}
-#film div{flex:none;width:112px;background:#24113a;font-size:13px;text-align:center;color:#d6c4e6;padding-bottom:3px}
-#film div.on{background:#5e3a85;color:#fff}#film canvas{display:block;width:112px;height:78px;image-rendering:pixelated}
+#film div{flex:none;width:144px;background:#24113a;font-size:13px;text-align:center;color:#d6c4e6;padding-bottom:3px}
+#film div.on{background:#5e3a85;color:#fff}#film canvas{display:block;width:144px;height:72px;image-rendering:pixelated}
 .rows{display:grid;gap:4px}
 .row{display:grid;grid-template-columns:118px minmax(0,1fr) 230px;gap:14px;align-items:center;width:100%;text-align:left;background:none;color:inherit;padding:6px 8px;min-height:52px}
 .row:hover{background:var(--soft)}.row[aria-pressed=true]{background:var(--soft);color:inherit;font-weight:400}
@@ -38,6 +38,7 @@ button:hover{background:#5e3a85}button[aria-pressed=true]{background:var(--gold)
 .bar u{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink);display:none}
 .parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
 .parts canvas{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated;background:#a07858;margin-bottom:12px}.parts p{font-size:15px;margin:.4em 0 0}
+.exploded{display:block;width:100%;max-width:860px;image-rendering:pixelated;background:#78808c;margin:18px 0 28px}
 .soft{background:var(--soft)}
 table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font-weight:700}td,th{padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}td:first-child{font-weight:700;white-space:nowrap}
 .duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
@@ -70,6 +71,8 @@ ol{margin:0;padding:0;list-style:none;display:grid;gap:12px}ol li{display:grid;g
 
 <section class="band soft"><div class="in">
 <h2>每个零件都有用处</h2>
+<p>站立时能看见 {{PARTS}} 个部件。相邻的两个部件要么换材质，要么隔一道暗缝，部件只在接缝处转动或伸缩。</p>
+<img id="exploded" class="exploded" alt="铆象拆解图：铆口、枪管、箍环、套筒、法兰、头盔、下颚、胸节与轮毂、铰链、三片背甲、三段铜边、炉腹、尾喷口，以及每条腿的股节、膝轴、胫节和脚">
 <div class="parts" id="parts"></div>
 </div></section>
 
@@ -82,9 +85,9 @@ ol{margin:0;padding:0;list-style:none;display:grid;gap:12px}ol li{display:grid;g
 <ol>
 <li><b>巡逻</b><span>速度 30 px/s，左右各走 48 px。六足三三交替，着地的脚不打滑。</span></li>
 <li><b>发现</b><span>正面 125 px、高差 23 px 内。先停 10 Tick 锁定，再选招式。</span></li>
-<li><b>热铆三连</b><span>距离大于 56 px 时用。三发相隔 17 Tick，每发 2 点伤害。原地跳躲不过第三发，迎着往前跳能全部越过。</span></li>
+<li><b>热铆三连</b><span>距离大于 66 px 时用。三发相隔 17 Tick，每发 2 点伤害。原地跳躲不过第三发，迎着往前跳能全部越过。</span></li>
 <li><b>掀甲散热</b><span>三连之后必定出现。三连斩砍炉膛共 14 点，一轮就能击破。</span></li>
-<li><b>冲锤</b><span>56 px 内改用。缩吻 18 Tick 后伸出，4 点伤害。后撤或起跳都能躲。</span></li>
+<li><b>冲锤</b><span>66 px 内改用。缩吻 18 Tick 后伸出，4 点伤害。后撤或起跳都能躲。</span></li>
 <li><b>背甲</b><span>合拢时，打在背甲上的伤害减半。</span></li>
 </ol></div>
 </div></section>
@@ -94,7 +97,8 @@ ol{margin:0;padding:0;list-style:none;display:grid;gap:12px}ol li{display:grid;g
 <p>统计对象是项目本地的 47 种《Zero 3》杂兵，用的是它们的拼帧表和时序表。页面只用统计数字，没有使用原作图像。</p>
 <table class="stack"><thead><tr><th>方面</th><th>原作杂兵</th><th>铆象</th></tr></thead><tbody>
 <tr><td>配色</td><td data-l="原作">47 种里有 39 种用满 15 色</td><td data-l="铆象">15 色：紫甲 5、钢 4、铜 3，其余给火光和眼睛</td></tr>
-<tr><td>描边</td><td data-l="原作">几乎不用纯黑。描边取本材质的暗色，亮度约为内部的 0.65 倍</td><td data-l="铆象">0.60 倍，受光的一侧再提亮一级</td></tr>
+<tr><td>描边</td><td data-l="原作">几乎不用纯黑。描边取本材质的暗色，亮度约为内部的 0.65 倍</td><td data-l="铆象">0.54 倍，受光的一侧再提亮一级</td></tr>
+<tr><td>分件</td><td data-l="原作">部件边界清楚，内部相邻像素有 51% 到 74% 会换色</td><td data-l="铆象">52%，站立时能看见 {{PARTS}} 个部件</td></tr>
 <tr><td>受光</td><td data-l="原作">79% 的帧上亮下暗，前后没有固定偏向，左右翻面不穿帮</td><td data-l="铆象">光从上方来，前后亮度差很小</td></tr>
 <tr><td>走路</td><td data-l="原作">多为 3 到 8 帧，每帧 6 到 12 Tick，身体一般只起伏 1 到 2 px</td><td data-l="铆象">6 帧，每帧 6 Tick，起伏 1 px</td></tr>
 <tr><td>出招</td><td data-l="原作">一次性动作有 76% 的帧不超过 4 Tick，关键姿势才停得久</td><td data-l="铆象">开火 2 Tick，冲锤伸出 2 Tick，蓄力姿势停 6 到 13 Tick</td></tr>
@@ -134,8 +138,8 @@ function enter() {                                             // events tied to
   }
   if (/b$/.test(f.name)) puff('steam', mx, my - 3, 0, -.3);
   if (f.name === 'ram2') puff('muzzle', mx, my);
-  if (f.name === 'open2') for (const k of [0, 1, 2]) puff('steam', ...at(6 + k * 5, -24), (k - 1) * .5, -.8, k * 2);
-  if (f.name === 'latch') for (const k of [-1, 1]) puff('steam', ...at(8 + k * 12, -14), -E.dir * k * .8, -.1);
+  if (f.name === 'open2') for (const k of [0, 1, 2]) puff('steam', ...at(10 + k * 6, -27), (k - 1) * .5, -.8, k * 2);
+  if (f.name === 'latch') for (const k of [-1, 1]) puff('steam', ...at(11 + k * 13, -16), -E.dir * k * .8, -.1);
 }
 function advance() {
   if (E.done) return;
@@ -146,7 +150,7 @@ function advance() {
     else if (q.loop) { E.i = 0; E.t = 0; E.age = 0; E.loops++; enter(); }
     else { E.done = true; E.t--; }
   }
-  if (E.m === 'vent' && clock % 7 === 0) puff('steam', ...at(4 + clock % 3 * 5, -24), (clock % 5 - 2) * .12, -.7);
+  if (E.m === 'vent' && clock % 7 === 0) puff('steam', ...at(8 + clock % 3 * 6, -27), (clock % 5 - 2) * .12, -.7);
 }
 function reset() {
   shots = []; fx = []; junk = []; stop = 0; si = 0;
@@ -211,8 +215,8 @@ const slashBox = () => { const c = CUTS[P.cut - 1]; return [P.dir > 0 ? P.x + 7.
 function hurt(n) { E.hp = Math.max(0, E.hp - n); E.flash = 5; stop = 4; if (!E.hp) die(); }
 function die() {
   E.st = 'dead'; E.age0 = 0;
-  for (const [x, y, w] of [[0, -14, 0], [12, -20, 5], [-14, -12, 9], [6, -8, 14]]) puff('blast', ...at(x, y), 0, 0, w);
-  junk = [[0, 8, -24, .7, -4.2], [1, -14, -16, -1.5, -3.2], [2, -4, -6, -.6, -2.4], [2, 14, -6, 1.3, -2.8]].map(([k, x, y, vx, vy]) => ({k, x: at(x, y)[0], y: at(x, y)[1], vx: -vx * E.dir, vy, t: 0, d: E.dir}));
+  for (const [x, y, w] of [[0, -15, 0], [14, -23, 5], [-19, -18, 9], [8, -8, 14]]) puff('blast', ...at(x, y), 0, 0, w);
+  junk = [[0, 11, -20, .7, -4.2], [1, -19, -21, -1.5, -3.2], [2, -6, -18, -.3, -3.6], [3, -14, -8, -.8, -2.4], [3, 14, -8, 1.3, -2.8], [4, -40, -12, -2.1, -2.2]].map(([k, x, y, vx, vy]) => ({k, x: at(x, y)[0], y: at(x, y)[1], vx: -vx * E.dir, vy, t: 0, d: E.dir}));
 }
 function tick() {
   clock++;
@@ -306,10 +310,11 @@ addEventListener('keydown', e => { if (e.key === '.') single(); if (e.key === ' 
 $('hp').innerHTML = '<i></i>'.repeat(S.hp);
 $('rows').innerHTML = ['walk', 'idle', 'turn', 'charge', 'volley', 'open', 'vent', 'close', 'ram', 'hurt'].map(m => `<button class="row" data-m="${m}" aria-pressed="false"><strong>${NAME[m]}</strong><span class="bar">${D.motions[m].seq.map(([, t], i) => { const [c, k] = C[phase(m, i)]; return `<i style="width:calc(${t / 56 * 100}% - 2px);--c:${c};--t:${k}">${t}</i>`; }).join('')}<u></u></span><small>${NOTE[m]}</small></button>`).join('');
 $('rows').onclick = e => { const r = e.target.closest('.row'); if (r) { choose('solo-' + r.dataset.m, [[r.dataset.m]]); cv.scrollIntoView({block: 'nearest'}); } };
-const PARTS = [['brace1', -46, -30, 40, '弯吻是铆枪', '平时垂着扫描，开工才抬平。吻一抬平，就是要开火。触角是测距仪，锁定后末端亮起。'],
-  ['shot3b', -8, -38, 36, '甲缝是炉温表', '每打一发，多一道甲缝烧红。三道全亮，下一步必定散热。'],
-  ['vent2', -14, -48, 48, '背甲是炉盖', '铰链在前端，和真甲虫的鞘翅一样。合拢时挡刀，掀开就露出炉膛。'],
-  ['walk5', -24, -34, 52, '六足抵住后坐', '前后足和对侧中足同时着地，永远有三点支撑。开火前压低 3 px，把脚撑开。']];
+const PARTS = [['brace1', -47, -34, 40, '弯吻是铆枪', '套筒、箍环、枪管、铆口四节，开火时只有枪管后缩。平时垂着扫描，一抬平就是要开火。'],
+  ['shot3b', -5, -37, 38, '甲缝是炉温表', '背甲分三片，前片压后片。每打一发，多一道甲缝烧红，全亮后必定散热。'],
+  ['vent2', -9, -46, 46, '背甲是炉盖', '铰链在铜边前角，像箱盖一样翻开，由尾部的撑杆顶住。合拢时挡刀，掀开就露出炉膛。'],
+  ['walk5', -29, -40, 64, '六足抵住后坐', '股节、膝轴、胫节、脚各是一件。永远有三只脚着地，开火前压低 3 px，把脚撑开。']];
+$('exploded').src = 'data:image/png;base64,' + IMG.parts;
 $('parts').innerHTML = PARTS.map(p => `<div><canvas width="${p[3]}" height="${p[3] * .75}"></canvas><h3>${p[4]}</h3><p>${p[5]}</p></div>`).join('');
 const load = s => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'data:image/png;base64,' + s; });
 Promise.all([load(IMG.sheet), load(IMG.fx), load(IMG.bg)]).then(([a, b, c]) => {

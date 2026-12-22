@@ -1,0 +1,90 @@
+{
+ "source": "RMZ3 static enemy tables, local snapshot. Aggregates only.",
+ "enemies": 47,
+ "colours_used": {
+  "13": 2,
+  "14": 6,
+  "15": 39
+ },
+ "range": {
+  "edge_inner_lum": [
+   0.531,
+   0.776
+  ],
+  "edge_in_dark5": [
+   0.544,
+   0.934
+  ],
+  "top_minus_bottom": [
+   -2.208,
+   32.559
+  ],
+  "front_minus_back": [
+   -7.077,
+   16.63
+  ],
+  "isolated_px": [
+   0.034,
+   0.131
+  ],
+  "colour_change": [
+   0.508,
+   0.741
+  ],
+  "hard_edge": [
+   0.205,
+   0.493
+  ],
+  "largest_flat": [
+   0.033,
+   0.166
+  ],
+  "loop_change": [
+   0.111,
+   0.832
+  ]
+ },
+ "median": {
+  "edge_inner_lum": 0.652,
+  "edge_in_dark5": 0.791,
+  "top_minus_bottom": 14.686,
+  "front_minus_back": 1.59,
+  "isolated_px": 0.071,
+  "colour_change": 0.615,
+  "hard_edge": 0.346,
+  "largest_flat": 0.068
+ },
+ "size_px_10_50_90": {
+  "w": [
+   21.0,
+   33.0,
+   48.0
+  ],
+  "h": [
+   19.0,
+   32.0,
+   57.0
+  ]
+ },
+ "loop_frames_10_50_90": [
+  2.0,
+  4.0,
+  8.0
+ ],
+ "loop_ticks_10_50_90": [
+  2.0,
+  3.0,
+  8.3
+ ],
+ "once_frames_10_50_90": [
+  2.0,
+  3.0,
+  7.0
+ ],
+ "once_ticks_10_50_90": [
+  1.0,
+  3.0,
+  6.0
+ ],
+ "once_ticks_up_to_4": 0.755
+}
