@@ -47,12 +47,12 @@ func _ready() -> void:
 	add_child(checkpoint)
 	var terminal := InteractionTerminal.new()
 	terminal.position = Vector2(47, 125)
-	terminal.message = "欢迎进入交互训练。\n向上抓梯，松开方向停在梯上。\n单向平台：下 + 跳跃穿降。\n打碎补给箱，满血补给存入储能罐。\n水中重力与落速减半。\n检查点自动保存，可从标题继续。"
+	terminal.message = "欢迎进入交互训练。\n按 {up} 抓梯，松开方向停在梯上。\n单向平台：{down}＋{jump} 穿降。\n打碎补给箱，满血补给存入储能罐。\n水中重力与落速减半。\n检查点自动保存，可从标题继续。"
 	add_child(terminal)
 	var return_terminal := InteractionTerminal.new()
 	return_terminal.position = Vector2(671, 125)
 	return_terminal.title = "训练传送站"
-	return_terminal.message = "通讯正常。\n按空格返回训练入口；Esc 取消。"
+	return_terminal.message = "通讯正常。\n按 {confirm} 返回训练入口；{cancel} 取消。"
 	return_terminal.teleport = true
 	return_terminal.destination = Vector2(25, 125)
 	add_child(return_terminal)
@@ -70,6 +70,7 @@ func _ready() -> void:
 	var _hud := Control.new()
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.draw.connect(_draw_hud.bind(_hud))
+	get_node("/root/PromptService").changed.connect(_hud.queue_redraw)
 	layer.add_child(_hud)
 	layer.add_child(gauges)
 	var view := preload("res://scripts/runtime/stage_view.gd").new()
@@ -132,7 +133,8 @@ func _draw() -> void:
 func _draw_hud(hud: Control) -> void:
 	UI.panel(hud, Rect2(4,4,232,17))
 	UI.text(hud, "交互训练",Vector2(10,16),9,UI.ACCENT)
-	UI.text(hud, "Esc 菜单",Vector2(187,16),9,UI.MUTED)
+	var menu := "%s 菜单" % InputPrompts.label([&"pause"])
+	UI.text(hud, menu,Vector2(230-UI.width_of(menu,9),16),9,UI.MUTED)
 
 
 func _notification(what: int) -> void:

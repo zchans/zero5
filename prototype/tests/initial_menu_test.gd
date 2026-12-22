@@ -36,6 +36,7 @@ func _run() -> void:
 		await physics_frame
 	_check(not menu.settings_menu.is_menu_open(), "settings closes back to title")
 
+	await root.get_node("SoundService").release_audio()
 	if failures.is_empty():
 		print("INITIAL MENU TEST PASS")
 		quit(0)

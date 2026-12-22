@@ -199,6 +199,12 @@ func apply_input_map() -> void:
 			key_event.physical_keycode = keycode as Key
 			InputMap.action_add_event(action, key_event)
 		_ensure_default_joypad_events(action)
+	# Godot's ui_cancel has no pad button, so B could not close any menu.
+	var cancel := InputEventJoypadButton.new()
+	cancel.button_index = JOY_BUTTON_B
+	cancel.device = -1
+	if not InputMap.action_has_event(&"ui_cancel", cancel):
+		InputMap.action_add_event(&"ui_cancel", cancel)
 
 
 func apply_audio() -> void:

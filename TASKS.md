@@ -36,8 +36,8 @@
 | LV02 | P1 | 进行中 | Claude | 装配线和回收井镜头 | scripts/repair_lab.gd 中 _present | QA02 | 上下梯不突跳，下落可见下一落点 | 中 | — |
 | ART01 | P1 | 已完成 | Gemini | 工厂图块和调色板抽查 | scripts/runtime/factory_bank.gd、tests/factory_tileset_test.gd [核对表](prototype/FACTORY_TILESET_AUDIT.md) | DEV03 | 按编号检查 51 屏并列出错色或接缝坐标 | 中 | 2026-12-20T22:52:10Z |
 | ART02 | P1 | 已完成 | Gemini | 角色透明边缘检查 | scripts/factory_guard.gd、scripts/runtime/hellbat_frames.gd、tests/factory_sprite_edge_test.gd [核对表](prototype/FACTORY_SPRITE_EDGE_AUDIT.md) | DEV03 | 明暗背景对照，黑底消失且有效轮廓保留 | 小 | 2026-12-20T23:54:00Z |
-| UX01 | P1 | 待领取 | — | 提示适配按键重映射 | scripts/repair_lab.gd 中 _tip | DEV03 | 键盘和手柄提示符合绑定，240 像素内无遮挡 | 中 | — |
-| AUD01 | P1 | 待领取 | — | 切场和退出音频释放 | scripts/repair_lab.gd 中 music | DEV03 | 图形模式反复进出后无播放残留或资源泄漏日志 | 小 | — |
+| UX01 | P1 | 已完成 | Claude | 提示适配按键重映射 | scripts/runtime/input_prompts.gd | DEV03 | 键盘和手柄提示符合绑定，240 像素内无遮挡 | 中 | 2026-12-21T21:25:20Z |
+| AUD01 | P1 | 已完成 | Claude | 切场和退出音频释放 | scripts/sound_service.gd | DEV03 | 图形模式反复进出后无播放残留或资源泄漏日志 | 小 | 2026-12-21T22:05:28Z |
 | PERF01 | P1 | 待领取 | — | 统计切区耗时 | scripts/repair_lab.gd 中 _enter | DEV03 | 同机记录首进与重试耗时，列出最慢三区和复现条件 | 中 | — |
 | OPS02 | P1 | 待领取 | — | Windows 源码启动复核 | ../CLOUD_START.md | DEV04、Windows | 新克隆恢复并从源码进工厂，注明快照包版本差异 | 小 | — |
 | REF01 | P2 | 阻塞 | — | 原始刷怪与事件对照 | RUNTIME_AND_LAYOUT.md | 待核实事件触发条件和检查点 | 收到来源后逐区列出位置、触发条件和差异 | 大 | — |

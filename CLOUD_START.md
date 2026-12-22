@@ -8,7 +8,7 @@
 bash tools/cloud_smoke.sh
 ```
 
-脚本使用 Python 3 标准库恢复两处素材和 Linux 版 Godot 4.7 Stable，不需联网下载。接着导入 `prototype/project.godot`，运行二十三项快速测试，包括三条路线、[二维门拼接过场](prototype/FACTORY_PASSAGES.md#二维门拼接过场)、[房间连接](prototype/FACTORY_PASSAGES.md)、[原始连接核对](prototype/FACTORY_CONNECTIONS.md)、[图块与调色板检查](prototype/FACTORY_TILESET_AUDIT.md)、[角色透明边缘检查](prototype/FACTORY_SPRITE_EDGE_AUDIT.md)、[低顶与尖刺容错](prototype/FACTORY_JUMP_AUDIT.md#lv01-低顶尖刺与坑道起跳容错实测)、[传送带与背景机械动画](prototype/FACTORY_MACHINERY.md)及其[切区与重试回归](prototype/FACTORY_MACHINERY.md#an03-回归与耗时)、[首领战与两阶段回归](prototype/FACTORY_BOSS_WINDOWS.md)、[守卫开火](prototype/FACTORY_GUARD_FIRE.md)和物理顺序的四档帧率回放。详见[运行和关卡标准](prototype/RUNTIME_AND_LAYOUT.md)。需要 Bash、timeout、grep 和能够运行 Godot 的系统库。已指定 `GODOT_BIN` 时会使用该引擎，只恢复素材。
+脚本使用 Python 3 标准库恢复两处素材和 Linux 版 Godot 4.7 Stable，不需联网下载。接着导入 `prototype/project.godot`，运行二十五项快速测试，包括三条路线、[按键提示](prototype/INPUT_PROMPTS.md)、[音频释放](prototype/AUDIO_RELEASE.md)、[二维门拼接过场](prototype/FACTORY_PASSAGES.md#二维门拼接过场)、[房间连接](prototype/FACTORY_PASSAGES.md)、[原始连接核对](prototype/FACTORY_CONNECTIONS.md)、[图块与调色板检查](prototype/FACTORY_TILESET_AUDIT.md)、[角色透明边缘检查](prototype/FACTORY_SPRITE_EDGE_AUDIT.md)、[低顶与尖刺容错](prototype/FACTORY_JUMP_AUDIT.md#lv01-低顶尖刺与坑道起跳容错实测)、[传送带与背景机械动画](prototype/FACTORY_MACHINERY.md)及其[切区与重试回归](prototype/FACTORY_MACHINERY.md#an03-回归与耗时)、[首领战与两阶段回归](prototype/FACTORY_BOSS_WINDOWS.md)、[守卫开火](prototype/FACTORY_GUARD_FIRE.md)和物理顺序的四档帧率回放。详见[运行和关卡标准](prototype/RUNTIME_AND_LAYOUT.md)。需要 Bash、timeout、grep 和能够运行 Godot 的系统库。已指定 `GODOT_BIN` 时会使用该引擎，只恢复素材。
 
 单独恢复和执行完整测试可用以下命令。测试过程会读写游戏存档，建议使用临时数据目录。
 

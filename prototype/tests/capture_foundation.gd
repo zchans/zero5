@@ -46,7 +46,7 @@ func _run() -> void:
 	lab.settings_menu._activate_current()
 	await _save("weapon_selector")
 	paused = false
-	quit()
+	root.get_node("SoundService").quit_game()
 
 func _settle() -> void:
 	for i in 20:

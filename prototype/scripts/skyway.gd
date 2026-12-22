@@ -91,10 +91,10 @@ func _present() -> void:
 	hud.queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause") or (clear and event.is_action_pressed("ui_accept")):
-		get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
-	elif clear and event.is_action_pressed("reset_lab"):
+	if clear and InputPrompts.is_result_retry(event):
 		get_tree().reload_current_scene()
+	elif event.is_action_pressed("pause") or (clear and event.is_action_pressed("ui_accept")):
+		get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
 
 func _draw() -> void:
 	var left := camera.position.x - 120
@@ -134,6 +134,6 @@ func _draw_hud() -> void:
 		UI.panel(hud,Rect2(28,48,184,64))
 		UI.text(hud,"海堤接力完成",Vector2(44,68),12,UI.ACCENT)
 		UI.text(hud,"用时 %.2f 秒    重试 %d 次" % [ticks/60.0,retries], Vector2(44,85),9)
-		UI.text(hud,"R 重开    Enter 返回标题",Vector2(44,101),9)
+		UI.text(hud,"%s 重开    %s 返回标题" % [InputPrompts.result_retry_label(),InputPrompts.result_title_label()],Vector2(44,101),9)
 	elif player.position.x < 100:
-		UI.text(hud,"向右到达灯塔    Esc 返回",Vector2(12,38),9)
+		UI.text(hud,"向右到达灯塔    %s 返回" % InputPrompts.label([&"pause"]),Vector2(12,38),9)
