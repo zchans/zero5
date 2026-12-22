@@ -1,12 +1,11 @@
 extends Node2D
 
-# One record per boundary. Both ends use the same style and destination number.
-enum Kind { HALL, SHUTTER, LOCK, DROP, BEND, LADDER, BOSS }
-const LINKS := [
-	Kind.HALL, Kind.HALL, Kind.HALL, Kind.SHUTTER, Kind.SHUTTER,
-	Kind.LOCK, Kind.SHUTTER, Kind.HALL, Kind.DROP, Kind.BEND,
-	Kind.HALL, Kind.LADDER, Kind.SHUTTER, Kind.BOSS,
-]
+# One record per boundary, the exit kind of the zone being left. Both ends use
+# the same style and destination number.
+const Zone := preload("res://scripts/runtime/stage_zone.gd")
+const Kind := Zone.Exit
+# Exit kinds in route order, for tests that still index them.
+static var LINKS := preload("res://scripts/runtime/factory_zones.gd").old_links()
 const HOLD := 8
 const PAN := 16
 const Door := preload("res://scripts/runtime/factory_door_frames.gd")
@@ -47,14 +46,14 @@ var show_exit := true
 # Last drawn frame of each door, keyed by entry. Read by the door layout test.
 var drawn := {}
 
-func setup(zone: int, data: Array, room_width: int, from_x: float, frames: Door) -> void:
+func setup(zone: Zone, number: int, entry_kind: int, from_x: float, frames: Door) -> void:
 	art = frames
-	index = zone
-	spawn = data[2]
-	goal = data[3]
-	width = room_width
-	if zone > 0: incoming = LINKS[zone-1]
-	if zone < LINKS.size(): outgoing = LINKS[zone]
+	index = number
+	spawn = zone.spawn
+	goal = zone.exit
+	width = zone.size.x
+	incoming = entry_kind
+	outgoing = zone.exit_kind
 	locked = outgoing == Kind.LOCK
 	# A shut leaf is solid. It is also the lock of the guarded room.
 	if is_door(incoming): _add_leaf_body(entry_seam())

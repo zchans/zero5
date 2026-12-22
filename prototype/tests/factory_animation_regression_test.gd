@@ -302,7 +302,7 @@ func _counter_examples() -> void:
 	caught.orphan_node = _counts() != base
 	orphan.free()
 	_check(_counts() == base, "counts did not return")
-	var kept := Backdrop.new(7)
+	var kept := Backdrop.new(Backdrop.Kind.WHEELS)
 	var refs := [weakref(kept)]
 	caught.leaked_backdrop = not _released(refs)
 	kept = null

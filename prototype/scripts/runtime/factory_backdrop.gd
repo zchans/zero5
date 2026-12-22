@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Background loops for zones 08 and 13. They add no collision. Their phase
+# Background loops that a zone can ask for. They add no collision. Their phase
 # comes only from the zone physics clock, so the camera and redraw timing cannot
 # shift it.
 const UI := preload("res://scripts/ui_style.gd")
@@ -42,16 +42,15 @@ var areas: Array[Rect2] = []
 # The node whose drawing shows this loop; redrawn only on a visible change.
 var canvas: CanvasItem
 
-func _init(zone: int) -> void:
-	match zone:
-		7:
-			kind = Kind.WHEELS
+func _init(loop := Kind.NONE) -> void:
+	kind = loop
+	match kind:
+		Kind.WHEELS:
 			ticks = WHEEL_TICKS
 			period = SPOKES.size()
 			for at: Vector2i in WHEELS:
 				areas.append(Rect2(Vector2(at - Vector2i.ONE * WHEEL_RADIUS), Vector2.ONE * (WHEEL_RADIUS * 2 + 1)))
-		12:
-			kind = Kind.VENT
+		Kind.VENT:
 			ticks = VENT_TICKS
 			period = VENT_PITCH
 			areas.append(VENT)

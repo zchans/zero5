@@ -1,32 +1,24 @@
 extends Node2D
 
+const Route := preload("res://scripts/runtime/stage_route.gd")
+const Zone := preload("res://scripts/runtime/stage_zone.gd")
+const Factory := preload("res://scripts/runtime/factory_zones.gd")
 const Map := preload("res://scripts/runtime/factory_map.gd")
 const Passage := preload("res://scripts/runtime/factory_passage.gd")
 const UI := preload("res://scripts/ui_style.gd")
 const Hellbat := preload("res://scripts/factory_hellbat.gd")
 const Backdrop := preload("res://scripts/runtime/factory_backdrop.gd")
-const PADS := {
-	1:[[304,256,56],[526,112,52]],
-	2:[[334,192,60]],
-	3:[[176,96,64],[368,96,64],[560,96,64]],
-	8:[[180,128,24],[388,112,24],[712,128,112],[832,128,32],[1038,128,28]],
-	9:[[141,592,166]],
-	10:[[204,112,56],[272,112,48],[348,112,72],[560,432,128]],
-	11:[[116,112,56],[192,112,64]],
-	12:[[48,304,64]]
-}
-const PATROLS := {
-	0:[Vector2(160,448),Vector2(384,448)],
-	2:[Vector2(560,160)],3:[Vector2(830,96)],
-	5:[Vector2(184,144)],8:[Vector2(950,128)],
-	10:[Vector2(548,112)],12:[Vector2(174,304)]
-}
+# Former layout of the zone data, for tests that still index it.
+static var PADS := Factory.old_parts("pads")
+static var PATROLS := Factory.old_parts("guards")
+# Zones to play, in order. Set another route before the stage enters the tree.
+var route := Route.new(Factory.SPECS)
 var map := Map.new()
 var player: FeelPlayer
 var boss: Hellbat
 var world: Node2D
 var machinery: Node2D
-var backdrop := Backdrop.new(-1)
+var backdrop := Backdrop.new()
 var passage: Passage
 var door_art := Passage.Door.new()
 var belt_ticks := 0
@@ -54,6 +46,8 @@ var cut_view := true
 enum Door2D { NONE, OPEN, SCROLL, CLOSE }
 const SCROLL_SPEED := 4.0
 const TIP_X := 100.0
+# Half width of an internal drop.
+const WARP_REACH := 20
 var door_phase := Door2D.NONE
 var door_tick := 0
 var scroll_ticks := 0
@@ -78,7 +72,8 @@ func _ready() -> void:
 	var view := preload("res://scripts/runtime/stage_view.gd").new()
 	view.present.connect(_present)
 	add_child(view)
-	if not door_art.read() or not Map.Guard.load_frames():
+	for problem in route.problems: push_error("Stage route: " + problem)
+	if route.problems or not door_art.read() or not Map.Guard.load_frames():
 		_invalid_data()
 		return
 	_enter(0)
@@ -88,7 +83,9 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 	camera.limit_left = 0
 	camera.limit_top = 0
 	zone = index
-	layer = 2
+	var here := route.zone(zone)
+	# Zones that follow the player's height do not use the floor.
+	layer = here.floors.size() - 1 if here.floors else 2
 	gate_ticks = 0
 	belt_ticks = 0
 	clear = false
@@ -106,16 +103,16 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 		world.free()
 	world = Node2D.new()
 	add_child(world)
-	if not map.decode(zone):
+	if not map.decode(here):
 		_invalid_data()
 		return
 	var scenery := Sprite2D.new()
 	scenery.texture = ImageTexture.create_from_image(map.image)
 	scenery.centered = false
 	world.add_child(scenery)
-	# Zone loops run on belt_ticks. The 08 wheels draw behind the map image, so
-	# opaque tiles always cover them; the 13 vent draws with the machinery.
-	backdrop = Backdrop.new(zone)
+	# Loops run on belt_ticks. The wheels draw behind the map image, so opaque
+	# tiles always cover them; the vent draws with the machinery.
+	backdrop = Backdrop.new(here.loop)
 	if backdrop.kind == Backdrop.Kind.WHEELS:
 		var rear := Node2D.new()
 		rear.show_behind_parent = true
@@ -125,25 +122,25 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 		backdrop.canvas = rear
 	map.build(world)
 	passage = Passage.new()
-	passage.setup(zone, Map.ZONES[zone], map.size.x, from_x, door_art)
+	passage.setup(here, zone, route.entry_kind(zone), from_x, door_art)
 	world.add_child(passage)
 	camera.offset.x = passage.camera_shift()
 	machinery = Node2D.new()
 	machinery.draw.connect(_draw_machinery.bind(scenery.texture))
 	world.add_child(machinery)
 	if backdrop.kind == Backdrop.Kind.VENT: backdrop.canvas = machinery
-	for spec in PADS.get(zone,[]):
+	for spec in here.pads:
 		var pad := OneWayPlatform.new()
 		pad.position = Vector2(spec[0],spec[1]+3)
 		pad.platform_size.x = spec[2]
 		world.add_child(pad)
-	if zone == 7:
+	for spec in here.ladders:
 		var ladder := ClimbLadder.new()
-		ladder.position = Vector2(152,256)
-		ladder.height = 304
+		ladder.position = Vector2(spec[0],spec[1])
+		ladder.height = spec[2]
 		world.add_child(ladder)
 	player = FeelPlayer.new()
-	player.position = Map.ZONES[zone][2]-Vector2(0,15)
+	player.position = here.spawn-Vector2(0,15)
 	world.add_child(player)
 	player.fall_limit_y = map.size.y+20
 	player.add_child(preload("res://scripts/foundry_hurtbox.gd").new())
@@ -152,23 +149,24 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 	if from_x >= 0 and Passage.is_door(passage.incoming):
 		# _scroll places the player in the seam and walks it in.
 		passage.entry_open = true
-	for feet in PATROLS.get(zone,[]):
+	for feet in here.guards:
 		var guard := preload("res://scripts/factory_guard.gd").new()
 		guard.position = feet
 		guard.patrol_distance = 12
 		world.add_child(guard)
 		guard.set_player_target(player)
 		guard.cooldown_ticks = 75
-	if zone == 14:
+	if here.boss:
 		boss = Hellbat.new()
 		if not boss.art.read():
 			boss.free()
 			_invalid_data()
 			return
 		boss.player = player
-		boss.position = Vector2(boss.start_x,141)
+		boss.position = here.boss.at
+		boss.start_x = boss.position.x
 		world.add_child(boss)
-	if zone == 14 or not music.playing:
+	if boss or not music.playing:
 		music.stream = preload("res://assets/foundry/overload.ogg") if boss else preload("res://assets/foundry/shift.ogg")
 		music.stream.loop = true
 		if DisplayServer.get_name() != "headless": music.play()
@@ -219,8 +217,9 @@ func _physics_process(_delta: float) -> void:
 			music.stop()
 			hud.queue_redraw()
 		return
-	if zone == 12 and feet.x > 184 and feet.y <= 161 and player.is_on_floor():
-		player.position = Vector2(40,289)
+	var warp := route.zone(zone).warp
+	if warp and absf(feet.x - warp[0].x) < WARP_REACH and absf(feet.y - warp[0].y) <= 1 and player.is_on_floor():
+		player.position = warp[1]-Vector2(0,15)
 		player.velocity = Vector2.ZERO
 		cut_view = true
 		return
@@ -277,7 +276,8 @@ func _scroll(source_id: int) -> void:
 	var airborne := player.door_airborne
 	# Next-map coordinates of the map being left: its exit seam meets x = 0
 	# on the next map's entry floor.
-	var shift := Vector2(0, Map.ZONES[zone+1][2].y) - left_passage.exit_seam()
+	var spawn := route.zone(zone+1).spawn
+	var shift := Vector2(0, spawn.y) - left_passage.exit_seam()
 	_enter(zone+1, from_player.x - from_camera.x + 120, true)
 	left_world.position = shift
 	left_passage.show_exit = false
@@ -290,11 +290,11 @@ func _scroll(source_id: int) -> void:
 	left_player.free()
 	_hold(world, true)
 	walk_from = from_player + shift
-	walk_to = Vector2(Map.ZONES[zone][2].x, walk_from.y)
+	walk_to = Vector2(spawn.x, walk_from.y)
 	player.position = walk_from
 	player.door_walk = true
 	# Target first, with the new room's own limits; then open the view to both maps.
-	scroll_to = _camera_target(Vector2(walk_to.x, Map.ZONES[zone][2].y - 15))
+	scroll_to = _camera_target(Vector2(walk_to.x, spawn.y - 15))
 	camera.limit_left = mini(camera.limit_left, int(shift.x))
 	camera.limit_top = mini(0, int(shift.y))
 	camera.limit_bottom = maxi(map.size.y, int(shift.y) + old_size.y)
@@ -347,15 +347,17 @@ func _camera_target(pos: Vector2) -> Vector2:
 func _room_limits() -> void:
 	camera.limit_left = 0
 	camera.limit_top = 0
-	camera.limit_right = 336 if boss else map.size.x
+	var view_right := route.zone(zone).view_right
+	camera.limit_right = view_right if view_right else map.size.x
 	camera.limit_bottom = map.size.y
 
 func _follow() -> void:
 	var held := player.ladder != null or player.is_on_floor()
 	var landing := INF if held or player.velocity.y <= 0 else _landing_ahead()
-	var y := _floor_view(landing) if zone == 0 else _fall_view(landing)
+	var floors := route.zone(zone).floors
+	var y := _floor_view(landing) if floors else _fall_view(landing)
 	var target := _camera_target(Vector2(player.position.x, y))
-	if zone == 0 and layer != 2: target.x = maxf(target.x,360)
+	if floors: target.x = maxf(target.x, floors[layer] + 120)
 	# Grabbing a ladder moves the player up to 8 px onto its axis in one tick.
 	if not cut_view and absf(target.x - camera.position.x) <= 8:
 		target.x = move_toward(camera.position.x, target.x, 2 if player.ladder else 5)
@@ -408,7 +410,7 @@ func _fall_view(landing: float) -> float:
 	followed_y = y
 	return y + ahead
 
-# Zone 01 frames whole floors, 160 px apart.
+# Frames whole floors, 160 px apart.
 func _floor_view(landing: float) -> float:
 	var y := player.position.y
 	var ladder := player.ladder != null
@@ -429,8 +431,8 @@ func _floor_view(landing: float) -> float:
 		step = VIEW_STEP
 	return goal if cut_view else move_toward(camera.position.y, goal, step)
 
-static func _floor_at(y: float) -> int:
-	return clampi(floori((y + 12)/160), 0, 2)
+func _floor_at(y: float) -> int:
+	return clampi(floori((y + 12)/160), 0, route.zone(zone).floors.size() - 1)
 
 func _present() -> void:
 	if not player: return
@@ -474,53 +476,38 @@ func _draw_wheels(target: CanvasItem, loop: Backdrop) -> void:
 func _draw_machinery(atlas: Texture2D) -> void:
 	for belt in map.belts:
 		belt.draw(machinery, atlas)
-	if zone == 12:
-		# Both mouths of the internal drop use the same illuminated rim.
-		for rim in [Vector2(184,157), Vector2(20,301)]:
-			machinery.draw_rect(Rect2(rim,Vector2(40,3)),UI.ACCENT)
-			for dx in [0,36]:
-				machinery.draw_rect(Rect2(rim+Vector2(dx,-6),Vector2(4,6)),UI.EDGE)
-				machinery.draw_rect(Rect2(rim+Vector2(dx,-6),Vector2(4,2)),UI.ACCENT)
-		backdrop.draw_vent(machinery)
+	# Both mouths of an internal drop use the same illuminated rim.
+	for mouth: Vector2 in route.zone(zone).warp:
+		var rim := mouth-Vector2(WARP_REACH,3)
+		machinery.draw_rect(Rect2(rim,Vector2(WARP_REACH*2,3)),UI.ACCENT)
+		for dx in [0,WARP_REACH*2-4]:
+			machinery.draw_rect(Rect2(rim+Vector2(dx,-6),Vector2(4,6)),UI.EDGE)
+			machinery.draw_rect(Rect2(rim+Vector2(dx,-6),Vector2(4,2)),UI.ACCENT)
+	if backdrop.kind == Backdrop.Kind.VENT: backdrop.draw_vent(machinery)
 
 # Wordings from fullest to shortest; the top bar shows the first that fits.
 func _tips() -> Array[String]:
-	var up := InputPrompts.label([&"move_up"])
-	var down := InputPrompts.label([&"move_down"])
-	var jump := InputPrompts.label([&"jump"])
-	var ladder: Array[String] = ["跳起按 %s 抓梯" % up, "按 %s 抓梯" % up, "跳起按上抓梯"]
-	var fall: Array[String] = ["%s＋%s 穿过传送带" % [down, jump], "%s＋%s 下穿" % [down, jump], "下＋跳 下穿"]
 	if passage.near_exit:
 		if _locked(): return ["击破守卫开门"]
-		var next: String = Map.ZONES[zone+1][0]
+		var next := route.zone(zone+1).name
 		match passage.outgoing:
 			Passage.Kind.LADDER: return ["上行至" + next]
 			Passage.Kind.DROP: return ["下行至" + next]
 			Passage.Kind.BEND: return ["向左进" + next]
 			Passage.Kind.BOSS: return ["首领门 · " + next]
 			_: return ["通往" + next]
-	match zone:
-		0:
-			if layer > 0 and absf(player.position.x - (680 if layer == 2 else 280)) < 70: return ladder
-			if layer == 1: return ["向左越过台阶"]
-		1:
-			if player.position.y < 145: return ["从左侧跳上平台"]
-			if player.position.x > 570: return ladder
-		3,10: return ["梯口按 %s" % down]
-		5: if _locked(): return ["击破守卫解锁"]
-		7,11: return ladder
-		8: return ["跳过尖刺"]
-		9:
-			if player.position.y > 528: return ["向左进通道"]
-			return fall
-		12: if player.position.y < 160: return ["右侧传送至下层"]
-		14: return ["地狱蝙蝠"]
+	var keys := {"up": InputPrompts.label([&"move_up"]), "down": InputPrompts.label([&"move_down"]), "jump": InputPrompts.label([&"jump"])}
+	var tips: Array[String] = []
+	for wording: String in route.zone(zone).hint(player.position, layer):
+		tips.append(wording.format(keys))
+	if tips: return tips
+	if _locked(): return ["击破守卫解锁"]
 	return ["向右前进"]
 
 func _draw_hud() -> void:
 	if not player: return
 	hud.draw_rect(Rect2(0,0,240,16),Color("091527ed"))
-	UI.text(hud,"%02d/15 %s" % [zone+1,Map.ZONES[zone][0]],Vector2(5,12),9,UI.ACCENT)
+	UI.text(hud,"%02d/%02d %s" % [zone+1,route.size(),route.zone(zone).name],Vector2(5,12),9,UI.ACCENT)
 	var back := "%s 返回" % InputPrompts.label([&"pause"])
 	var back_x := 236.0-ceilf(UI.width_of(back,9))
 	var room := back_x-TIP_X-4
