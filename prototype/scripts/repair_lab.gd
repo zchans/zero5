@@ -367,6 +367,8 @@ func _landing_ahead() -> float:
 	var space := get_world_2d().direct_space_state
 	var at := player.position
 	var speed := player.velocity
+	# A wall stops the player, but a held direction resumes where the wall ends.
+	if not speed.x: speed.x = player.horizontal_input_axis * player.air_move_speed
 	var wall := KinematicCollision2D.new()
 	while at.y < map.size.y:
 		var step := speed / FeelTuning.PHYSICS_FPS
