@@ -17,6 +17,7 @@ CATALOG = 1
 ID = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
 NAME = re.compile(r"[a-z][a-z0-9]*([_-][a-z0-9]+)*")
 NUMBER = (int, float)
+LIMIT = 1 << 31  # of any number in a map
 TYPES = {"string": str, "int": int, "float": NUMBER, "bool": bool}
 # Who may change a value: anyone including an AI proposal, a person, or no one
 # after the object was created.
@@ -49,13 +50,19 @@ def _is(value, kind):
     return isinstance(value, kind) and (kind in (bool, object) or not isinstance(value, bool))
 
 
+def has_type(spec, value):
+    return _is(value, TYPES[spec["type"]]) and not (isinstance(value, float) and not math.isfinite(value))
+
+
 def problem(spec, value):
     """What is wrong with a value of this property, or an empty string.
 
     Whether the object a "ref" names exists is for the caller to check."""
     kind = spec["type"]
-    if not _is(value, TYPES[kind]) or kind == "float" and not math.isfinite(value):
+    if not has_type(spec, value):
         return "%r is not of type %s" % (value, kind)
+    if isinstance(value, NUMBER) and abs(value) > LIMIT:
+        return "%r is too large" % value
     if spec.get("format") == "id" and not ID.fullmatch(value):
         return "%r is not a valid id" % value
     if "values" in spec and value not in spec["values"]:

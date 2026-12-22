@@ -1,6 +1,6 @@
 # 关卡类型表与坐标约定
 
-地图用 [Tiled](https://www.mapeditor.org/) 编辑，存为 `levels/*.tmj`。地图里能放什么、每个属性的默认值和范围，都登记在 [catalog.json](catalog.json)。样例是 [levels/demo.tmj](../../levels/demo.tmj)，图块为原创灰盒。目前只有格式和样例，导出由 ED02 完成，游戏加载由 ED03 完成。
+地图用 [Tiled](https://www.mapeditor.org/) 编辑，存为 `levels/*.tmj`。地图里能放什么、每个属性的默认值和范围，都登记在 [catalog.json](catalog.json)。样例是 [levels/demo.tmj](../../levels/demo.tmj)，图块为原创灰盒。检查和导出的命令见[导出说明](EXPORT.md)，游戏加载由 ED03 完成。
 
 请用 Tiled 1.12.2。旧版 1.8.2 保存时会丢掉图层的 `class`，地图随即失效，其他版本没有试过。
 
@@ -12,10 +12,10 @@ python3 -B -m unittest discover -s tools/tests -p 'test_level_*.py'
 ## 地图结构
 
 - **地图**　正交，16 × 16 px 图块，无限画布，图块数据用 Tiled 的 CSV 格式。自定义属性有 `schema_version`、`level_id`、`name`，以及 `start`，写进入关卡时用的出生点。
-- **房间**　顶层只能是图层组，每组一个房间，`class` 为 `room`，自定义属性有 `id`、`width`、`height`，显示名用图层组名。组偏移只决定房间在画布上摆在哪里，须为 16 的倍数，不影响房间内的任何坐标。
+- **房间**　顶层只能是图层组，每组一个房间，`class` 为 `room`，自定义属性有 `id`、`width`、`height`，显示名用图层组名。组偏移只决定房间在画布上摆在哪里，须为 16 的倍数，不影响房间内的任何坐标。宽高都不超过 16384 px。
 - **图层**　房间内按 `class` 区分 `terrain`（图块）、`objects`（对象）和 `links`（出口），每种最多一层。图层名只供显示，图层自身不设偏移。
 - **地形**　图块在图块集里的类别写地形名，如 `solid`。不放图块就是空的。可以用多个图块集，图块不翻转。
-- **对象**　Tiled 的类别写类型名，自定义属性 `id` 写编号。Tiled 自带的数字编号和对象名都不作引用。不旋转，不用 Tiled 的对象模板。
+- **对象**　Tiled 的类别写类型名，自定义属性 `id` 写编号。Tiled 自带的数字编号和对象名都不作引用。不旋转，不用 Tiled 的对象模板。名称都只有一行。
 - 图层和对象在 Tiled 里隐藏只影响编辑时的显示，照样导出。
 
 ## 坐标和编号
@@ -36,7 +36,7 @@ python3 -B -m unittest discover -s tools/tests -p 'test_level_*.py'
 | `height`、`min_width` | 矩形的固定高度和最小宽度 |
 | `type`、`unit`、`min`、`max`、`step`、`values` | 属性的类型、单位和范围。`values` 写 `templates` 时，取该类型的全部模板 |
 | `format` | `id` 表示值要符合编号规则 |
-| `default` 或 `required` | 二选一。等于默认值的属性不必写进地图，写了也作默认值处理 |
+| `default` 或 `required` | 二选一。等于默认值的属性不必写进地图，写了也作默认值处理。登记为小数的属性写成整数也可以 |
 | `ref` | 属性值是某类对象的完整编号，空串表示没有 |
 | `preview` | 画布上的颜色、轮廓，以及用哪个属性画范围 |
 | `runtime` | 对应的游戏组件和坐标偏移 |
@@ -69,7 +69,7 @@ python3 -B -m unittest discover -s tools/tests -p 'test_level_*.py'
 ## 样例的验证
 
 - **Tiled**　在 Linux 的 1.12.2 中打开、重新导出，地图和图块集与仓库文件逐字节一致。守卫位置定稿前，在界面里把守卫移动 1 px 再保存，只有一行变化。
-- **坐标**　编号、坐标、地形和默认值与独立手算的表一致。测试里有一组改坏的地图，读取程序能指出出错的对象或图层。正式的地图校验由 ED02 实现。
+- **坐标**　编号、坐标、地形和默认值与独立手算的表一致。测试里有一组改坏的地图，读取程序能指出出错的对象或图层。正式的检查见[导出说明](EXPORT.md)。
 - **试玩**　用临时脚本把地图转成分区定义，真实按键从出生点打倒两名守卫、经踏板上高台、走到出口，共 403 帧，未受伤。登上高台时换 20 种巡逻时机，落地后边站边射都没有中弹。脚本未提交，正式加载属于 ED03。
 - 踏板是正常路线，贴着台壁蹬墙也能上去。
 - 未测 Windows 和 macOS 的 Tiled，未测样例上的死亡与重试。
@@ -78,16 +78,9 @@ python3 -B -m unittest discover -s tools/tests -p 'test_level_*.py'
 
 [ELEMENTS.md](ELEMENTS.md) 列出游戏里全部可摆放或可配置的元素，标明哪些已能写进地图、哪些还不能，以及由哪项任务接入。
 
-## 交给 ED02 和 ED03
+## 交给 ED03
 
-**ED02 导出**
-
-- 独立手算的编号与坐标表在 [level_demo_expected.json](../tests/fixtures/level_demo_expected.json)，算法见[说明](../tests/fixtures/level_demo_expected.md)，含房间移到负坐标和奇数宽踏板两个例子。这张表只用来核对，导出文件的字段名和层次由 ED02 定，定好后提交一份固定样例。
-- 建议：补全默认值，房间和对象按编号的字符串顺序排列，整数不带小数点，写 `12`，不写 `12.0`。
-- 建议：每种地形分开处理，先把每行的连续格记为一段，起止列相同的上下相邻段合成一个矩形，矩形按上边、左边排序。
-- [test_level_demo.py](../tests/test_level_demo.py) 里的读取程序不要拿来复用。导出器单独编写，两边的结果才能互相核对。
-
-**ED03 加载**
+导出文件的字段见[导出说明](EXPORT.md)。
 
 - [stage_zone.gd](../../prototype/scripts/runtime/stage_zone.gd) 的守卫只有坐标，巡逻半径和冷却由场景统一写成 12 和 75。样例的 `intro.guard-b` 用了 8 和 90，需要先扩展接口。
 - 样例只有一个房间，出口没有目标，表示走到出口就过关。现有[路线](../../prototype/scripts/runtime/stage_route.gd)不允许末区带出口，也没有这种过关方式。

@@ -1,0 +1,45 @@
+{
+  "format": "zero5-level-index",
+  "schema_version": 1,
+  "level": "demo",
+  "digest": "sha256:c44e33060cf92f05d46d2dad15125dca240b52862a09c96fd0c2df58e38f852a",
+  "source": "levels/demo.tmj",
+  "rooms": {"intro": {"layer_id": 1, "canvas": [96, 64], "pointer": "/layers/0", "terrain_layer_id": 2}},
+  "objects": {
+    "intro.exit": {
+      "tiled_id": 5,
+      "layer_id": 4,
+      "layer": "连接",
+      "canvas": [560, 144],
+      "pointer": "/layers/0/layers/2/objects/0"
+    },
+    "intro.guard-a": {
+      "tiled_id": 3,
+      "layer_id": 3,
+      "layer": "对象",
+      "canvas": [264, 208],
+      "pointer": "/layers/0/layers/1/objects/2"
+    },
+    "intro.guard-b": {
+      "tiled_id": 4,
+      "layer_id": 3,
+      "layer": "对象",
+      "canvas": [528, 144],
+      "pointer": "/layers/0/layers/1/objects/3"
+    },
+    "intro.pad-1": {
+      "tiled_id": 2,
+      "layer_id": 3,
+      "layer": "对象",
+      "canvas": [316, 176],
+      "pointer": "/layers/0/layers/1/objects/1"
+    },
+    "intro.start": {
+      "tiled_id": 1,
+      "layer_id": 3,
+      "layer": "对象",
+      "canvas": [136, 208],
+      "pointer": "/layers/0/layers/1/objects/0"
+    }
+  }
+}

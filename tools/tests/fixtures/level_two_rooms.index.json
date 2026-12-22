@@ -1,0 +1,76 @@
+{
+  "format": "zero5-level-index",
+  "schema_version": 1,
+  "level": "two-rooms",
+  "digest": "sha256:df79b8ddd895aceafc8849310f8e09a3a9e1739bb57f4b87cf7c49d8877b1aa1",
+  "source": "tools/tests/fixtures/level_two_rooms.tmj",
+  "rooms": {
+    "cellar": {"layer_id": 2, "canvas": [32, 400], "pointer": "/layers/1", "terrain_layer_id": 1},
+    "yard": {"layer_id": 7, "canvas": [-544, -64], "pointer": "/layers/0", "terrain_layer_id": 8}
+  },
+  "objects": {
+    "cellar.guard-a2": {
+      "tiled_id": 5,
+      "layer_id": 4,
+      "layer": "地窖对象",
+      "canvas": [271, 559],
+      "pointer": "/layers/1/layers/0/objects/0"
+    },
+    "cellar.pad": {
+      "tiled_id": 1,
+      "layer_id": 4,
+      "layer": "地窖对象",
+      "canvas": [256, 554],
+      "pointer": "/layers/1/layers/0/objects/1"
+    },
+    "cellar.start": {
+      "tiled_id": 3,
+      "layer_id": 4,
+      "layer": "地窖对象",
+      "canvas": [48, 544],
+      "pointer": "/layers/1/layers/0/objects/2"
+    },
+    "yard.exit": {
+      "tiled_id": 11,
+      "layer_id": 9,
+      "layer": "通道",
+      "canvas": [-24, 224],
+      "pointer": "/layers/0/layers/0/objects/0"
+    },
+    "yard.guard-a10": {
+      "tiled_id": 12,
+      "layer_id": 3,
+      "layer": "庭院对象",
+      "canvas": [-472, 0],
+      "pointer": "/layers/0/layers/1/objects/4"
+    },
+    "yard.guard-a2": {
+      "tiled_id": 4,
+      "layer_id": 3,
+      "layer": "庭院对象",
+      "canvas": [-336, 64],
+      "pointer": "/layers/0/layers/1/objects/3"
+    },
+    "yard.guard-z": {
+      "tiled_id": 6,
+      "layer_id": 3,
+      "layer": "庭院对象",
+      "canvas": [-144, 224],
+      "pointer": "/layers/0/layers/1/objects/0"
+    },
+    "yard.ledge": {
+      "tiled_id": 9,
+      "layer_id": 3,
+      "layer": "庭院对象",
+      "canvas": [-243, 160],
+      "pointer": "/layers/0/layers/1/objects/2"
+    },
+    "yard.start": {
+      "tiled_id": 2,
+      "layer_id": 3,
+      "layer": "庭院对象",
+      "canvas": [-520, 224],
+      "pointer": "/layers/0/layers/1/objects/1"
+    }
+  }
+}

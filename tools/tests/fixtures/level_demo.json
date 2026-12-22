@@ -1,0 +1,49 @@
+{
+  "format": "zero5-level",
+  "schema_version": 1,
+  "id": "demo",
+  "name": "两屏示例",
+  "start": "intro.start",
+  "properties": {},
+  "rooms": [
+    {
+      "id": "intro",
+      "name": "起步场",
+      "size": [480, 160],
+      "properties": {},
+      "terrain": [{"kind": "solid", "rect": [288, 80, 192, 64]}, {"kind": "solid", "rect": [0, 144, 480, 16]}],
+      "objects": [
+        {
+          "id": "intro.exit",
+          "kind": "exit",
+          "name": "出口",
+          "at": [464, 80],
+          "properties": {"style": "hall", "target": ""}
+        },
+        {
+          "id": "intro.guard-a",
+          "kind": "guard",
+          "name": "守卫 A",
+          "at": [168, 144],
+          "properties": {"cooldown": 75, "patrol": 12, "template": "factory_guard"}
+        },
+        {
+          "id": "intro.guard-b",
+          "kind": "guard",
+          "name": "守卫 B",
+          "at": [432, 80],
+          "properties": {"cooldown": 90, "patrol": 8, "template": "factory_guard"}
+        },
+        {
+          "id": "intro.pad-1",
+          "kind": "pad",
+          "name": "踏板 1",
+          "at": [220, 112],
+          "size": [40, 6],
+          "properties": {}
+        },
+        {"id": "intro.start", "kind": "player_start", "name": "出生点", "at": [40, 144], "properties": {}}
+      ]
+    }
+  ]
+}

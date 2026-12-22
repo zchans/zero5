@@ -6,3 +6,4 @@ build/
 assets_local/
 tools/godot-4.7/
 tools/godot-4.7-windows/
+__pycache__/

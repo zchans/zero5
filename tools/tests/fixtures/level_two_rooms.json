@@ -1,0 +1,76 @@
+{
+  "format": "zero5-level",
+  "schema_version": 1,
+  "id": "two-rooms",
+  "name": "双室样例",
+  "start": "yard.start",
+  "properties": {},
+  "rooms": [
+    {
+      "id": "cellar",
+      "name": "地窖",
+      "size": [240, 160],
+      "properties": {},
+      "terrain": [],
+      "objects": [
+        {
+          "id": "cellar.guard-a2",
+          "kind": "guard",
+          "name": "角落守卫",
+          "at": [239, 159],
+          "properties": {"cooldown": 75, "patrol": 12, "template": "factory_guard"}
+        },
+        {"id": "cellar.pad", "kind": "pad", "name": "", "at": [224, 154], "size": [16, 6], "properties": {}},
+        {"id": "cellar.start", "kind": "player_start", "name": "地窖入口", "at": [16, 144], "properties": {}}
+      ]
+    },
+    {
+      "id": "yard",
+      "name": "庭院",
+      "size": [528, 320],
+      "properties": {},
+      "terrain": [
+        {"kind": "solid", "rect": [48, 64, 96, 16]},
+        {"kind": "solid", "rect": [48, 80, 32, 16]},
+        {"kind": "solid", "rect": [160, 128, 96, 16]},
+        {"kind": "solid", "rect": [160, 144, 32, 32]},
+        {"kind": "solid", "rect": [224, 144, 32, 32]},
+        {"kind": "solid", "rect": [160, 176, 96, 16]},
+        {"kind": "solid", "rect": [512, 256, 16, 16]},
+        {"kind": "solid", "rect": [0, 288, 528, 32]}
+      ],
+      "objects": [
+        {
+          "id": "yard.exit",
+          "kind": "exit",
+          "name": "下地窖",
+          "at": [520, 288],
+          "properties": {"style": "ladder", "target": "cellar.start"}
+        },
+        {
+          "id": "yard.guard-a10",
+          "kind": "guard",
+          "name": "檐上守卫",
+          "at": [72, 64],
+          "properties": {"cooldown": 0, "patrol": 12, "template": "factory_guard"}
+        },
+        {
+          "id": "yard.guard-a2",
+          "kind": "guard",
+          "name": "\"二号\"守卫",
+          "at": [208, 128],
+          "properties": {"cooldown": 75, "patrol": 240, "template": "factory_guard"}
+        },
+        {
+          "id": "yard.guard-z",
+          "kind": "guard",
+          "name": "巡逻守卫",
+          "at": [400, 288],
+          "properties": {"cooldown": 75, "patrol": 7.5, "template": "factory_guard"}
+        },
+        {"id": "yard.ledge", "kind": "pad", "name": "窄台", "at": [301, 224], "size": [41, 6], "properties": {}},
+        {"id": "yard.start", "kind": "player_start", "name": "起点", "at": [24, 288], "properties": {}}
+      ]
+    }
+  ]
+}
