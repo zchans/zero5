@@ -86,5 +86,84 @@
   3.0,
   6.0
  ],
- "once_ticks_up_to_4": 0.755
+ "once_ticks_up_to_4": 0.755,
+ "boss": {
+  "bosses": 18,
+  "tables": 21,
+  "range": {
+   "edge_inner_lum": [
+    0.573,
+    0.797
+   ],
+   "edge_in_dark5": [
+    0.592,
+    0.978
+   ],
+   "top_minus_bottom": [
+    -7.456,
+    16.917
+   ],
+   "front_minus_back": [
+    -16.306,
+    12.335
+   ],
+   "isolated_px": [
+    0.039,
+    0.119
+   ],
+   "colour_change": [
+    0.448,
+    0.705
+   ],
+   "hard_edge": [
+    0.204,
+    0.483
+   ],
+   "largest_flat": [
+    0.026,
+    0.098
+   ],
+   "loop_change": [
+    0.319,
+    0.885
+   ]
+  },
+  "median": {
+   "edge_inner_lum": 0.685,
+   "edge_in_dark5": 0.781,
+   "top_minus_bottom": 6.189,
+   "front_minus_back": -3.571,
+   "isolated_px": 0.067,
+   "colour_change": 0.625,
+   "hard_edge": 0.323,
+   "largest_flat": 0.055
+  },
+  "size_px_10_50_90": {
+   "w": [
+    31.0,
+    54.0,
+    88.0
+   ],
+   "h": [
+    38.0,
+    56.0,
+    82.0
+   ]
+  },
+  "area_px_10_50_90": [
+   638.0,
+   1163.0,
+   2673.0
+  ],
+  "once_frames_10_50_90": [
+   3.0,
+   4.0,
+   9.0
+  ],
+  "once_total_ticks_10_50_90": [
+   9.0,
+   20.0,
+   47.0
+  ]
+ }
 }

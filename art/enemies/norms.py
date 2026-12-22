@@ -14,6 +14,8 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parents[1] / "prototype/assets_local/rmz3_world/actors/static/enemy"
+BOSSES = ("anubis aztec_falcon blazin blizzack childre cubit deathtanz glacierle hanumachine hellbat megamilpa tretista "
+          "volteel copy_x omega_zero phantom harpuia fefnir leviathan").split()
 LUM = np.array([.299, .587, .114])
 
 
@@ -81,9 +83,10 @@ def motion(frames, seq):
     return float(np.mean(r))
 
 
-def judge(frames, palette, loops, report):
+def judge(frames, palette, loops, report, boss=False):
     """report(name, passed, note) for every norm. loops: {name: frame list}."""
-    ref = json.loads((HERE / "norms.json").read_text())["range"]
+    ref = json.loads((HERE / "norms.json").read_text())
+    ref = (ref["boss"] if boss else ref)["range"]
     got = drawing(frames, palette)
     for k, v in got.items():
         lo, hi = ref[k]
@@ -101,13 +104,16 @@ def load(folder):
     from PIL import Image
     meta = json.loads((folder / "metasprite.json").read_text())["data"]
     seq = json.loads((folder / "sequence.json").read_text())["data"]
-    im = Image.open(folder / "sheet.png")
-    src, raw = np.array(im), im.getpalette()
-    pal = np.array(raw).reshape(-1, 3)
-    cols, frames = src.shape[1] // 8, []
+    files = [folder / "sheet.png"] if (folder / "sheet.png").exists() else \
+        [folder / f"sheet/{i}.png" for i in range(max(r["sheetIdx"] for r in meta) + 1)]
+    sheets = [Image.open(f) for f in files]                 # bosses keep one tile sheet per few frames
+    pal = np.array(sheets[0].getpalette()).reshape(-1, 3)
+    sheets, frames = [np.array(im) for im in sheets], []
     S = 160
     for rec in meta:
         f = np.zeros((S * 2, S * 2), np.uint8)
+        src = sheets[rec.get("sheetIdx", 0) if len(sheets) > 1 else 0]
+        cols = src.shape[1] // 8
         for s in reversed(rec["subsprites"]):               # earlier entries sit in front
             w, h = s["size"]
             part = np.zeros((h, w), np.uint8)
@@ -120,6 +126,35 @@ def load(folder):
             at[part > 0] = part[part > 0]
         frames.append(f)
     return frames, pal, [[(e["frameIdx"], e["duration"]) for e in q] for q in seq]
+
+
+def bosses(pct):
+    """The same measures over bosses. One boss may have several tables, a table with under 8 big frames is skipped."""
+    rows, change, wide, tall, area, once_n, once_sum, names = [], [], [], [], [], [], [], set()
+    for name in BOSSES:
+        for folder in sorted({p.parent for p in (SOURCE.parents[1] / "dynamic" / name).rglob("sequence.json")}):
+            try:
+                frames, pal, seqs = load(folder)
+            except IndexError:                              # a projectile table that borrows another sheet
+                continue
+            big = [f for f in frames if (f > 0).sum() > 500]
+            if len(big) < 8:
+                continue
+            names.add(name)
+            rows.append(drawing(big, pal))
+            for f in big:
+                ys, xs = np.nonzero(f)
+                wide.append(np.ptp(xs) + 1); tall.append(np.ptp(ys) + 1); area.append(len(ys))
+            for q in seqs:
+                if len(q) > 3 and q[-1][1] != 254:
+                    once_n.append(len(q) - 1); once_sum.append(sum(t for _, t in q[:-1]))
+                elif len(q) > 3:
+                    change.append(motion(frames, [f for f, _ in q[:-1]]))
+    mid = lambda v: np.percentile(v, (10, 50, 90)).round().tolist()
+    return {"bosses": len(names), "tables": len(rows), "range": {k: pct([r[k] for r in rows]) for k in rows[0]} | {"loop_change": pct(change)},
+            "median": {k: round(float(np.median([r[k] for r in rows])), 3) for k in rows[0]},
+            "size_px_10_50_90": {"w": mid(wide), "h": mid(tall)}, "area_px_10_50_90": mid(area),
+            "once_frames_10_50_90": mid(once_n), "once_total_ticks_10_50_90": mid(once_sum)}
 
 
 def main():
@@ -157,6 +192,7 @@ def main():
         "once_frames_10_50_90": np.percentile(once_n, (10, 50, 90)).tolist(),
         "once_ticks_10_50_90": np.percentile(once_t, (10, 50, 90)).round(1).tolist(),
         "once_ticks_up_to_4": round(float(np.mean(np.array(once_t) <= 4)), 3),
+        "boss": bosses(pct),
     }
     (HERE / "norms.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n")
     print(json.dumps(out, ensure_ascii=False, indent=1))

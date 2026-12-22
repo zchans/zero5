@@ -8,10 +8,17 @@ import math
 import numpy as np
 from PIL import Image
 
-W, H, PX, PY = 120, 88, 72, 64              # working canvas and the ground origin on it
-YY, XX = np.mgrid[0:H, 0:W]
-X = XX - PX + .5
-Y = YY - PY + .5
+
+
+def setup(w, h, px, py):
+    """Size of the working canvas and the ground origin on it. Call before importing W, H, X or Y."""
+    global W, H, PX, PY, X, Y
+    W, H, PX, PY = w, h, px, py
+    yy, xx = np.mgrid[0:H, 0:W]
+    X, Y = xx - PX + .5, yy - PY + .5
+
+
+setup(120, 88, 72, 64)
 LIGHT = np.array([-.30, -.80, .52])         # from above, slightly in front
 LIGHT = LIGHT / np.linalg.norm(LIGHT)
 
@@ -138,6 +145,15 @@ def limb(x0, y0, x1, y1, r0, r1, flat=False):
     if flat:
         m &= (raw >= 0) & (raw <= 1)
     return m, lit(ex / r, ey / r, np.sqrt(np.clip(1 - (d / r) ** 2, 0, 1))), s * L
+
+
+def poly(*pts):
+    """Filled polygon, for blades, fins and flat armour facets."""
+    m = np.zeros((H, W), bool)
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+        if y0 != y1:
+            m ^= ((Y > min(y0, y1)) & (Y <= max(y0, y1))) & (X > x0 + (Y - y0) * (x1 - x0) / (y1 - y0))
+    return m
 
 
 def knee(hx, hy, ax, ay, a, b, side):

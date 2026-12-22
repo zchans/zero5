@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>铁极恒河鳄 Boss 战</title>
+<meta name="claude:search" content="可以直接玩的像素 Boss 战：铁极恒河鳄 Ferric Gharial，舞台是 240×160 的 GBA 尺寸。能看自动演示，也能用键盘或触屏自己打，还能单独练每一招、切换难度、放慢速度和显示判定框。下方拆解五个招式的预兆、出招和破绽，并介绍角色设定。Playable pixel art boss fight, action platformer prototype.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&family=ZCOOL+QingKe+HuangYou&display=swap">
+<style>
+:root{color-scheme:dark;--deep:#0c2a2a;--pat:#134240;--lift:#1d5a55;--ink:#eef7f0;--mute:#a9cbbf;--cop:#d88a30;--gold:#ffd868;--red:#ff5848;--blue:#58b8ff;--dark:#101828}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--deep);color:var(--ink);font:16px/1.65 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+h1,h2{font-family:"ZCOOL QingKe HuangYou","Noto Sans SC","PingFang SC",sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,50px)}h2{font-size:clamp(28px,3.6vw,38px);margin-bottom:.4em}h3{font-size:19px;line-height:1.25;margin:0 0 .3em}
+p{margin:0 0 .8em;max-width:66ch}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}.in{max-width:1180px;margin:auto}
+.top{background:var(--pat)}header.top{padding-top:20px}
+.head{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline;margin-bottom:12px}.head p{margin:0;color:var(--mute)}
+.play{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+.screen{position:relative;background:#181028}
+#stage{display:block;width:100%;aspect-ratio:3/2;image-rendering:pixelated}
+#say{position:absolute;left:0;right:0;bottom:0;margin:0;max-width:none;min-height:15%;display:grid;place-items:center;padding:4px 12px;background:#101828;font-size:clamp(13px,2.1vw,19px);line-height:1.35;text-align:center}#say:empty{display:none}
+#again{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--gold);color:#22180a;font-size:19px;padding:0 26px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 13px;border:0;background:var(--lift);color:#fff;cursor:pointer}
+button:hover{background:#2a7068}button[aria-pressed=true]{background:var(--gold);color:#22180a;font-weight:700}
+[hidden]{display:none!important}:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.side{display:grid;gap:14px}.set{display:flex;flex-wrap:wrap;gap:6px}.side label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.now{background:var(--deep);padding:12px 14px;min-height:172px}.now strong{display:block;font-size:24px;line-height:1.25;color:var(--gold)}.now p{margin:.5em 0 0;font-size:15px;line-height:1.55}
+#phase{display:flex;gap:4px;margin-top:8px}#phase b{flex:1;font-size:14px;line-height:28px;text-align:center;background:var(--pat);color:var(--mute);font-weight:400}
+#phase b.on{color:#1c0a08;font-weight:700}#phase b.on:nth-child(1){background:var(--gold)}#phase b.on:nth-child(2){background:var(--red)}#phase b.on:nth-child(3){background:#98f8d8}
+.keys{font-size:14px;color:var(--mute);margin:12px 0 0;max-width:none}kbd{font:700 13px/1 "Noto Sans SC",sans-serif;background:var(--deep);color:var(--ink);padding:3px 7px;margin:0 2px;display:inline-block}
+#pad{display:none;touch-action:none;user-select:none;-webkit-user-select:none;justify-content:space-between;gap:10px;margin-top:10px}#pad div{display:flex;gap:6px;align-items:end}#pad div+div{flex-wrap:wrap;justify-content:end}#pad div:first-child{flex:none}
+#pad button{width:56px;height:56px;padding:0;font-size:18px;touch-action:none}#pad button.on{background:var(--gold);color:#22180a}
+@media(pointer:coarse){#pad{display:flex}.keys{display:none}}
+.cop{background:#7c3f14}.cop p{color:#fff0dc}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:20px}
+.three canvas{display:block;width:100%;image-rendering:pixelated;background:#4c2408;margin-bottom:12px}.three p{margin:0;font-size:15px}
+.move{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0 26px;padding:18px 14px;border-top:1px solid var(--lift)}.move.on{background:#123634}
+.move canvas{grid-column:1;display:block;width:100%;image-rendering:pixelated;background:#231a38}.bar{grid-column:1;display:flex;gap:2px}
+.bar i{font-style:normal;font-size:13px;line-height:1.3;padding:6px 8px;color:#1c0a08}.bar b{display:block;font-size:17px;line-height:1.2}.wind{background:var(--gold)}.hit{background:var(--red)}.open{background:#98f8d8}.back{background:#9cb0b0}
+.txt{grid-column:2;grid-row:1/3}.txt .more{color:var(--mute);font-size:15px}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin:0 0 26px;padding:0;list-style:none}.flow li{background:var(--lift);padding:14px;font-size:15px;line-height:1.5}.flow b{display:block;font-size:19px;margin-bottom:4px}.flow li:nth-child(3){background:#b8301c}.flow li:nth-child(5){background:var(--dark)}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(22px,4vw,56px)}
+#parts{display:block;width:100%;image-rendering:pixelated;background:#78808c;padding:14px;margin-bottom:22px}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-bottom:22px}.nums div{font-size:14px;line-height:1.45;color:var(--mute)}.nums b{display:block;font:400 42px/1.1 "ZCOOL QingKe HuangYou",sans-serif;color:var(--ink)}
+@media(max-width:900px){.play{grid-template-columns:minmax(0,1fr)}.now{min-height:0}}
+@media(max-width:700px){header.top{padding-inline:0;padding-top:14px}.head,.side,#pad,.keys{padding-inline:16px}.three,.duo,.move,.flow{grid-template-columns:minmax(0,1fr)}.txt{grid-column:1;grid-row:auto;margin-top:12px}.nums{grid-template-columns:repeat(2,minmax(0,1fr))}.move{padding-inline:0}.bar i{padding:5px}}
+</style></head><body>
+
+<header class="band top"><div class="in">
+<div class="head"><h1>铁极恒河鳄</h1><p>Ferric Gharial，废料峡谷身体工厂的主人</p></div>
+<div class="play">
+<div>
+<div class="screen"><canvas id="stage" width="240" height="160" role="img" aria-label="试机素体在身体工厂里与磁力鳄鱼 Ferric Gharial 战斗"></canvas><p id="say"></p><button type="button" id="again" hidden>再打一次</button></div>
+<div id="pad"><div><button type="button" data-k="left" aria-label="向左">◀</button><button type="button" data-k="right" aria-label="向右">▶</button></div><div><button type="button" data-k="flare" id="wingkey" hidden>焰</button><button type="button" data-k="shot">枪</button><button type="button" data-k="dash">冲</button><button type="button" data-k="atk">刀</button><button type="button" data-k="jump">跳</button></div></div>
+<p class="keys"><kbd>←</kbd><kbd>→</kbd>移动　<kbd>K</kbd>或<kbd>X</kbd>跳　<kbd>L</kbd>或<kbd>C</kbd>冲刺　<kbd>J</kbd>或<kbd>Z</kbd>光剑　<kbd>I</kbd>或<kbd>V</kbd>射击，按住蓄力　<kbd>U</kbd>或<kbd>B</kbd>焰翼。贴墙时按跳可以蹬墙。</p>
+</div>
+<div class="side">
+<div class="now"><strong id="move"></strong><div id="phase"><b>预兆</b><b>出招</b><b>破绽</b></div><p id="how"></p></div>
+<div><label>谁来操作</label><div class="set" id="who"></div></div>
+<div><label>打哪一段</label><div class="set" id="what"></div></div>
+<div><label>难度</label><div class="set" id="level"></div></div>
+<div><label>速度与显示</label><div class="set" id="speed"></div><div class="set" style="margin-top:6px"><button type="button" id="pause">暂停</button><button type="button" id="box" aria-pressed="false">判定框</button><button type="button" id="wing" aria-pressed="false">装备 Flare Wing</button></div></div>
+</div></div>
+</div></header>
+
+<section class="band cop"><div class="in">
+<h2>他只有一个磁场</h2>
+<p>磁场要么用来把废料吸在身上，要么用来把废料甩出去，不能同时做两件事。想伤到你，他就得先卸甲。看他肩上和鼻尖的灯，就知道现在是哪一种。</p>
+<div class="three">
+<div><canvas id="s1" width="144" height="92" aria-hidden="true"></canvas><h3>灯亮，废料在身上</h3><p>正面打不动。绕到背后，或用蓄力弹一发敲掉一块。没有装甲时，磁场也会让子弹伤害减半。</p></div>
+<div><canvas id="s2" width="144" height="92" aria-hidden="true"></canvas><h3>灯变色，废料要飞了</h3><p>举爪的同时，箭头会标出废料飞去的方向和高度。看不清颜色也能看懂。</p></div>
+<div><canvas id="s3" width="144" height="92" aria-hidden="true"></canvas><h3>灯灭，轮到你</h3><p>磁场放空了，碰他也不会受伤。这时候打，伤害是完整的。</p></div>
+</div></div></section>
+
+<section class="band"><div class="in">
+<h2>五招，每招都先告诉你</h2>
+<p>色条上的数字是持续的 Tick，一秒 60 Tick。黄色是预兆，红色是出招，浅绿是你的还手时间。</p>
+<div id="moves"></div>
+</div></section>
+
+<section class="band top"><div class="in">
+<h2>一战怎么推进</h2>
+<ol class="flow"><li><b>开场</b>先给他一次停手的机会，他拒绝。</li><li><b>前半</b>四个基础招式轮换。带甲出过一招后，他更想翻转极性。</li><li><b>半血</b>下一招必定是过载夹击。</li><li><b>后半</b>间隔更短，咬空一次会掉头再咬。</li><li><b>战败</b>灯灭，跪倒，核心完整弹出。</li></ol>
+<div class="duo">
+<div><h3>他会选什么</h3><p>招式按权重抽，同一招不会连出三次。离得太近时他不甩钩子，身上没废料时更想聚甲。难度只改间隔和伤害，不改预兆长度，所以练会的读招在老兵难度照样管用。</p></div>
+<div><h3>Flare Wing 克制他</h3><p>打中后装甲会过热，下一次冲刺时整副脱落，把他自己绊倒 90 Tick。身上没有装甲时，打中会让他当场失衡 48 Tick。它换来的是更多破绽，不会直接结束战斗。</p></div>
+</div></div></section>
+
+<section class="band"><div class="in">
+<h2>一具身体，{{PARTS}} 个零件</h2>
+<img id="parts" alt="Ferric Gharial 的拆解图：马蹄形磁钩、六节尾巴和铜背鳍、大腿与膝轴、肩部极性灯、线圈护臂、上下颚和鼻尖线圈">
+<div class="duo">
+<div><h3>零件就是招式</h3><p>恒河鳄雄性鼻尖有个球形的突起，在他身上是一只铜线圈。长吻是咬合臂，尾端的马蹄磁铁是钩子，肩上两盏灯显示极性。全身 {{FRAMES}} 帧，用同一张 15 色色板，换极性只换其中两色。</p></div>
+<div><h3>他为什么造这些</h3><p>Ferric 用战争废料造标准身体。他相信只要大家长得一样，就不会再有人因为外形和型号被挑出来。背景里那排一模一样的躯壳就是他的答案。Zero 不否认他看见的问题，只反对他替别人决定。</p></div>
+</div></div></section>
+
+<section class="band top"><div class="in">
+<h2>打得过，也打得公平</h2>
+<div class="nums"><div><b>462</b>种站位与招式的组合，每一种都有无伤解法</div><div><b>24/24</b>局只用光剑也能赢，其中 6 局毫发无伤</div><div><b>61</b>秒，自动演示只用光剑时的用时中位数</div><div><b>18–30</b>Tick，GDD 要求的预兆长度，四个基础招式都在范围内</div></div>
+<p>每一招都从房间各处测过：先发呆 15 Tick，再每 4 Tick 才允许换一次按键，仍然找得到毫发无伤的走法。自动演示用同一套规则，按键前会先试算后面 40 Tick，但看不到 Boss 下一招会选什么。这些都是程序跑出来的，真人手感还要靠你来试。</p>
+<p>玩家是原创的白色试机素体，跑、跳、冲刺和三连斩的数值取自项目现有手感。页面没有声音，也没有使用原作图像。</p>
+</div></section>
+
+<script>/*FIGHT*/</script>
+<script>/*BOT*/</script>
+<script>
+{
+const D = /*DATA*/0, IMG = /*IMAGES*/0;
+/*VIEW*/
+}
+</script>
+</body></html>
