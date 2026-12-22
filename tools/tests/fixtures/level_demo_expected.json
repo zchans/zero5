@@ -1,5 +1,5 @@
 {
-  "level": {"schema_version": 1, "level_id": "demo", "name": "两屏示例"},
+  "level": {"schema_version": 1, "level_id": "demo", "name": "两屏示例", "start": "intro.start"},
   "room": {
     "id": "intro",
     "name": "起步场",

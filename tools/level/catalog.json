@@ -14,7 +14,8 @@
     "properties": {
       "schema_version": {"label": "格式版本", "type": "int", "required": true, "edit": "fixed"},
       "level_id": {"label": "关卡编号", "type": "string", "format": "id", "required": true, "edit": "fixed"},
-      "name": {"label": "关卡名", "type": "string", "required": true, "edit": "human"}
+      "name": {"label": "关卡名", "type": "string", "required": true, "edit": "human"},
+      "start": {"label": "起点", "type": "string", "ref": "player_start", "required": true, "edit": "human"}
     }
   },
   "room": {
@@ -42,7 +43,7 @@
       "shape": "point",
       "anchor": "feet",
       "edit": "human",
-      "preview": {"color": "#38b6ff", "box": [16, 30]},
+      "preview": {"color": "#38b6ff", "box": [15, 30]},
       "runtime": {"source": "prototype/scripts/player.gd", "offset": [0, -15]},
       "properties": {}
     },
@@ -52,7 +53,7 @@
       "shape": "point",
       "anchor": "feet",
       "edit": "any",
-      "preview": {"color": "#ff5a4f", "box": [16, 30], "range": "patrol"},
+      "preview": {"color": "#ff5a4f", "box": [18, 30], "range": "patrol"},
       "runtime": {"source": "prototype/scripts/factory_guard.gd", "offset": [0, 0]},
       "properties": {
         "template": {"label": "敌人模板", "type": "string", "values": "templates", "default": "factory_guard", "edit": "any"},
@@ -64,12 +65,12 @@
       "label": "单向踏板",
       "layer": "objects",
       "shape": "rectangle",
-      "anchor": "surface-left",
+      "anchor": "top-left",
       "height": 6,
       "min_width": 16,
       "edit": "any",
       "preview": {"color": "#8be6cb"},
-      "runtime": {"source": "prototype/scripts/one_way_platform.gd", "offset": ["width / 2", 3]},
+      "runtime": {"source": "prototype/scripts/one_way_platform.gd", "offset": [0, 3]},
       "properties": {}
     },
     "exit": {
@@ -78,7 +79,7 @@
       "shape": "point",
       "anchor": "feet",
       "edit": "human",
-      "preview": {"color": "#ffd24a", "box": [16, 30]},
+      "preview": {"color": "#ffd24a"},
       "runtime": {"source": "prototype/scripts/runtime/factory_passage.gd", "offset": [0, 0]},
       "properties": {
         "style": {"label": "出口样式", "type": "string", "values": ["hall", "shutter", "lock", "drop", "bend", "ladder", "boss"], "default": "hall", "edit": "human"},

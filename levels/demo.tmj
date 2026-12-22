@@ -238,6 +238,11 @@
          "name":"schema_version",
          "type":"int",
          "value":1
+        }, 
+        {
+         "name":"start",
+         "type":"string",
+         "value":"intro.start"
         }],
  "renderorder":"right-down",
  "tiledversion":"1.12.2",

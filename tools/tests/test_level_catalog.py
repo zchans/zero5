@@ -18,12 +18,14 @@ CORE = json.loads((catalog.HERE / "catalog.json").read_text(encoding="utf-8"))
 HAZARDS = {
     "catalog": 1, "module": "hazards", "owner": "ED13",
     "units": {"hp": "伤害点数"},
-    "terrain": {"spikes": {"label": "尖刺", "edit": "any"}},
+    "terrain": {"spikes": {"label": "尖刺", "edit": "any", "runtime": "spikes.gd", "cell": "^"}},
     "kinds": {"spike_strip": {
         "label": "尖刺带", "layer": "objects", "shape": "rectangle", "anchor": "top-left", "edit": "any",
+        "preview": {"color": "#ff0000"}, "runtime": {"source": "spikes.gd", "offset": [0, 0]},
         "properties": {"damage": {"label": "伤害", "type": "int", "unit": "hp", "min": 1, "default": 2, "edit": "any"}},
     }},
-    "templates": {"heavy_guard": {"label": "重装守卫", "kind": "guard"}},
+    "templates": {"heavy_guard": {"label": "重装守卫", "kind": "guard", "runtime": "heavy.gd"},
+                  "wide_spikes": {"label": "宽尖刺", "kind": "spike_strip", "runtime": "spikes.gd"}},
     "extend": {"guard": {"facing": {"label": "朝向", "type": "string", "values": ["left", "right"], "default": "left", "edit": "any"}}},
 }
 
@@ -38,7 +40,8 @@ class CatalogTest(unittest.TestCase):
         (self.folder / "modules").mkdir(exist_ok=True)
         (self.folder / "catalog.json").write_text(json.dumps(core))
         for name, data in modules.items():
-            (self.folder / "modules" / (name + ".json")).write_text(json.dumps(data))
+            text = data if isinstance(data, str) else json.dumps(data)
+            (self.folder / "modules" / (name + ".json")).write_text(text)
         return catalog.load(self.folder)
 
     def problems(self, core=CORE, **modules):
@@ -53,6 +56,15 @@ class CatalogTest(unittest.TestCase):
         guard = data["kinds"]["guard"]["properties"]
         self.assertEqual((guard["patrol"]["default"], guard["cooldown"]["default"]), (12, 75))
         self.assertIn("factory_guard", guard["template"]["values"])
+        self.assertEqual({name: (k["layer"], k["shape"], k["anchor"], k["edit"], k.get("height"), k.get("min_width"),
+                                 {p: s["edit"] for p, s in k["properties"].items()}) for name, k in CORE["kinds"].items()}, {
+            "player_start": ("objects", "point", "feet", "human", None, None, {}),
+            "guard": ("objects", "point", "feet", "any", None, None, dict.fromkeys(("template", "patrol", "cooldown"), "any")),
+            "pad": ("objects", "rectangle", "top-left", "any", 6, 16, {}),
+            "exit": ("links", "point", "feet", "human", None, None, {"style": "human", "target": "human"}),
+        })
+        room = data["room"]["properties"]
+        self.assertEqual([(room[k]["min"], room[k]["step"]) for k in ("width", "height")], [(240, 16), (160, 16)])
         for entry in [*data["terrain"].values(), *data["templates"].values()]:
             self.assertTrue((ROOT / entry["runtime"]).is_file(), entry)
         for kind in data["kinds"].values():
@@ -68,6 +80,14 @@ class CatalogTest(unittest.TestCase):
         guard = data["kinds"]["guard"]["properties"]
         self.assertIn("guard.patrol_distance = %d\n" % guard["patrol"]["default"], lab)
         self.assertIn("guard.cooldown_ticks = %d\n" % guard["cooldown"]["default"], lab)
+        kinds = data["kinds"]
+        self.assertEqual([kinds[k]["runtime"]["offset"] for k in ("player_start", "guard", "pad", "exit")],
+                         [[0, -15], [0, 0], [0, 3], [0, 0]])
+        for line in ("player.position = here.spawn-Vector2(0,15)\n", "guard.position = feet\n",
+                     "pad.position = Vector2(spec[0],spec[1]+3)\n"):
+            self.assertIn(line, lab)
+        pad = (ROOT / "prototype/scripts/one_way_platform.gd").read_text(encoding="utf-8")
+        self.assertIn("platform_size := Vector2(48, %d)\n" % kinds["pad"]["height"], pad)
 
     def test_elements(self):
         """The inventory covers the read interface and agrees with its table and the registry."""
@@ -103,48 +123,100 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(data["kinds"]["guard"]["properties"]["facing"]["default"], "left")
         self.assertEqual(data["kinds"]["guard"]["properties"]["template"]["values"], ["factory_guard", "heavy_guard"])
 
+    def test_core_alone(self):
+        self.load(hazards=HAZARDS)
+        data = catalog.load(self.folder, with_modules=False)
+        self.assertEqual((data["modules"], list(data["kinds"])), ([], list(CORE["kinds"])))
+
     def test_bad_modules(self):
-        guard = {"label": "x", "type": "int", "default": 1, "edit": "any"}
+        good = {"label": "x", "type": "int", "default": 1, "edit": "any"}
+        kind = HAZARDS["kinds"]["spike_strip"]
+
+        def speed(**change):
+            return {"extend": {"guard": {"speed": {**good, **change}}}}
+
         for change, text in [
-            ({"catalog": 2}, "version 2 is not supported"),
+            ({"catalog": 2}, "hazards.json: needs catalog version 1"),
             ({"module": "other"}, "needs its file name"),
             ({"owner": ""}, "needs its file name"),
             ({"schema_versions": [2]}, "cannot set schema_versions"),
+            ({"kinds": []}, "kinds is not an object"),
+            ({"extend": None}, "extend is not an object"),
             ({"kinds": {"guard": {}}}, "kinds guard is already registered"),
-            ({"extend": {"guard": {"patrol": guard}}}, "guard.patrol is already registered"),
-            ({"extend": {"guard": {"id": guard}}}, "guard.id is already registered"),
-            ({"extend": {"ghost": {"speed": guard}}}, "unknown kind ghost"),
+            ({"templates": {"factory_guard": {}}}, "templates factory_guard is already registered"),
+            ({"kinds": {"room": kind}}, "kinds room: not a valid name"),
+            ({"kinds": {"spike.strip": kind}}, "kinds spike.strip: not a valid name"),
+            ({"kinds": {"spike_strip": None}}, "kinds spike_strip: is not an object"),
+            ({"kinds": {"spike_strip": {**kind, "properties": []}}}, "properties has the wrong type"),
+            ({"kinds": {"spike_strip": {**kind, "banana": 1}}}, "unknown field banana"),
+            ({"kinds": {"spike_strip": {**kind, "edit": "ai"}}}, "unknown edit right ai"),
+            ({"kinds": {"spike_strip": {**kind, "shape": "circle"}}}, "unknown shape circle"),
+            ({"kinds": {"spike_strip": {**kind, "layer": "terrain"}}}, "unknown object layer terrain"),
+            ({"kinds": {"spike_strip": {**kind, "runtime": {"source": "a.gd", "offset": ["width / 2", 0]}}}}, "needs a source and an offset"),
+            ({"kinds": {"spike_strip": {**kind, "properties": {"id": good}}}}, "every object already has this property"),
+            *[({"kinds": {"spike_strip": {k: v for k, v in kind.items() if k != field}}}, "kinds spike_strip: needs " + field)
+              for field in ("label", "anchor", "preview", "runtime")],
+            ({"terrain": {"spikes": {**HAZARDS["terrain"]["spikes"], "cell": "#"}}}, "two entries use the same cell"),
+            ({"layers": {"decor": {"label": "装饰", "type": "banana"}}}, "unknown type banana"),
+            ({"units": {"hp": None}}, "units hp: needs a description"),
+            ({"templates": {"ghost": {"label": "x", "kind": "ghost", "runtime": "a.gd"}}}, "templates ghost: unknown kind"),
+            ({"extend": {"guard": {"patrol": good}}}, "guard.patrol is already registered"),
+            ({"extend": {"guard": {"id": good}}}, "guard.id is already registered"),
+            ({"extend": {"ghost": {"speed": good}}}, "cannot extend ghost"),
+            ({"extend": {"guard": ["speed"]}}, "cannot extend guard"),
+            ({"extend": {"guard": {"speed": ["default"]}}}, "guard.speed needs a default"),
             ({"extend": {"room": {"dark": {"label": "x", "type": "bool", "required": True, "edit": "any"}}}}, "room.dark needs a default"),
-            ({"extend": {"guard": {"speed": {**guard, "unit": "mph"}}}}, "guard.speed: unknown unit mph"),
-            ({"extend": {"guard": {"speed": {**guard, "default": "fast"}}}}, "guard.speed: default 'fast' is not of type int"),
-            ({"extend": {"guard": {"speed": {**guard, "edit": "ai"}}}}, "guard.speed: needs a label"),
-            ({"extend": {"guard": {"speed": {**guard, "maximum": 3}}}}, "guard.speed: unknown field maximum"),
-            ({"extend": {"guard": {"leader": {**guard, "ref": "ghost"}}}}, "guard.leader: refers to unknown kind ghost"),
-            ({"templates": {"ghost": {"label": "x", "kind": "ghost"}}}, "template ghost: unknown kind"),
+            ({"extend": {"level": {"mood": {**good, "type": "string", "default": "a", "values": "templates"}}}}, "values must be a list"),
+            (speed(unit="mph"), "guard.speed: unknown unit mph"),
+            (speed(unit=["px"]), "unit has the wrong type"),
+            (speed(type="colour"), "unknown type colour"),
+            (speed(default="fast"), "guard.speed: default 'fast' is not of type int"),
+            (speed(required=True), "needs either a default or required"),
+            (speed(edit="ai"), "unknown edit right ai"),
+            (speed(maximum=3), "unknown field maximum"),
+            (speed(step=0), "step must be positive"),
+            (speed(min="0"), "min has the wrong type"),
+            (speed(format="id"), "only a string can have a format"),
+            (speed(values=[]), "values must be a list that is not empty"),
+            (speed(type="float", default=float("inf")), "is not of type float"),
+            (speed(type="string", default="", ref="ghost"), "refers to unknown kind ghost"),
+            (speed(type="string", default="intro.start", ref="player_start"), "can only default to an empty string"),
         ]:
             with self.subTest(text):
                 found = self.problems(hazards={**HAZARDS, **change})
                 self.assertTrue(any(text in line for line in found), found)
+        for text in ("{", "[]", "null"):
+            with self.subTest(text):
+                self.assertIn("hazards.json: ", self.problems(hazards=text)[0])
 
-    def test_two_modules_cannot_claim_one_name(self):
-        found = self.problems(hazards=HAZARDS, traps={"catalog": 1, "module": "traps", "owner": "ED15", "kinds": HAZARDS["kinds"]})
-        self.assertEqual(found, ["traps: kinds spike_strip is already registered"])
+    def test_modules_together(self):
+        clash = {"catalog": 1, "module": "traps", "owner": "ED15", "kinds": HAZARDS["kinds"]}
+        self.assertEqual(self.problems(hazards=HAZARDS, traps=clash), ["traps.json: kinds spike_strip is already registered"])
+        (self.folder / "modules/traps.json").unlink()
+        first = {"catalog": 1, "module": "a", "owner": "ED15", "extend": {"spike_strip": {
+            "slow": {"label": "减速", "type": "bool", "default": False, "edit": "any"}}}}
+        self.assertIn("slow", self.load(hazards=HAZARDS, a=first)["kinds"]["spike_strip"]["properties"])
 
     def test_bad_core(self):
         core = copy.deepcopy(CORE)
-        core["kinds"]["pad"].update(layer="terrain", shape="circle")
         core["kinds"]["guard"]["properties"]["patrol"]["default"] = -1
+        core["level"]["properties"]["name"].pop("required")
+        core["room"]["properties"]["width"]["unit"] = "mph"
+        core["properties"]["id"]["type"] = "colour"
         found = "\n".join(self.problems(core))
-        for text in ("pad: needs a label", "pad: unknown object layer terrain", "guard.patrol: default -1 is outside 1 to 240"):
+        for text in ("guard.patrol: default -1 is outside 1 to 240", "level.name: needs either", "room.width: unknown unit",
+                     "object.id: unknown type"):
             self.assertIn(text, found)
-        self.assertIn("version 9", self.problems({**CORE, "catalog": 9})[0])
+        for change in ({"catalog": 9}, {"schema_versions": []}, {"room": None}, {"level": {}}, {"kinds": []}):
+            with self.subTest(change):
+                self.assertIn("catalog.json: ", self.problems({**CORE, **change})[0])
 
     def test_values(self):
         guard = catalog.load()["kinds"]["guard"]["properties"]
         room = catalog.load()["room"]["properties"]
         name = catalog.load()["properties"]["id"]
         for spec, good, bad in [
-            (guard["patrol"], [1, 12, 7.5, 240], [0, -1, 241, "12", True, None, float("nan")]),
+            (guard["patrol"], [1, 12, 7.5, 240], [0, -1, 241, "12", True, None, float("nan"), float("inf")]),
             (guard["cooldown"], [0, 75], [75.0, False, 601]),
             (guard["template"], ["factory_guard"], ["", "ghost", 1]),
             (room["width"], [240, 480], [0, 232, 250]),

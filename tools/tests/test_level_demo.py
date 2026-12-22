@@ -1,14 +1,11 @@
 """levels/demo.tmj against hand-computed values. The reader here is deliberately separate from the exporter."""
-import base64
 import copy
-import gzip
 import json
 from pathlib import Path
 import struct
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/level"))
@@ -17,7 +14,8 @@ import catalog  # noqa: E402
 MAP = ROOT / "levels/demo.tmj"
 EXPECTED = json.loads((Path(__file__).parent / "fixtures/level_demo_expected.json").read_text(encoding="utf-8"))
 
-CATALOG = catalog.load()
+# Later modules must not change what this map means, so they are left out.
+CATALOG = catalog.load(with_modules=False)
 KINDS = CATALOG["kinds"]
 SHARED = CATALOG["properties"]  # what rooms and objects have in common: the id
 TILED = {"float": ("float", "int")}  # property types as Tiled writes them, where they differ
@@ -59,22 +57,13 @@ def tileset_types(level, base, problems):
         margin, gap = tileset.get("margin", 0), tileset.get("spacing", 0)
         columns, count = tileset.get("columns", 0), tileset.get("tilecount", 0)
         rows = -(-count // columns) if columns else 0
-        if (ref.get("firstgid") != 1 or (tileset.get("tilewidth"), tileset.get("tileheight")) != (16, 16)
+        if ((tileset.get("tilewidth"), tileset.get("tileheight")) != (16, 16)
                 or (width, height) != (tileset.get("imagewidth"), tileset.get("imageheight"))
                 or (width, height) != tuple(2 * margin + n * 16 + (n - 1) * gap for n in (columns, rows))):
             problems.add(("tileset size", where))
         for tile in tileset.get("tiles", []):
             types[ref.get("firstgid", 1) + tile["id"]] = tile.get("type", tile.get("class", ""))
     return types
-
-
-def gids(chunk, layer):
-    data = chunk["data"]
-    if isinstance(data, str):
-        unpack = {"zlib": zlib.decompress, "gzip": gzip.decompress, "": bytes}[layer.get("compression", "")]
-        raw = unpack(base64.b64decode(data))
-        data = struct.unpack("<%dI" % (len(raw) // 4), raw)
-    return data
 
 
 def read_object(node, layer, room, problems):
@@ -100,22 +89,25 @@ def read_object(node, layer, room, problems):
         problems.add(("height", where))
     if node.get("width", 0) < spec.get("min_width", 0):
         problems.add(("width", where))
-    x, y = node["x"], node["y"]
-    if not (0 <= x <= room["size_px"][0] - node.get("width", 0) and 0 <= y <= room["size_px"][1] - node.get("height", 0)):
+    x, y, width, height = (node.get(k, 0) for k in ("x", "y", "width", "height"))
+    if any(v % 1 for v in (x, y, width, height)):
+        problems.add(("not whole px", where))
+    # A point needs a pixel of the room to its right and below it.
+    if not (0 <= x <= room["size_px"][0] - max(width, 1) and 0 <= y <= room["size_px"][1] - max(height, 1)):
         problems.add(("outside room", where))
     values = {k: written.get(k, v.get("default")) for k, v in spec["properties"].items()}
     item = {"id": where, "kind": kind, "name": node.get("name", ""), "room": [x, y],
             "canvas": [x + room["offset"][0], y + room["offset"][1]],
             "properties": values,
             "defaults": sorted(k for k, v in spec["properties"].items() if values[k] == v.get("default"))}
-    if kind == "pad":
-        width = node.get("width", 0)
-        item["size"] = [width, node.get("height", 0)]
-        item["runtime"] = {"node_centre": [x + width / 2, y + 3], "pad": [x + width / 2, y, width]}
+    dx, dy = spec["runtime"]["offset"]
+    if spec["shape"] == "rectangle":
+        item["size"] = [width, height]
+        item["runtime"] = {"node_centre": [x + width / 2 + dx, y + dy], "pad": [x + width / 2, y, width]}
     else:
         item["runtime"] = {"foot": [x, y]}
-        if kind == "player_start":
-            item["runtime"]["node_centre"] = [x, y - 15]
+        if [dx, dy] != [0, 0]:
+            item["runtime"]["node_centre"] = [x + dx, y + dy]
     return item
 
 
@@ -141,9 +133,11 @@ def read_room(group, types, problems):
             item = read_object(node, role, room, problems)
             if item:
                 room["objects"].append(item)
-        chunks = layer.get("chunks", [dict(layer, x=0, y=0)] if "data" in layer else [])
-        for chunk in chunks:
-            for index, gid in enumerate(gids(chunk, layer)):
+        if layer.get("encoding", "csv") != "csv" or "data" in layer:
+            problems.add(("tile data", inner))
+            continue
+        for chunk in layer.get("chunks", []):
+            for index, gid in enumerate(chunk["data"]):
                 if not gid:
                     continue
                 column, row = chunk["x"] + index % chunk["width"], chunk["y"] + index // chunk["width"]
@@ -181,6 +175,8 @@ def read(level, base):
             seen.add(item["id"])
     objects = [item for room in rooms.values() for item in room["objects"]]
     starts = {item["id"] for item in objects if item["kind"] == "player_start"}
+    if head.get("start") not in starts:
+        problems.add(("start", "map"))
     for item in objects:
         if item["properties"].get("target") and item["properties"]["target"] not in starts:
             problems.add(("exit target", item["id"]))
@@ -269,6 +265,12 @@ class LevelDemoTest(unittest.TestCase):
             layer.get("chunks", []).reverse()
         self.assertEqual(read(shuffled, MAP.parent), read(self.source, MAP.parent))
 
+    def test_hiding_does_not_matter(self):
+        hidden = copy.deepcopy(self.source)
+        for node in (group(hidden), layer(hidden, "terrain"), layer(hidden, "objects"), find(hidden, "guard-a")):
+            node["visible"] = False
+        self.assertEqual(read(hidden, MAP.parent), read(self.source, MAP.parent))
+
     def test_odd_pad_keeps_the_half_pixel(self):
         changed, expected = copy.deepcopy(self.source), EXPECTED["odd_pad"]
         find(changed, "pad-1")["width"] = expected["size"][0]
@@ -344,12 +346,24 @@ COUNTER_EXAMPLES = [
     ("narrow pad", "width", "intro.pad-1", lambda m: find(m, "pad-1").update(width=8)),
     ("pad past the edge", "outside room", "intro.pad-1", lambda m: find(m, "pad-1").update(x=450)),
     ("guard above the room", "outside room", "intro.guard-a", lambda m: find(m, "guard-a").update(y=-1)),
+    ("guard at the right edge", "outside room", "intro.guard-b", lambda m: find(m, "guard-b").update(x=480)),
+    ("guard at the bottom edge", "outside room", "intro.guard-a", lambda m: find(m, "guard-a").update(y=160)),
     ("pad height", "height", "intro.pad-1", lambda m: find(m, "pad-1").update(height=8)),
     ("unknown tile", "tile type", TERRAIN, lambda m: put_tile(m, 0, 0, 999)),
     ("tile right of room", "tile outside room", TERRAIN, lambda m: put_tile(m, 30, 9, 1)),
     ("tile left of room", "tile outside room", TERRAIN, lambda m: put_tile(m, -1, 9, 1)),
     ("no tileset", "tileset missing", "no.tsj", lambda m: m["tilesets"][0].update(source="no.tsj")),
-    ("first gid", "tileset size", "greybox.tsj", lambda m: m["tilesets"][0].update(firstgid=2)),
+    ("other first gid", "tile type", TERRAIN, lambda m: m["tilesets"][0].update(firstgid=200)),
+    ("compressed tiles", "tile data", TERRAIN, lambda m: layer(m, "terrain").update(encoding="base64")),
+    ("layer outside a room", "unknown layer", "散图层", lambda m: m["layers"].append(
+        {"class": "objects", "name": "散图层", "type": "objectgroup", "objects": []})),
+    ("second terrain layer", "unknown layer", TERRAIN,
+     lambda m: group(m)["layers"].append(copy.deepcopy(layer(m, "terrain")))),
+    ("Tiled template", "not a point", "intro.guard-a", lambda m: find(m, "guard-a").update(template="guard.tj")),
+    ("half a pixel", "not whole px", "intro.guard-a", lambda m: find(m, "guard-a").update(x=168.5)),
+    ("no start", "missing start", "map",
+     lambda m: m.update(properties=[p for p in m["properties"] if p["name"] != "start"])),
+    ("start is a guard", "start", "map", lambda m: set_property(m, "start", "intro.guard-a")),
     ("unknown version", "map version", "map", lambda m: set_property(m, "schema_version", 2, "int")),
     ("finite map", "map format", "map", lambda m: m.update(infinite=False)),
     ("room width", "property value", "起步场", lambda m: set_property(group(m), "width", 488, "int")),
