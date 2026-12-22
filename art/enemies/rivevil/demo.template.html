@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>铆象动画展示</title>
+<meta name="claude:search" content="原创像素敌人「铆象 Rivevil」的动画展示页。在 240×160 的 GBA 尺寸舞台上播放巡逻、热铆三连、掀甲散热、冲锤、受击和击破，可暂停、逐 Tick 单步、慢放和显示判定框。下方是每个动作的逐帧时间轴、作画规律与角色设定。Pixel art enemy sprite viewer, animation player.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&family=ZCOOL+QingKe+HuangYou&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1c1226);--ink:light-dark(#24142f,#f1e9f8);--soft:light-dark(#efe6f6,#2d1d3b);--mute:light-dark(#64546f,#bfb0cc);--line:light-dark(#d5c5e2,#4b3560);--top:#30184a;--hot:#ff7018;--brass:#d07818;--gold:#ffd048;--vio:#8850b8;--steel:#8fa0a8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:700;line-height:1.2;margin:0}h1{font-family:"ZCOOL QingKe HuangYou","Noto Sans SC","PingFang SC",sans-serif;font-weight:400;line-height:1.05}
+h1{font-size:clamp(38px,6vw,52px)}h2{font-size:clamp(25px,3.4vw,34px);margin-bottom:.5em}h3{font-size:19px}
+p{margin:0 0 .8em;max-width:68ch}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}.in{max-width:1180px;margin:auto}
+.top{background:var(--top);color:#f6effb;padding-top:22px}
+.head{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;margin-bottom:14px}.head p{margin:0;color:#d6c4e6}
+.play{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:20px;align-items:start}
+#stage{display:block;width:100%;aspect-ratio:3/2;image-rendering:pixelated;background:#c8a878}
+.side{display:grid;gap:14px}
+.set{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:0;background:#4b2c6b;color:#fff;cursor:pointer}
+button:hover{background:#5e3a85}button[aria-pressed=true]{background:var(--gold);color:#24142f;font-weight:700}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.now{background:#24113a;padding:12px 14px}.now b{display:block;font-size:23px;line-height:1.3;color:var(--gold)}
+.now span{font-variant-numeric:tabular-nums;color:#d6c4e6;font-size:14px}
+.hp{display:flex;gap:2px;margin-top:8px}.hp i{height:10px;flex:1;background:#4b2c6b}.hp i.on{background:var(--hot)}
+.note{font-size:14px;color:#cdb9df;margin:0}
+#film{display:flex;gap:6px;overflow-x:auto;margin-top:14px;padding-bottom:6px}
+#film div{flex:none;width:112px;background:#24113a;font-size:13px;text-align:center;color:#d6c4e6;padding-bottom:3px}
+#film div.on{background:#5e3a85;color:#fff}#film canvas{display:block;width:112px;height:78px;image-rendering:pixelated}
+.rows{display:grid;gap:4px}
+.row{display:grid;grid-template-columns:118px minmax(0,1fr) 230px;gap:14px;align-items:center;width:100%;text-align:left;background:none;color:inherit;padding:6px 8px;min-height:52px}
+.row:hover{background:var(--soft)}.row[aria-pressed=true]{background:var(--soft);color:inherit;font-weight:400}
+.row strong{font-size:17px;line-height:1.2}.row small{font-size:14px;color:var(--mute);line-height:1.4}
+.bar{display:flex;gap:2px;height:32px;position:relative}
+.bar i{background:var(--c);color:var(--t);font:700 13px/32px "Noto Sans SC",sans-serif;text-align:center;overflow:hidden}
+.bar u{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink);display:none}
+.parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+.parts canvas{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated;background:#a07858;margin-bottom:12px}.parts p{font-size:15px;margin:.4em 0 0}
+.soft{background:var(--soft)}
+table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font-weight:700}td,th{padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}td:first-child{font-weight:700;white-space:nowrap}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+ol{margin:0;padding:0;list-style:none;display:grid;gap:12px}ol li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px}ol b{font-size:17px;color:light-dark(#8a3d00,#ffb070)}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:0 0 26px}.nums div{font-size:14px;color:var(--mute);line-height:1.4}.nums b{display:block;font:400 42px/1.1 "ZCOOL QingKe HuangYou",sans-serif;color:var(--ink)}
+@media(max-width:900px){.play{grid-template-columns:minmax(0,1fr)}.parts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.row{grid-template-columns:96px minmax(0,1fr);gap:4px 10px}.row small{grid-column:1/-1}.duo{grid-template-columns:minmax(0,1fr)}.nums{grid-template-columns:repeat(2,minmax(0,1fr))}.bar i{font-size:0}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:2px 0}.stack td[data-l]::before{content:attr(data-l) "　";color:var(--mute)}}
+</style></head><body>
+
+<header class="band top"><div class="in">
+<div class="head"><h1>铆象</h1><p>Rivevil，象鼻虫形热铆机。废料峡谷产线的巡线杂兵。</p></div>
+<div class="play">
+<canvas id="stage" width="240" height="160" role="img" aria-label="铆象在废料峡谷里巡逻和攻击的像素动画"></canvas>
+<div class="side">
+<div class="now" aria-live="off"><b id="st">巡逻</b><span id="info"></span><div class="hp" id="hp" role="img" aria-label="耐久"></div></div>
+<div class="set" id="modes"></div>
+<div class="set"><button id="pause">暂停</button><button id="step">单步</button><button id="box" aria-pressed="false">判定框</button></div>
+<div class="set" id="speed"></div>
+<p class="note">白框是玩家的站立判定（15×30 px），由脚本按项目的跑、跳、冲刺和三连斩参数操作。空格键暂停，句号键单步。</p>
+</div></div>
+<div id="film"></div>
+</div></header>
+
+<section class="band"><div class="in">
+<h2>每个动作的帧停多久</h2>
+<p>数字是停留的 Tick，一秒 60 Tick。点任意一行，舞台单独循环播放它。</p>
+<div class="rows" id="rows"></div>
+</div></section>
+
+<section class="band soft"><div class="in">
+<h2>每个零件都有用处</h2>
+<div class="parts" id="parts"></div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>它怎么打，你怎么破</h2>
+<div class="nums"><div><b>12</b>耐久</div><div><b>26</b>Tick 射击预兆</div><div><b>64</b>Tick 散热破绽</div><div><b>×2</b>命中炉膛的伤害</div></div>
+<div class="duo">
+<div><p>它在 Ferric 的标准化躯体产线上干活，把统一规格的外壳铆到底盘上。巡线规则只有一条：没铆进标准外壳的，都算漏铆的工件。Zero 走进来，它就补铆。</p>
+<p>所以它从不追击，只在自己那段产线来回走，看见「漏件」才停下来干活。连打三发，炉子过热，必须掀开背甲散热。这是机器的工艺限制，也是玩家的反击时机。</p></div>
+<ol>
+<li><b>巡逻</b><span>速度 30 px/s，左右各走 48 px。六足三三交替，着地的脚不打滑。</span></li>
+<li><b>发现</b><span>正面 125 px、高差 23 px 内。先停 10 Tick 锁定，再选招式。</span></li>
+<li><b>热铆三连</b><span>距离大于 56 px 时用。三发相隔 17 Tick，每发 2 点伤害。原地跳躲不过第三发，迎着往前跳能全部越过。</span></li>
+<li><b>掀甲散热</b><span>三连之后必定出现。三连斩砍炉膛共 14 点，一轮就能击破。</span></li>
+<li><b>冲锤</b><span>56 px 内改用。缩吻 18 Tick 后伸出，4 点伤害。后撤或起跳都能躲。</span></li>
+<li><b>背甲</b><span>合拢时，打在背甲上的伤害减半。</span></li>
+</ol></div>
+</div></section>
+
+<section class="band soft"><div class="in">
+<h2>从原作量出来的规律</h2>
+<p>统计对象是项目本地的 47 种《Zero 3》杂兵，用的是它们的拼帧表和时序表。页面只用统计数字，没有使用原作图像。</p>
+<table class="stack"><thead><tr><th>方面</th><th>原作杂兵</th><th>铆象</th></tr></thead><tbody>
+<tr><td>配色</td><td data-l="原作">47 种里有 39 种用满 15 色</td><td data-l="铆象">15 色：紫甲 5、钢 4、铜 3，其余给火光和眼睛</td></tr>
+<tr><td>描边</td><td data-l="原作">几乎不用纯黑。描边取本材质的暗色，亮度约为内部的 0.65 倍</td><td data-l="铆象">0.60 倍，受光的一侧再提亮一级</td></tr>
+<tr><td>受光</td><td data-l="原作">79% 的帧上亮下暗，前后没有固定偏向，左右翻面不穿帮</td><td data-l="铆象">光从上方来，前后亮度差很小</td></tr>
+<tr><td>走路</td><td data-l="原作">多为 3 到 8 帧，每帧 6 到 12 Tick，身体一般只起伏 1 到 2 px</td><td data-l="铆象">6 帧，每帧 6 Tick，起伏 1 px</td></tr>
+<tr><td>出招</td><td data-l="原作">一次性动作有 76% 的帧不超过 4 Tick，关键姿势才停得久</td><td data-l="铆象">开火 2 Tick，冲锤伸出 2 Tick，蓄力姿势停 6 到 13 Tick</td></tr>
+<tr><td>省帧</td><td data-l="原作">收拢常把展开倒着放，Pantheon Hunter 的枪口焰只换一帧</td><td data-l="铆象">合甲倒放开甲的两帧，枪口焰一帧</td></tr>
+<tr><td>造型</td><td data-l="原作">动物配工具，例如甲虫坦克、蜗牛履带车</td><td data-l="铆象">象鼻虫配铆枪</td></tr>
+</tbody></table>
+</div></section>
+
+<script>
+{
+const D = /*DATA*/0, IMG = /*IMAGES*/0;
+const $ = i => document.getElementById(i), S = D.spec, B = S.boxes, FLOOR = 129;
+const cv = $('stage'), g = cv.getContext('2d');
+g.imageSmoothingEnabled = false;
+const NAME = {walk:'行走', idle:'待机扫描', turn:'转身', charge:'蓄热', volley:'热铆三连', open:'掀甲', vent:'散热', close:'合甲', ram:'冲锤', hurt:'受击', alert:'发现目标', dead:'击破'};
+const NOTE = {walk:'循环。每帧身体前进 3 px', idle:'循环。吻部上下扫描', turn:'压低一下再翻面', charge:'预兆。热量从头部推到枪口', volley:'开火 2，后坐 3，回位 4，再加热 8', open:'加速弹开，末帧过冲', vent:'循环 4 次，共 64 Tick 破绽', close:'倒放掀甲，落锁压一下', ram:'缩 18，伸 2，停 7，收 9', hurt:'头被打起，背甲弹开一条缝'};
+const C = {loop:['#8850b8','#fff'], wind:['#ffd048','#24142f'], hit:['#e84a10','#fff'], back:['#8fa0a8','#14202a'], weak:['#b02020','#fff']};
+const phase = (m, i) => m === 'walk' || m === 'idle' ? 'loop' : m === 'charge' || m === 'turn' ? 'wind' : m === 'vent' ? 'weak'
+  : m === 'volley' ? (D.frames[D.motions[m].seq[i][0]].flash ? 'hit' : /[de]$/.test(D.frames[D.motions[m].seq[i][0]].name) ? 'wind' : 'back')
+  : m === 'ram' ? (i < 2 ? 'wind' : i < 4 ? 'hit' : 'back') : 'back';
+let sheet, white, fxs, bg;
+
+// ---------------------------------------------------------------- simulation
+let E, P, shots, fx, junk, mode = 'auto', script = [], si = 0, stop = 0, clock = 0;
+const total = m => D.motions[m].seq.reduce((a, s) => a + s[1], 0);
+function play(m) { E.m = m; E.i = 0; E.t = 0; E.age = 0; E.loops = 0; E.done = false; enter(); if (m !== shown) film(m); }
+function set(st, m) { E.st = st; E.age0 = 0; play(m || st); }
+const frame = () => D.frames[D.motions[E.m].seq[E.i][0]];
+const at = (x, y) => [Math.round(E.x) - E.dir * x, FLOOR + y];
+const puff = (clip, x, y, vx = 0, vy = 0, wait = 0) => fx.push({clip, x, y, vx, vy, t: -wait});
+function enter() {                                             // events tied to a frame, not to a timer
+  const f = frame(), [mx, my] = at(...f.muzzle);
+  if (/^heat|[e]$/.test(f.name) && E.m !== 'close') puff('spark', mx + E.dir, my);
+  if (f.flash) {
+    puff('muzzle', mx + E.dir * 3, my);
+    if (E.m === 'volley') shots.push({x: mx, y: my, d: E.dir, t: 0});
+  }
+  if (/b$/.test(f.name)) puff('steam', mx, my - 3, 0, -.3);
+  if (f.name === 'ram2') puff('muzzle', mx, my);
+  if (f.name === 'open2') for (const k of [0, 1, 2]) puff('steam', ...at(6 + k * 5, -24), (k - 1) * .5, -.8, k * 2);
+  if (f.name === 'latch') for (const k of [-1, 1]) puff('steam', ...at(8 + k * 12, -14), -E.dir * k * .8, -.1);
+}
+function advance() {
+  if (E.done) return;
+  const q = D.motions[E.m];
+  E.age++;
+  if (++E.t >= q.seq[E.i][1]) {
+    if (E.i + 1 < q.seq.length) { E.i++; E.t = 0; enter(); }
+    else if (q.loop) { E.i = 0; E.t = 0; E.age = 0; E.loops++; enter(); }
+    else { E.done = true; E.t--; }
+  }
+  if (E.m === 'vent' && clock % 7 === 0) puff('steam', ...at(4 + clock % 3 * 5, -24), (clock % 5 - 2) * .12, -.7);
+}
+function reset() {
+  shots = []; fx = []; junk = []; stop = 0; si = 0;
+  E = {x: 146, dir: 1, home: 142, hp: S.hp, flash: 0, cool: 0};
+  P = {x: -12, y: 0, vy: 0, air: false, dir: 1, dash: 0, cut: 0, slash: 0, hurt: 0, round: 0};
+  if (mode === 'auto') set('walk'); else { E.x = 132; E.dir = -1; P.x = -99; E.st = script[0][0]; play(script[0][0]); }
+}
+const sees = () => (P.x - E.x) * E.dir > 0 && Math.abs(P.x - E.x) <= S.sight.x && P.hurt === 0 && P.x > 6 && P.x < 234;
+function brain() {
+  if (E.st === 'dead') { if (++E.age0 > 120) reset(); return; }
+  E.cool = Math.max(0, E.cool - 1); E.age0++;
+  switch (E.st) {
+    case 'walk':
+      if (!E.cool && sees()) return set('alert', 'idle');
+      E.x += E.dir * S.walk_px_per_tick;
+      if ((E.x - E.home) * E.dir >= S.patrol_px || E.x < 44 || E.x > 214) { if ((E.x - 120) * E.dir > 0) set('turn'); }
+      break;
+    case 'turn': if (E.done) { E.dir *= -1; set('walk'); } break;
+    case 'alert': if (E.age0 >= S.alert_ticks) set(Math.abs(P.x - E.x) <= S.ram_range ? 'ram' : 'charge'); break;
+    case 'charge': if (E.done) set('volley'); break;
+    case 'volley': if (E.done) set('open'); break;
+    case 'open': if (E.done) set('vent'); break;
+    case 'vent': if (E.loops >= S.vent_loops) set('close'); break;
+    case 'close': case 'ram': if (E.done) { E.cool = S.cooldown; set('walk'); } break;
+  }
+}
+const hitbox = b => { const [x, y, w, h] = b; return [E.dir < 0 ? E.x + x : E.x - x - w, FLOOR + y, w, h]; };
+const pbox = () => [P.x - 7.5, FLOOR + P.y - 30, 15, 30];
+const cross = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+const CUTS = [[3, 4, 11, 2, 20, 14], [2, 4, 18, 2, 22, 16], [4, 5, 25, 3, 25, 20]];
+function hero() {                                             // scripted player, project movement numbers
+  P.hurt = Math.max(0, P.hurt - 1);
+  let vx = 0; const gap = Math.abs(E.x - P.x), to = E.x > P.x ? 1 : -1;
+  if (P.dash) { vx = 3.5 * P.dd; P.dash--; }
+  else if (E.st === 'dead') { if (P.cut && ++P.slash > 12) P.cut = 0; if (E.age0 > 26) { vx = 2; P.dir = 1; } }
+  else if (P.cut) {
+    const c = CUTS[P.cut - 1]; P.slash++;
+    if (P.slash > c[0] && P.slash <= c[0] + c[1] && !P.landed) {
+      const r = slashBox(), core = E.st === 'vent' || E.st === 'open', part = core && cross(r, hitbox(B.core)) ? 'core' : cross(r, hitbox(B.head)) ? 'head' : cross(r, hitbox(B.shell)) ? 'shell' : '';
+      if (part) { P.landed = true; hurt(Math.max(1, Math.floor(c[3] * S.armor[part]))); }
+    }
+    if (P.slash >= c[0] + c[1] + c[2]) { P.slash = 0; P.landed = false; P.cut = P.cut < 3 && E.st === 'vent' ? P.cut + 1 : 0; }
+  } else {
+    P.dir = to;
+    if (E.st === 'ram' && E.age > 5 && E.age < 9) { P.dash = 20; P.dd = -to; P.round = 1; }
+    else if (P.air) vx = gap > 37 ? 2 * to : 0;
+    else if (E.st === 'volley') { const s = shots.filter(s => (s.x - P.x) * to > 0).map(s => Math.abs(s.x - P.x)); if (Math.min(...s, 999) < 42) { P.air = true; P.vy = -5; } }
+    else if (E.st === 'open' || E.st === 'vent') { if (gap > 34) vx = Math.min(2, gap - 34) * to; else if (E.st === 'vent') { P.cut = 1; P.slash = 0; P.landed = false; } }
+    else if (E.st === 'walk' && !P.round) vx = gap > 46 ? 2 * to : 0;
+    else if (E.st === 'walk' && gap > 112) vx = 2 * to;
+  }
+  P.x += vx;
+  if (P.air) { P.y += P.vy; P.vy += .25; if (P.y >= 0) { P.y = 0; P.air = false; } }
+  const box = pbox();
+  if (!P.hurt && E.st !== 'dead') {
+    const s = shots.findIndex(s => cross(box, [s.x - 5, s.y - 3, 10, 6]));
+    if (s >= 0) { shots.splice(s, 1); P.hurt = 90; }
+    if (E.m === 'ram' && (E.i === 2 || E.i === 3) && cross(box, hitbox(B.ram))) P.hurt = 90;
+  }
+}
+const slashBox = () => { const c = CUTS[P.cut - 1]; return [P.dir > 0 ? P.x + 7.5 : P.x - 7.5 - c[4], FLOOR + P.y - 16 - c[5] / 2, c[4], c[5]]; };
+function hurt(n) { E.hp = Math.max(0, E.hp - n); E.flash = 5; stop = 4; if (!E.hp) die(); }
+function die() {
+  E.st = 'dead'; E.age0 = 0;
+  for (const [x, y, w] of [[0, -14, 0], [12, -20, 5], [-14, -12, 9], [6, -8, 14]]) puff('blast', ...at(x, y), 0, 0, w);
+  junk = [[0, 8, -24, .7, -4.2], [1, -14, -16, -1.5, -3.2], [2, -4, -6, -.6, -2.4], [2, 14, -6, 1.3, -2.8]].map(([k, x, y, vx, vy]) => ({k, x: at(x, y)[0], y: at(x, y)[1], vx: -vx * E.dir, vy, t: 0, d: E.dir}));
+}
+function tick() {
+  clock++;
+  if (stop > 0) { stop--; return; }
+  E.flash = Math.max(0, E.flash - 1);
+  if (mode === 'auto') { brain(); if (E.st !== 'dead') advance(); hero(); }
+  else if (E.st === 'dead') { if (++E.age0 > 100) reset(); }
+  else {
+    advance();
+    if (E.m === 'walk') { E.x -= S.walk_px_per_tick; if (E.x < -30) E.x = 290; }
+    const s = script[si];
+    if (E.done || (D.motions[E.m].loop && s[1] && E.loops >= s[1])) {
+      si = (si + 1) % script.length;
+      if (script[si][0] === 'dead') die(); else { const n = script[si][0]; if (n === 'hurt') E.flash = 5; if (n === 'turn') E.dir *= -1; E.st = n; play(n); }
+    }
+  }
+  for (const s of shots) { s.t++; s.stuck ? s.stuck++ : s.x += s.d * S.rivet_px_per_tick; if (mode !== 'auto' && !s.stuck && s.x < 6) s.stuck = 1; }
+  shots = shots.filter(s => s.x > -14 && s.x < 254 && !(s.stuck > S.rivet_stuck_ticks));
+  for (const f of fx) { f.t++; if (f.t > 0) { f.x += f.vx; f.y += f.vy; } }
+  fx = fx.filter(f => f.t < D.fx.clips[f.clip].reduce((a, s) => a + s[1], 0));
+  for (const j of junk) { j.t++; j.x += j.vx; j.y += j.vy; j.vy += .2; if (j.y > FLOOR - 7 && j.vy > 0) { j.y = FLOOR - 7; j.vy *= -.4; j.vx *= .6; } }
+  junk = junk.filter(j => j.t < 90);
+}
+
+// ---------------------------------------------------------------- drawing
+function cell(im, meta, n, x, y, flip, c = g) {
+  const [w, h] = meta.cell, [ox, oy] = meta.origin;
+  c.save(); c.translate(Math.round(x), Math.round(y)); if (flip) c.scale(-1, 1);
+  c.drawImage(im, n % meta.columns * w, Math.floor(n / meta.columns) * h, w, h, -ox, -oy, w, h); c.restore();
+}
+const clipAt = (name, t) => { const q = D.fx.clips[name]; let n = q.reduce((a, s) => a + s[1], 0); t %= n; for (const [f, d] of q) { if (t < d) return f; t -= d; } };
+const FX = {...D.fx};
+let boxes = false;
+function outline(b, c) { g.strokeStyle = c; g.lineWidth = 1; g.strokeRect(Math.round(b[0]) + .5, Math.round(b[1]) + .5, b[2] - 1, b[3] - 1); }
+function draw() {
+  g.drawImage(bg, 0, 0);
+  if (mode !== 'auto' && script.some(q => q[0] === 'volley')) { g.fillStyle = '#303840'; g.fillRect(0, 70, 4, 59); g.fillStyle = '#586878'; g.fillRect(3, 70, 1, 59); }
+  if (mode === 'auto') {
+    if (!(P.hurt && P.hurt % 4 < 2)) {
+      const b = pbox().map(Math.round); g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(...b); outline(b, '#fff');
+      g.fillStyle = '#fff'; g.fillRect(b[0] + (P.dir > 0 ? 10 : 3), b[1] + 7, 2, 3);
+    }
+    const c = P.cut && CUTS[P.cut - 1];
+    if (c && P.slash > c[0] && P.slash <= c[0] + c[1]) { const r = slashBox(); g.fillStyle = 'rgba(208,255,216,.75)'; g.beginPath(); const x0 = P.dir > 0 ? r[0] : r[0] + r[2]; g.moveTo(x0, r[1]); g.quadraticCurveTo(x0 + P.dir * r[2] * 1.9, r[1] + r[3] * .5, x0, r[1] + r[3]); g.quadraticCurveTo(x0 + P.dir * r[2] * .9, r[1] + r[3] * .5, x0, r[1]); g.fill(); }
+  }
+  for (const s of shots) cell(fxs, FX, s.stuck ? clipAt('stuck', Math.min(44, s.stuck)) : clipAt('rivet', s.t), s.x, s.y, s.d > 0);
+  if (E.st !== 'dead') cell(E.flash && E.flash % 4 ? white : sheet, D.sheet, D.motions[E.m].seq[E.i][0], E.x, FLOOR, E.dir > 0);
+  for (const j of junk) if (j.t < 60 || j.t % 4 < 2) cell(fxs, FX, 20 + j.k, j.x, j.y, j.d > 0);
+  for (const f of fx) if (f.t >= 0) cell(fxs, FX, clipAt(f.clip, f.t), f.x, f.y);
+  if (boxes && E.st !== 'dead') {
+    const hot = E.m === 'vent' || E.m === 'open';
+    outline(hitbox(hot ? B.core : B.shell), hot ? '#ffd048' : '#60d0ff'); outline(hitbox(B.head), '#60ff90');
+    if (E.m === 'ram' && (E.i === 2 || E.i === 3)) outline(hitbox(B.ram), '#ff2020');
+    for (const s of shots) if (!s.stuck) outline([s.x - 5, s.y - 3, 10, 6], '#ff2020');
+  }
+  const m = E.m, q = D.motions[m];
+  $('st').textContent = NAME[E.st] || NAME[m];
+  $('info').textContent = E.st === 'dead' ? '重新部署中' : `第 ${E.i + 1}/${q.seq.length} 段，Tick ${Math.min(E.age + 1, total(m))}/${total(m)}`;
+  [...$('hp').children].forEach((e, i) => e.className = i < E.hp ? 'on' : '');
+  [...$('film').children].forEach((e, i) => e.className = i === E.i && E.st !== 'dead' ? 'on' : '');
+  for (const r of $('rows').children) { const u = r.querySelector('u'), on = r.dataset.m === m && E.st !== 'dead'; u.style.display = on ? 'block' : 'none'; if (on) u.style.left = `calc(${(E.age / total(m)) * 100 * total(m) / 56}% )`; }
+}
+let shown = '';
+function film(m) {
+  shown = m; const el = $('film'); el.replaceChildren(); el.scrollLeft = 0;
+  for (const [n, t] of D.motions[m].seq) {
+    const d = document.createElement('div'), c = document.createElement('canvas'); [c.width, c.height] = D.sheet.cell;
+    cell(sheet, D.sheet, n, ...D.sheet.origin, false, c.getContext('2d')); d.append(c, `${t} Tick`); el.append(d);
+  }
+}
+
+// ---------------------------------------------------------------- page
+const MODES = [['auto', '自动对战'], ['walk', '行走', [['walk']]], ['rivet', '热铆三连', [['idle', 1], ['charge'], ['volley'], ['open'], ['vent', 4], ['close']]], ['ram', '冲锤', [['idle', 1], ['ram']]], ['hurt', '受击击破', [['idle', 1], ['hurt'], ['idle', 1], ['hurt'], ['dead']]]];
+function choose(id, sc) {
+  mode = id; script = sc || []; reset();
+  for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.m === id);
+  for (const b of $('rows').children) b.setAttribute('aria-pressed', 'solo-' + b.dataset.m === id);
+  draw();
+}
+let speed = 1, run = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const label = () => { $('pause').textContent = run ? '暂停' : '播放'; };
+const single = () => { run = false; label(); tick(); draw(); };
+$('modes').innerHTML = MODES.map(m => `<button data-m="${m[0]}">${m[1]}</button>`).join('');
+$('modes').onclick = e => { const m = MODES.find(m => m[0] === e.target.dataset.m); if (m) choose(m[0], m[2]); };
+$('speed').innerHTML = [[1, '原速'], [.5, '1/2'], [.25, '1/4'], [.1, '1/10']].map(([v, t]) => `<button data-v="${v}" aria-pressed="${v === 1}">${t}</button>`).join('');
+$('speed').onclick = e => { if (!e.target.dataset.v) return; speed = +e.target.dataset.v; for (const b of $('speed').children) b.setAttribute('aria-pressed', b === e.target); };
+$('pause').onclick = () => { run = !run; label(); };
+$('step').onclick = single;
+$('box').onclick = e => { boxes = !boxes; e.target.setAttribute('aria-pressed', boxes); draw(); };
+addEventListener('keydown', e => { if (e.key === '.') single(); if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('pause').click(); } });
+$('hp').innerHTML = '<i></i>'.repeat(S.hp);
+$('rows').innerHTML = ['walk', 'idle', 'turn', 'charge', 'volley', 'open', 'vent', 'close', 'ram', 'hurt'].map(m => `<button class="row" data-m="${m}" aria-pressed="false"><strong>${NAME[m]}</strong><span class="bar">${D.motions[m].seq.map(([, t], i) => { const [c, k] = C[phase(m, i)]; return `<i style="width:calc(${t / 56 * 100}% - 2px);--c:${c};--t:${k}">${t}</i>`; }).join('')}<u></u></span><small>${NOTE[m]}</small></button>`).join('');
+$('rows').onclick = e => { const r = e.target.closest('.row'); if (r) { choose('solo-' + r.dataset.m, [[r.dataset.m]]); cv.scrollIntoView({block: 'nearest'}); } };
+const PARTS = [['brace1', -46, -30, 40, '弯吻是铆枪', '平时垂着扫描，开工才抬平。吻一抬平，就是要开火。触角是测距仪，锁定后末端亮起。'],
+  ['shot3b', -8, -38, 36, '甲缝是炉温表', '每打一发，多一道甲缝烧红。三道全亮，下一步必定散热。'],
+  ['vent2', -14, -48, 48, '背甲是炉盖', '铰链在前端，和真甲虫的鞘翅一样。合拢时挡刀，掀开就露出炉膛。'],
+  ['walk5', -24, -34, 52, '六足抵住后坐', '前后足和对侧中足同时着地，永远有三点支撑。开火前压低 3 px，把脚撑开。']];
+$('parts').innerHTML = PARTS.map(p => `<div><canvas width="${p[3]}" height="${p[3] * .75}"></canvas><h3>${p[4]}</h3><p>${p[5]}</p></div>`).join('');
+const load = s => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'data:image/png;base64,' + s; });
+Promise.all([load(IMG.sheet), load(IMG.fx), load(IMG.bg)]).then(([a, b, c]) => {
+  sheet = a; fxs = b; bg = c; white = document.createElement('canvas'); white.width = a.width; white.height = a.height;
+  const w = white.getContext('2d'); w.drawImage(a, 0, 0); w.globalCompositeOperation = 'source-in'; w.fillStyle = '#fffff0'; w.fillRect(0, 0, a.width, a.height);
+  PARTS.forEach((p, i) => { const k = $('parts').children[i].firstChild.getContext('2d'); cell(sheet, D.sheet, D.frames.findIndex(f => f.name === p[0]), -p[1], -p[2], false, k); });
+  choose('auto'); label();
+  let last = 0, acc = 0;
+  const loop = t => { acc += Math.min(100, t - last) * speed; last = t; if (run) { let n = 0; while (acc >= 1000 / 60) { tick(); acc -= 1000 / 60; n++; } if (n) draw(); } else acc = 0; requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  self.rivevil = {choose: id => { const m = MODES.find(m => m[0] === id); choose(m[0], m[2]); }, hold: () => { run = false; label(); }, tick: () => { tick(); draw(); }, state: () => ({st: E.st, m: E.m, hp: E.hp, x: E.x, px: P.x, hurt: P.hurt, i: E.i})};
+});
+}
+</script></body></html>
