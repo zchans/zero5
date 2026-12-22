@@ -23,8 +23,8 @@ for test in initial_menu_test input_prompts_test audio_release_test input_chords
     echo "PASS $test"
 done
 
-# Physics order, shots, boss windows, boss regression, belt phases, animation lifetimes, room transitions and jump tolerances must be render-independent.
-for test in runtime_order_test factory_guard_fire_test factory_boss_window_test factory_boss_regression_test factory_machinery_test factory_animation_regression_test factory_passage_test factory_jump_tolerance_test; do
+# Physics order, shots, boss windows, boss regression, belt phases, animation lifetimes, room transitions, jump tolerances and the camera must be render-independent.
+for test in runtime_order_test factory_guard_fire_test factory_boss_window_test factory_boss_regression_test factory_machinery_test factory_animation_regression_test factory_passage_test factory_jump_tolerance_test factory_camera_test; do
     reference=""
     for fps in 30 60 120 144; do
         log="$temp/$test-$fps.log"
@@ -39,6 +39,7 @@ for test in runtime_order_test factory_guard_fire_test factory_boss_window_test 
             factory_animation_regression_test) trace=$(grep '^ANIMATION RESULT ' "$log") ;;
             factory_passage_test) trace=$(grep '^PASSAGE RESULT ' "$log") ;;
             factory_jump_tolerance_test) trace=$(grep '^TOLERANCE RESULT ' "$log") ;;
+            factory_camera_test) trace=$(grep '^CAMERA RESULT ' "$log") ;;
         esac
         echo "$fps FPS $trace"
         if [[ -n "$reference" && "$trace" != "$reference" ]]; then echo "$test replay mismatch"; cat "$log"; exit 1; fi

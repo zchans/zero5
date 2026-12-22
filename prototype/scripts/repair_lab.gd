@@ -39,6 +39,16 @@ var zone := 0
 var elapsed := 0
 var retries := 0
 var gate_ticks := 0
+# When a landing is out of sight, the view runs ahead of the falling player.
+# From the middle of the view it is 80 px to either edge. The status bar takes
+# 16 and the falling sprite 28 above the player's centre, so 36 are left. A floor
+# shows two pixel rows once it lies 80 - 15 - 2 below a standing centre.
+const LOOK_AHEAD := 36.0
+const LANDING_IN_VIEW := 63.0
+const LOOK_STEP := 4.0
+const VIEW_STEP := 8.0
+var followed_y := 0.0
+var cut_view := true
 # Door crossing: the game pauses, the leaf opens, the camera scrolls into the
 # next map while the player walks through, the leaf closes, control returns.
 enum Door2D { NONE, OPEN, SCROLL, CLOSE }
@@ -83,6 +93,7 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 	belt_ticks = 0
 	clear = false
 	_retrying = false
+	cut_view = true
 	boss = null
 	door_phase = Door2D.NONE
 	door_tick = 0
@@ -162,7 +173,6 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 		music.stream.loop = true
 		if DisplayServer.get_name() != "headless": music.play()
 	_room_limits()
-	camera.position = player.position
 	_present()
 	queue_redraw()
 
@@ -212,6 +222,7 @@ func _physics_process(_delta: float) -> void:
 	if zone == 12 and feet.x > 184 and feet.y <= 161 and player.is_on_floor():
 		player.position = Vector2(40,289)
 		player.velocity = Vector2.ZERO
+		cut_view = true
 		return
 	if Passage.is_door(passage.outgoing):
 		if passage.reached(player):
@@ -339,24 +350,97 @@ func _room_limits() -> void:
 	camera.limit_right = 336 if boss else map.size.x
 	camera.limit_bottom = map.size.y
 
+func _follow() -> void:
+	var held := player.ladder != null or player.is_on_floor()
+	var landing := INF if held or player.velocity.y <= 0 else _landing_ahead()
+	var y := _floor_view(landing) if zone == 0 else _fall_view(landing)
+	var target := _camera_target(Vector2(player.position.x, y))
+	if zone == 0 and layer != 2: target.x = maxf(target.x,360)
+	# Grabbing a ladder moves the player up to 8 px onto its axis in one tick.
+	if not cut_view and absf(target.x - camera.position.x) <= 8:
+		target.x = move_toward(camera.position.x, target.x, 2 if player.ladder else 5)
+	camera.position = target
+	cut_view = false
+
+# Where the player's centre comes to rest if it keeps its present course, or INF.
+# Looking straight down would find a ledge only once the player is above it.
+func _landing_ahead() -> float:
+	var space := get_world_2d().direct_space_state
+	var at := player.position
+	var speed := player.velocity
+	# A wall stops the player, but a held direction resumes where the wall ends.
+	if not speed.x: speed.x = player.horizontal_input_axis * player.air_move_speed
+	var wall := KinematicCollision2D.new()
+	while at.y < map.size.y:
+		var step := speed / FeelTuning.PHYSICS_FPS
+		speed.y = minf(speed.y + FeelTuning.GRAVITY / FeelTuning.PHYSICS_FPS, FeelTuning.MAX_FALL_SPEED)
+		if step.x and player.test_move(Transform2D(0, at), Vector2(step.x, 0), wall):
+			step.x = wall.get_travel().x
+		at.x += step.x
+		# The body is 14 px wide on a wall and 15 elsewhere. Wider rays would run
+		# inside the wall and stop at every tile.
+		for x in [-7, 0, 7]:
+			var feet := at + Vector2(x, 15)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(feet, feet + Vector2(0, step.y), 1))
+			# A ray that starts on the seam of two tiles reports no normal there.
+			if hit and hit.normal.y < 0: return hit.position.y - 15
+		at.y += step.y
+	return INF
+
+# The view follows the player's height. In a long fall it runs ahead, stops where
+# it will rest after the landing, and lets the player catch up.
+func _fall_view(landing: float) -> float:
+	var y := _camera_target(player.position).y
+	if cut_view:
+		followed_y = y
+		return y
+	var ahead := camera.position.y - followed_y
+	var goal := 0.0
+	# A level jump rises 52 px, so its own landing never counts as out of view.
+	if landing != INF and (ahead >= 1 or landing - y > LANDING_IN_VIEW):
+		var rest := minf(landing, map.size.y - 80)
+		goal = clampf(rest - y, 0, maxf(0, player.position.y + LOOK_AHEAD - y))
+	# Ease the lead in. It may shrink as fast as the player falls, which holds the
+	# view still. Giving it up moves the view back by no more than LOOK_STEP.
+	var fall := y - followed_y
+	var gain := clampf(minf(1 + minf(ahead, goal - ahead)/4, VIEW_STEP - fall), 1, LOOK_STEP)
+	ahead = clampf(goal, ahead - maxf(0, LOOK_STEP + fall), ahead + gain)
+	followed_y = y
+	return y + ahead
+
+# Zone 01 frames whole floors, 160 px apart.
+func _floor_view(landing: float) -> float:
+	var y := player.position.y
+	var ladder := player.ladder != null
+	if landing != INF: layer = _floor_at(landing)
+	elif ladder or player.is_on_floor(): layer = _floor_at(y)
+	var goal := layer*160.0 + 80
+	var step := 6.0
+	if ladder:
+		# Move only with the climb, from one floor's view to the other. A jump
+		# from the lower floor grabs at most 20 px above the ladder's foot.
+		var top: float = player.ladder.position.y - 15
+		var foot: float = player.ladder.position.y + player.ladder.height - 20
+		var upper := _floor_at(top)*160.0 + 80
+		goal = remap(clampf(y, top, foot), top, foot, upper, upper + 160)
+		step = LOOK_STEP
+	elif landing != INF:
+		goal = minf(goal, maxf(camera.position.y, y + LOOK_AHEAD))
+		step = VIEW_STEP
+	return goal if cut_view else move_toward(camera.position.y, goal, step)
+
+static func _floor_at(y: float) -> int:
+	return clampi(floori((y + 12)/160), 0, 2)
+
 func _present() -> void:
 	if not player: return
 	if is_instance_valid(boss) and not clear:
 		gauges.present(player, boss.hp, Hellbat.MAX_HP)
 	else:
 		gauges.present(player)
-	var pos := player.position
-	if zone == 0:
-		if player.ladder != null or player.is_on_floor():
-			layer = clampi(floori((pos.y+12)/160),0,2)
-		var y := layer*160.0+80
-		if player.ladder != null:
-			var top: float = player.ladder.position.y
-			y = clampf(pos.y,top-64,top+96)
-		pos.y = move_toward(camera.position.y,y,6) if absf(camera.position.y-y)<200 else y
-		if layer != 2: pos.x = maxf(pos.x,360)
-	if door_phase != Door2D.SCROLL:
-		camera.position = _camera_target(pos)
+	# Clearing the boss takes the player's body out of the physics space.
+	if door_phase == Door2D.NONE and player.death_ticks == 0 and not clear:
+		_follow()
 	# Cull belts and loops against this frame's view, not the last one.
 	camera.force_update_scroll()
 	var view := Rect2(camera.get_screen_center_position() - Vector2(120,80), Vector2(240,160))

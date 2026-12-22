@@ -363,3 +363,15 @@
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　PERF01 切区耗时，先用外部脚本调用 prototype/scripts/repair_lab.gd 的 _enter，在同一机器上分开采样 15 区的首次进入与重试，预期得到最慢三区。改动 repair_lab.gd 前先核对 LV01 是否收尾。
 - 整合　2026-12-22 合入上游 `202b853`（LV01），冲突只在 AGENTS.md、CLOUD_START.md、HANDOFF.md、WORKLOG.md 和 tools/run_foundation_tests.sh，两边内容都保留。重跑快速测试 25 项、基础测试 50 项、工具测试 12 项、双包检查和 check_audio_exit.sh，全部通过。
+
+## 2026-12-22T09:56:15Z | LV02 | Claude | 已完成
+- 开始时间　2026-12-22T09:09:48Z
+- 基线　main 202b853，领取凭据 fbbe4e735c13fe801b8553910abdf01b00d27290 核验通过，收尾前再次核验仍为 VERIFIED，期间 main 无新提交。会话指定分支 claude/project-update-tasks-2n8w6b 的远端停在已整合的旧提交，项目禁止分叉时强推，本次改用 claude/lv02-camera-179793059315215。
+- 改动　只改 repair_lab.gd 的镜头跟随，未改玩家参数、地形、踏板和通关输入。角色下落时按当前速度、按住的方向、重力和墙面推演落点，落点在画面下方时镜头最多领先 36 px，每帧竖移不超过 8 px，停在落地后的位置。01 区梯上的镜头随攀爬高度在楼层之间过渡，每帧不超过 4 px。抓梯时每帧横移 2 px。进区、重试和 13 区传送直接切到最终画面，死亡、过门和首领击败后镜头不动。通关回放的跳跃检查新增一条，离开支撑时看不全的下落须在触地前至少 14 帧完整可见。
+- 文件　修改 prototype/scripts/repair_lab.gd、prototype/tests/factory_jump_audit.gd，新增 prototype/tests/factory_camera_test.gd 与 .uid，tools/cloud_smoke.sh 与 tools/run_foundation_tests.sh 登记新测试。更新 prototype/FACTORY_JUMP_AUDIT.md、RUNTIME_AND_LAYOUT.md、FACTORY_CONNECTIONS.md、AGENTS.md、CLOUD_START.md、ROADMAP.md、TASKS.md、HANDOFF.md 和本日志。
+- 验证　Linux Godot 4.7 运行 bash tools/cloud_smoke.sh 通过 24 项，隔离存档的 run_foundation_tests.sh 通过 49 项，工具测试 12 项。新测试在 30、60、120、144 FPS 各通过 678 项，摘要 597673395，4 FPS 和 Xvfb 图形模式复跑相同。逐帧比较 8,946 帧通关回放，角色状态完全相同。10 区第三次下穿的余量由 9 帧增至 14 帧，02 区走落由 14 帧增至 19 帧。全区下落普查新旧各 1,182 次，角色离开画面由 11 次降为 0，可见 0 至 13 帧的由 97 次降为 0，435 次平跳和上跳的镜头逐帧相同。原有摘要不变：机械 81079015、动画 421653073、过门 132248197、重试 10229289、守卫开火 741746848、起跳容错 875457412、传送带 586687670。Xvfb 机械图形专项 14,405 项通过。build_playtest.sh check 通过本地包 2,961 文件、便携包 144 文件与 3 份反例。独立审查发现首领空中击败报错和蹬墙高落无提前量两处，均已修复并加入回归。
+- 遗留　普查未包含 05–07 区和 14–15 区，未覆盖真实过门和守卫击退时的镜头。触地时仍看不全的 10 次与原镜头相同，位于 01 区左侧和 03 区左端窄台，不在通关路线上。08 区从中间长梯左跳、身体只擦到平台边缘不足 0.5 px 时，镜头在落地后再移 28 px。落点推演在下落帧耗时中位约 0.05 ms、P95 约 0.14 ms，只在本机测过。菜单快速退出仍提示 4 个 ObjectDB 实例未释放，图形模式退出仍提示 2 个资源未释放，归 AUD01。未验证 Windows 和桌面实机，未更新预构建包。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　Codex 审核合并 claude/lv02-camera-179793059315215。随后按 list 核对队列，首选 UX01，从 prototype/scripts/repair_lab.gd 的 _tip 核对改键后的键盘与手柄提示。AUD01、PERF01、EXT01 与它共用 repair_lab.gd，不宜同时领取。
+- 整合　2026-12-22 合入 main 99fed03（UX01、AUD01），冲突只在 AGENTS.md、CLOUD_START.md、HANDOFF.md、WORKLOG.md 和 tools/run_foundation_tests.sh，两边内容都保留。重跑快速测试 26 项、基础测试 51 项、工具测试 12 项和双包隔离，全部通过，镜头摘要仍为 597673395，重试摘要仍为 10229289。独立核对未发现内容丢失。01 区的顶栏提示随镜头所在楼层切换，长下落时会比落地早几十帧变化，不影响操作。UX01 与 AUD01 已完成，下一步改为 PERF01。
+- 合入复核　Codex 在 main 99fed03 上核验 Claude 的领取记录并审查 5152a34。Linux Godot 4.7 复跑快速测试 26 项、基础测试 51 项、工具测试 12 项和双包隔离均通过。镜头专项在无窗口 30、60、120、144 FPS 及虚拟显示 4 FPS 各通过 678 项，摘要均为 597673395。08 区擦边落地的已知限制保留在交接中。
