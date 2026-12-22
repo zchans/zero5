@@ -47,7 +47,6 @@ const LOOK_AHEAD := 36.0
 const LANDING_IN_VIEW := 63.0
 const LOOK_STEP := 4.0
 const VIEW_STEP := 8.0
-var support_y := 0.0
 var followed_y := 0.0
 var cut_view := true
 # Door crossing: the game pauses, the leaf opens, the camera scrolls into the
@@ -352,7 +351,6 @@ func _room_limits() -> void:
 
 func _follow() -> void:
 	var held := player.ladder != null or player.is_on_floor()
-	if held or cut_view: support_y = player.position.y
 	var landing := INF if held or player.velocity.y <= 0 else _landing_ahead()
 	var y := _floor_view(landing) if zone == 0 else _fall_view(landing)
 	var target := _camera_target(Vector2(player.position.x, y))
@@ -395,12 +393,12 @@ func _fall_view(landing: float) -> float:
 		return y
 	var ahead := camera.position.y - followed_y
 	var goal := 0.0
-	var unseen := landing - clampf(support_y, 80, map.size.y - 80) > LANDING_IN_VIEW
-	if landing != INF and (ahead >= 1 or unseen):
+	# A level jump rises 52 px, so its own landing never counts as out of view.
+	if landing != INF and (ahead >= 1 or landing - y > LANDING_IN_VIEW):
 		var rest := minf(landing, map.size.y - 80)
 		goal = clampf(rest - y, 0, maxf(0, player.position.y + LOOK_AHEAD - y))
 	# Ease the lead in. It may shrink as fast as the player falls, which holds the
-	# view still, but the view itself backs up by no more than LOOK_STEP.
+	# view still. Giving it up moves the view back by no more than LOOK_STEP.
 	var fall := y - followed_y
 	var gain := clampf(minf(1 + minf(ahead, goal - ahead)/4, VIEW_STEP - fall), 1, LOOK_STEP)
 	ahead = clampf(goal, ahead - maxf(0, LOOK_STEP + fall), ahead + gain)
@@ -437,7 +435,8 @@ func _present() -> void:
 		gauges.present(player, boss.hp, Hellbat.MAX_HP)
 	else:
 		gauges.present(player)
-	if door_phase == Door2D.NONE and player.death_ticks == 0:
+	# Clearing the boss takes the player's body out of the physics space.
+	if door_phase == Door2D.NONE and player.death_ticks == 0 and not clear:
 		_follow()
 	# Cull belts and loops against this frame's view, not the last one.
 	camera.force_update_scroll()

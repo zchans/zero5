@@ -32,7 +32,7 @@ tools/godot-4.7/Godot_v4.7-stable_linux.x86_64 --headless --fixed-fps 60 --path 
 | [AI02 首领](prototype/FACTORY_BOSS_WINDOWS.md) | 记录半血前后预警、散射、冲刺、收招时间，分别尝试跳避和近战反击，再调整节奏。 | `scripts/factory_hellbat.gd` 的改动、前后帧数对照和可回放输入。 |
 | [AI03 首领回归](prototype/FACTORY_BOSS_WINDOWS.md#ai03-两阶段回归与清场) | 根据 AI02 的时间点跨越半血，分别测试中途重试和击败，检查残留伤害。 | `tests/factory_boss_regression_test.gd`、击败清场修复、两阶段回放、受伤记录和结算断言。 |
 | [LV01 落点](prototype/FACTORY_JUMP_AUDIT.md#lv01-低顶尖刺与坑道起跳容错实测) | 优先复测 QA02 的 09 区 j210（支撑 3.01 px）与 03 区 j636（平台宽 32 px），固定速度，只改变起跳位置，验证早、中、晚三次，再逐处调踏板。 | [调整前后通过区间与失败边界对照](prototype/FACTORY_JUMP_AUDIT.md#lv01-低顶尖刺与坑道起跳容错实测)、`tests/factory_jump_tolerance_test.gd`（四档帧率）及 02/04/09/10/11/12 区踏板调优，原通关路线仍通过。 |
-| [LV02 镜头](prototype/FACTORY_JUMP_AUDIT.md#lv02-上下梯与长下落镜头) | 先检查装配线和回收井，在上梯、下落、落地逐帧记录相机和玩家位置，再调整跟随。 | [前后对照与全区普查](prototype/FACTORY_JUMP_AUDIT.md#lv02-上下梯与长下落镜头)、`tests/factory_camera_test.gd`（四档帧率）。10 区第三次下穿的余量由 9 帧增至 14 帧，02 区走落由 14 帧增至 19 帧，普通平跳镜头逐帧不变。 |
+| [LV02 镜头](prototype/FACTORY_JUMP_AUDIT.md#lv02-上下梯与长下落镜头) | 先检查装配线和回收井，在上梯、下落、落地逐帧记录相机和玩家位置，再调整跟随。 | [前后对照与全区普查](prototype/FACTORY_JUMP_AUDIT.md#lv02-上下梯与长下落镜头)、`tests/factory_camera_test.gd`（四档帧率）。10 区第三次下穿的余量由 9 帧增至 14 帧，02 区走落由 14 帧增至 19 帧，平跳镜头逐帧不变。 |
 | [LV03 房间连接](prototype/FACTORY_CONNECTIONS.md) | 按屏号 03–19、20–38、39–53 分批。记录出口、入口、梯口、地形属性和冲突，再核对区域之间的传送。 | 逐条标注确定、推断和改编。检查 40 处区内拼缝、14 处区间连接的开口范围与梯列，分别核验六道门两端的门脚坐标。 |
 | REV01 合并复核 | 模拟单侧和双侧门脚错位、开口缩窄与两个房间同时存在。 | [门脚和开口反例](prototype/FACTORY_CONNECTIONS.md#复现)逐项定位错误。[首领清场回归](prototype/FACTORY_BOSS_WINDOWS.md#ai03-两阶段回归与清场)核验本区弹体释放、异区弹体保留与四档帧率一致性。 |
 | [LV04 房间衔接](prototype/FACTORY_PASSAGES.md) | 依次引入平廊、卷闸、守卫封锁、上下梯井、左转和首领门，按目标区成对设置门牌。 | 14 处连接的方向和条件表、过门镜头及重试回放，保持原路线可通关。 |
