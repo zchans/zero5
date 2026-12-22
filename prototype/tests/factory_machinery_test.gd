@@ -230,7 +230,7 @@ func _wheels() -> void:
 			and map.image.get_pixelv(centre + Vector2i(0, 5)).a > 0.0, "wheel %s is not framed by a railing bay" % centre)
 		for rect in keep_out:
 			_check(not area.grow(4).intersects(rect), "wheel %s touches %s" % [centre, rect])
-	var copy := Backdrop.new(7)
+	var copy := Backdrop.new(Backdrop.Kind.WHEELS)
 	for tick in 81:
 		var dirty := copy.advance(tick, SHAFT)
 		_check(copy.offset == (tick / 20) % 4, "wheel F%d phase" % tick)
@@ -246,7 +246,7 @@ func _wheels() -> void:
 
 # Zone 13: airflow and chevrons share one 32-frame phase.
 func _vent() -> void:
-	var b := Backdrop.new(12)
+	var b := Backdrop.new(Backdrop.Kind.VENT)
 	for tick in 33:
 		var dirty := b.advance(tick, Rect2(0, 0, 240, 160))
 		_check(b.offset == (tick / 4) % 8, "vent F%d phase" % tick)
@@ -367,7 +367,7 @@ func _canvas(size: Vector2i, paint: Callable) -> Array:
 
 # Graphical run only: the real draw calls, phase by phase.
 func _backdrop_pixels() -> void:
-	var rear := Backdrop.new(7)
+	var rear := Backdrop.new(Backdrop.Kind.WHEELS)
 	var pair := _canvas(Vector2i(240, 560), func(c): rear.draw_wheels(c))
 	for step in 4:
 		rear.advance(step * Backdrop.WHEEL_TICKS, SHAFT)
@@ -388,7 +388,7 @@ func _backdrop_pixels() -> void:
 				_check(near != Vector2i.ZERO and expected.has(at) and colour.to_rgba32() == expected[at].to_rgba32(), "wheel pixel (%d,%d) step %d" % [x, y, step])
 		_check(painted == expected.size() * Backdrop.WHEELS.size(), "wheel pixels %d step %d" % [painted, step])
 	pair[0].free()
-	var vent := Backdrop.new(12)
+	var vent := Backdrop.new(Backdrop.Kind.VENT)
 	pair = _canvas(Vector2i(240, 160), func(c): vent.draw_vent(c))
 	var first := {}
 	for step in 8:

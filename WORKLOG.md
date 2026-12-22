@@ -386,3 +386,14 @@
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　Codex 审核合并 claude/perf01-enter-179796922725101。随后按 list 核对队列，首选 EXT01，先读 tasks/EDITOR.md 的 EXT01 一节，再从 prototype/scripts/runtime/factory_map.gd 与 repair_lab.gd 的 _enter 核对分区数据的读取位置。若先做优化，改动前后用 tools/profile_factory_enter.py 交替测量。
 - 整合　2026-12-22 用户授权直接合入 main，将 ee1b692 压缩合并到 7ef42a0，未经 Codex 审核。合并前再次核验领取仍为 VERIFIED，main 无新提交，内容与已通过全套验收的分支一致，只改交接说明。
+
+## 2026-12-22T21:59:37Z | EXT01 | Claude | 已完成
+- 开始时间　2026-12-22T21:37:04Z
+- 基线　main 7def954，领取凭据 7def954b1a0cb0b57090f4ae37b7a4e107a5d657 核验通过，收尾前再次核验仍为 VERIFIED，期间 main 无新提交。会话指定分支保留旧历史且不能强推，改用 claude/ext01-zones-17979754334529。
+- 改动　新增只读分区定义和路线对象，工厂 15 区的地形、踏板、守卫、出入口、特殊房间和提示都写成数据。场景、地图、通道和背景循环改为读取定义，不再判断区号和总区数。旧数组保留为只读视图供测试过渡。支持用字符写自制地形，创建时检查定义。独立审查后修正：有楼层的新区改为从出生楼层开镜头，补上检查漏洞，基线中来自本地素材的地形与碰撞体改存摘要，LINKS 视图改为只读，文档补全限制。
+- 文件　新增 prototype/scripts/runtime/ 下的 stage_zone.gd、stage_route.gd、factory_zones.gd，prototype/tests/ 下的 factory_zone_baseline_test.gd、factory_new_zone_test.gd、fixtures/factory_zone_baseline.json，以及 prototype/FACTORY_ZONES.md。修改 repair_lab.gd、factory_map.gd、factory_passage.gd、factory_backdrop.gd，六份测试与采样脚本只改内部接口的调用方式。登记 tools/cloud_smoke.sh、tools/run_foundation_tests.sh，同步 AGENTS.md、CLOUD_START.md、ROADMAP.md、prototype/FACTORY_PASSAGES.md、prototype/FACTORY_TILESET_AUDIT.md。
+- 验证　Linux Godot 4.7 运行 bash tools/cloud_smoke.sh 28 项、run_foundation_tests.sh 53 项、工具测试 21 项、build_playtest.sh check 双包并拒绝三份反例，全部通过。基线在旧代码上录制，新代码 1,486 项比对一致，摘要 2269021291，含 9,093 帧通关回放。新增区测试 342 项，30、60、120、144 FPS 摘要均为 357617316。重试摘要 10229289、镜头摘要 597673395 等原有摘要不变。Xvfb 下新旧代码 63 张截图逐像素相同，截图脚本未提交。逐一破坏踏板、守卫、提示分界、出口类型、带速等处，测试均能检出。
+- 遗留　首领的飞行高度与冲刺终点、背景动画位置和结算标题仍是工厂专用。没有首领的末区没有通关条件。结算画面选重试会回到工厂原路线。新区未测首领门。定义检查不判断能否走通。RUNTIME_AND_LAYOUT.md 第 96 行仍写旧位置，因 REF01 占用未改。未测 Windows，未更新预构建包。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　审核合并 claude/ext01-zones-17979754334529。随后按 list 核对队列，ED01 的依赖已全部完成，先读 tasks/EDITOR.md 的 ED01 一节，再从 prototype/scripts/runtime/stage_zone.gd 的 FIELDS 反推最小字段表。
+- 整合　2026-12-22 用户授权直接合入 main，将 4fca0ec 压缩合并到 7def954，未经 Codex 审核。合并前再次核验领取仍为 VERIFIED，main 无新提交，内容与已通过全套验收的分支一致，只改交接说明。

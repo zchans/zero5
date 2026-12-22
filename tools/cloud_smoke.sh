@@ -17,14 +17,14 @@ temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 export XDG_DATA_HOME="$temp/data" XDG_CONFIG_HOME="$temp/config" XDG_CACHE_HOME="$temp/cache"
 timeout 120 "$godot" --headless --path prototype --import
-for test in initial_menu_test input_prompts_test audio_release_test input_chords_test clearance_test layout_test skyway_test factory_layout_test factory_conveyor_test factory_door_layout_test factory_connection_test factory_tileset_test factory_sprite_edge_test repair_lab_test repair_retry_test foundry_route_test foundry_safety_test; do
+for test in initial_menu_test input_prompts_test audio_release_test input_chords_test clearance_test layout_test skyway_test factory_layout_test factory_conveyor_test factory_door_layout_test factory_connection_test factory_tileset_test factory_sprite_edge_test factory_zone_baseline_test repair_lab_test repair_retry_test foundry_route_test foundry_safety_test; do
     timeout 90 "$godot" --headless --fixed-fps 60 --path prototype --script "res://tests/$test.gd" 2>&1 | tee "$temp/$test.log"
     if grep -Eq 'SCRIPT ERROR:|^ERROR:|failure\(s\)' "$temp/$test.log"; then exit 1; fi
     echo "PASS $test"
 done
 
-# Physics order, shots, boss windows, boss regression, belt phases, animation lifetimes, room transitions, jump tolerances and the camera must be render-independent.
-for test in runtime_order_test factory_guard_fire_test factory_boss_window_test factory_boss_regression_test factory_machinery_test factory_animation_regression_test factory_passage_test factory_jump_tolerance_test factory_camera_test; do
+# Physics order, shots, boss windows, boss regression, belt phases, animation lifetimes, room transitions, jump tolerances, the camera and added zones must be render-independent.
+for test in runtime_order_test factory_guard_fire_test factory_boss_window_test factory_boss_regression_test factory_machinery_test factory_animation_regression_test factory_passage_test factory_jump_tolerance_test factory_camera_test factory_new_zone_test; do
     reference=""
     for fps in 30 60 120 144; do
         log="$temp/$test-$fps.log"
@@ -40,6 +40,7 @@ for test in runtime_order_test factory_guard_fire_test factory_boss_window_test 
             factory_passage_test) trace=$(grep '^PASSAGE RESULT ' "$log") ;;
             factory_jump_tolerance_test) trace=$(grep '^TOLERANCE RESULT ' "$log") ;;
             factory_camera_test) trace=$(grep '^CAMERA RESULT ' "$log") ;;
+            factory_new_zone_test) trace=$(grep '^NEW ZONE RESULT ' "$log") ;;
         esac
         echo "$fps FPS $trace"
         if [[ -n "$reference" && "$trace" != "$reference" ]]; then echo "$test replay mismatch"; cat "$log"; exit 1; fi

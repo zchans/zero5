@@ -4,7 +4,7 @@
 
 ## 依据
 
-- **运行解码**：[factory_bank.gd](scripts/runtime/factory_bank.gd)（读取 `screen.bin`、`metatile.bin`、`metatile_attr.bin` 及 `factory0/1/3/4` 图集与调色板）、[factory_map.gd](scripts/runtime/factory_map.gd)（15 区矩阵与图块组选择）。
+- **运行解码**：[factory_bank.gd](scripts/runtime/factory_bank.gd)（读取 `screen.bin`、`metatile.bin`、`metatile_attr.bin` 及 `factory0/1/3/4` 图集与调色板）、[factory_map.gd](scripts/runtime/factory_map.gd)（图块组选择）、[factory_zones.gd](scripts/runtime/factory_zones.gd)（15 区矩阵）。
 - **只读对照**：`mmzret/rmz3@2a28700e0a74edd9578737c3b3435ced9d074045` 的 `src/stage/repair_factory/landscape.c`（`sChunkMap1`、`sTilesetOffset`、`initRepairFactory`、`repairFactory_0800d6b4`）、`data/tilesets/factory/header.inc` 与 `src/data/animation/palette.sx`（`PlttAnimData043`–`048`）。仅只读核对，不把逆向仓库或私有截图提交进本项目。
 - **坐标与单位**：每屏 15 × 10 个 16 × 16 px 元图块，格坐标 `(x, y)` 取值 `x ∈ [0, 14]`、`y ∈ [0, 9]`；每格由 4 个 8 × 8 px 图块（TL/TR/BL/BR）按 GBA 16 位条目拼装（位 0–8 局部索引、位 9 选高位图块组 512–1023、位 10 水平翻转、位 11 垂直翻转、位 12–15 调色板号 2–8 归 `factory0`、9–15 归分区高位组）。
 

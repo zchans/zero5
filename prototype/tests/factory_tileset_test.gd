@@ -227,7 +227,7 @@ func _audit_zones(screens: Dictionary) -> void:
 	var adapted_seams: Array[String] = []
 	for z in Map.ZONES.size():
 		var map := Map.new()
-		var ok := map.decode(z)
+		var ok := map.decode(Map.Zone.new(Map.Factory.SPECS[z]))
 		_check(ok, "Z%02d decode failed" % (z + 1))
 		if not ok:
 			continue

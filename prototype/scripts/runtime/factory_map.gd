@@ -4,6 +4,8 @@ const Belt := preload("res://scripts/runtime/factory_belt.gd")
 const Bank := preload("res://scripts/runtime/factory_bank.gd")
 const BossFrames := preload("res://scripts/runtime/hellbat_frames.gd")
 const Guard := preload("res://scripts/factory_guard.gd")
+const Zone := preload("res://scripts/runtime/stage_zone.gd")
+const Factory := preload("res://scripts/runtime/factory_zones.gd")
 const SOURCES := Bank.SOURCES + preload("res://scripts/runtime/factory_door_frames.gd").SOURCES + Guard.SOURCES
 const CAP_SIDE := 0x8001
 const CAP := 0x800e
@@ -12,28 +14,12 @@ const PIT := 0x401
 const SPIKE := 17
 const WEST := 0x2001
 const EAST := 0x4001
+# Colours of terrain that has no original tiles, by attribute.
+const PLAIN := {1: Color("4d5f78"), CAP: Color("8fa6c4"), RUNG: Color("6b7f9c"), WEST: Color("a494b4"),
+	EAST: Color("a494b4"), PIT: Color("0b1019"), SPIKE: Color("ff775c")}
 
-# Each matrix is a block of the original terrain chunk map, except that the
-# pressure room stacks 49 above 50 where the original has 50 on top. Rows run
-# top to bottom. Zero marks a null, filler or pit chunk, never a warp
-# destination. Evidence: FACTORY_CONNECTIONS.md, tests/factory_connection_test.gd.
-const ZONES := [
-	["装卸廊", [[0,8,9],[0,7,6],[3,4,5]], Vector2(32,448), Vector2(692,144)],
-	["冲压段", [[0,0,13],[10,11,12]], Vector2(48,224), Vector2(688,80)],
-	["回流管道", [[14,16,18],[15,17,19]], Vector2(48,112), Vector2(694,96)],
-	["冷却槽", [[20,21,22,23,24],[0,0,0,0,25]], Vector2(32,96), Vector2(1150,304)],
-	["隔离闸", [[26]], Vector2(40,144), Vector2(202,144)],
-	["封锁室", [[27]], Vector2(40,144), Vector2(202,144)],
-	["维修闸", [[28]], Vector2(40,144), Vector2(202,144)],
-	["垂直装配线", [[33],[32],[31],[30],[29]], Vector2(40,784), Vector2(212,96)],
-	["传送带", [[34,35,36,37,38]], Vector2(54,128), Vector2(1160,128)],
-	["回收井", [[39],[40],[41],[42]], Vector2(190,144), Vector2(42,592)],
-	["运载台", [[43,44,45],[0,0,46],[0,0,47]], Vector2(42,112), Vector2(688,432)],
-	["检修口", [[48]], Vector2(36,112), Vector2(202,0)],
-	["泄压室", [[49],[50]], Vector2(46,112), Vector2(202,304)],
-	["主控闸", [[51]], Vector2(42,144), Vector2(202,144)],
-	["主控室", [[52,53]], Vector2(38,144), Vector2.ZERO],
-]
+# Former layout of the zone data, for tests that still index it.
+static var ZONES := Factory.old_zones()
 
 var data := Bank.new()
 var grid := {}
@@ -47,15 +33,18 @@ static func available() -> bool:
 		if not FileAccess.file_exists(path): return false
 	return true
 
-func decode(zone := 0) -> bool:
-	if data.screens.is_empty() and not data.read(): return false
-	var rows: Array = ZONES[zone][1]
-	size = Vector2i(rows[0].size()*240,rows.size()*160)
+func decode(zone: Zone) -> bool:
+	size = zone.size
 	image = Image.create(size.x,size.y,false,Image.FORMAT_RGBA8)
 	image.fill(Color.TRANSPARENT)
 	grid.clear()
 	belts.clear()
 	hazards.clear()
+	if zone.cells:
+		_plain(zone.cells)
+		return true
+	if data.screens.is_empty() and not data.read(): return false
+	var rows := zone.screens
 	for y in rows.size():
 		for x in rows[y].size():
 			var room: int = rows[y][x]
@@ -65,6 +54,15 @@ func decode(zone := 0) -> bool:
 				push_error("Unknown factory block in room %d" % room)
 				return false
 	return true
+
+func _plain(rows: Array) -> void:
+	for y in rows.size():
+		for x in rows[y].length():
+			var at := Vector2i(x,y)
+			var attr: int = Zone.CELL_KINDS[rows[y][x]]
+			if attr == RUNG and grid.get(at + Vector2i.UP,0) not in [CAP,RUNG]: attr = CAP
+			grid[at] = attr
+			if attr: image.fill_rect(Rect2i(at*16,Vector2i(16,16)),PLAIN[attr])
 
 func build(stage: Node2D) -> void:
 	for y in size.y/16:

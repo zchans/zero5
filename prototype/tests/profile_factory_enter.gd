@@ -32,7 +32,7 @@ const MAP_SOURCE := """
 extends "res://scripts/runtime/factory_map.gd"
 var decode_ms := 0.0
 var build_ms := 0.0
-func decode(zone := 0) -> bool:
+func decode(zone: Zone) -> bool:
 	var started := Time.get_ticks_usec()
 	var ok := super(zone)
 	decode_ms = (Time.get_ticks_usec() - started) / 1000.0

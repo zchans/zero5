@@ -96,7 +96,7 @@ func _segment(zone: Array, mode: String) -> void:
 	elif mode == "off":
 		stage.map.belts.clear()
 		if wheels: wheels.free()
-		stage.backdrop = Backdrop.new(-1)
+		stage.backdrop = Backdrop.new()
 		stage.machinery.queue_redraw()
 	stage.music.stop()
 	var tick: Signal = process_frame if headless else rendering.frame_post_draw
