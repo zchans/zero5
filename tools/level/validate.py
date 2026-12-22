@@ -12,6 +12,7 @@ import math
 from pathlib import Path
 import struct
 import sys
+import unicodedata
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -23,7 +24,7 @@ FLIPS = 0xF0000000  # the top four bits of a tile number: flipped or rotated
 NUMBER = (int, float)
 # Property types as Tiled writes them, where they differ from the registry's.
 TILED = {"float": ("float", "int")}
-OTHER_SHAPES = ("ellipse", "capsule", "polygon", "polyline", "text", "gid", "template")
+OTHER_SHAPES = ("ellipse", "capsule", "polygon", "polyline", "text", "gid")
 TYPE_NAMES = {"string": "文本", "int": "整数", "float": "数字", "bool": "真或假"}
 
 
@@ -52,6 +53,11 @@ def _printable(text):
     return text.encode("utf-8", "replace").decode("utf-8")
 
 
+def _is_text(text):
+    """One line that can be stored: no line breaks, control characters or broken code points."""
+    return text == _printable(text) and not any(unicodedata.category(c) == "Cc" for c in text)
+
+
 def _expected(spec):
     parts = [TYPE_NAMES[spec["type"]]]
     if spec.get("format") == "id":
@@ -78,6 +84,7 @@ class _Reader:
         self.tiles = {}       # tile number -> class
         self.tilesets_complete = True
         self.finite = False
+        self.all_read = True  # False once a layer or object was left out: a reference may mean it
 
     def error(self, code, message, pointer, **where):
         entry = {"code": code, "message": _printable(message), "pointer": pointer}
@@ -105,8 +112,8 @@ class _Reader:
 
     def text(self, node, key, pointer, where):
         value = self.need(node, key, str, pointer, where, "")
-        if value != _printable(value):
-            self.error("malformed", "%s 含有无法保存的字符。" % key, "%s/%s" % (pointer, key), **where)
+        if not _is_text(value):
+            self.error("malformed", "%s 只能是一行文字，不能含换行等控制字符。" % key, "%s/%s" % (pointer, key), **where)
             raise _Malformed
         return value
 
@@ -145,7 +152,7 @@ class _Reader:
             if entry.get("type", "string") not in TILED.get(spec["type"], (spec["type"],)) \
                     or not catalog.has_type(spec, value):
                 self.error("property-type", wanted, here, **at)
-            elif catalog.problem(spec, value) or isinstance(value, str) and value != _printable(value):
+            elif catalog.problem(spec, value) or isinstance(value, str) and not _is_text(value):
                 self.error("property-value", wanted, here, **at)
             else:
                 found[name] = _whole(value)
@@ -246,6 +253,10 @@ class _Reader:
         where = {**where, "tiled_id": tiled_id, "object": full}
         name = self.text(node, "name", pointer, where)
         where["name"] = name or None
+        if "template" in node:
+            # A template instance leaves out what its template says, so nothing else can be checked.
+            self.error("wrong-shape", "不用 Tiled 的对象模板，请选“分离模板”（Detach）。", pointer, **where)
+            return None
         kind = self.text(node, "type", pointer, where)
         spec = self.registry["kinds"].get(kind)
         x, y = (self.number(node, k, pointer, where) for k in ("x", "y"))
@@ -315,6 +326,7 @@ class _Reader:
                 if spec is None or layer.get("type") != spec["type"]:
                     self.error("unknown-layer", "房间里只能有这几种图层：%s。" % "、".join(
                         "%s（类别 %s）" % (v["label"], k) for k, v in self.registry["layers"].items()), here, **inside, value=role)
+                    self.all_read = False
                     continue
                 roles.setdefault(role, []).append((here, inside))
                 self.properties(layer, {}, here, inside)
@@ -328,11 +340,12 @@ class _Reader:
                     try:
                         found = self.object(node, at, {k: v for k, v in inside.items() if k != "canvas"}, role, room_id, origin, size)
                     except _Malformed:
+                        self.all_read = False
                         continue
                     if found and found[0]:
                         holders.setdefault(found[0], []).append(found[1:])
             except _Malformed:
-                continue
+                self.all_read = False
         for role, found in roles.items():
             for here, inside in found if len(found) > 1 else []:
                 self.error("duplicate-layer", "一个房间只能有一个%s图层。" % self.registry["layers"][role]["label"], here, **inside,
@@ -377,17 +390,18 @@ class _Reader:
                 if layer.get("type") != "group" or role != self.registry["room"]["class"]:
                     self.error("unknown-layer", "最外层只能放房间，也就是类别为 %s 的图层组。" % self.registry["room"]["class"], here,
                                **where, value=role)
+                    self.all_read = False
                     continue
                 rooms.append(self.room(layer, here, where))
             except _Malformed:
-                continue
+                self.all_read = False
         for room, place, _ in rooms:
             others = sorted(p["layer_id"] for r, p, _ in rooms if p is not place and r["id"] == room["id"])
             if room["id"] and others:
                 self.error("duplicate-id", "房间编号 %s 重复。" % room["id"], place["pointer"], room=room["id"], layer=room["name"],
                            layer_id=place["layer_id"], canvas=place["canvas"], property="id", value=room["id"], others=others)
         for value, spec, name, here, where in self.references:
-            if (value, spec["ref"]) not in self.known:
+            if self.all_read and (value, spec["ref"]) not in self.known:
                 self.error("bad-reference", "%s %s 要填某个%s的完整编号，写成“房间.对象”，现在的“%s”不存在或不是%s。" % (
                     spec["label"], name, self.registry["kinds"][spec["ref"]]["label"], value,
                     self.registry["kinds"][spec["ref"]]["label"]), here, **where, property=name, value=value)

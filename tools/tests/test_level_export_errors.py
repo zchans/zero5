@@ -66,6 +66,10 @@ def move_exit(m):
     return node
 
 
+def find_tiled(m, number):
+    return next(o for x in group(m)["layers"] for o in x.get("objects", []) if o["id"] == number)
+
+
 def tiles_as_links(m):
     group(m)["layers"].remove(layer(m, "links"))
     return add_layer(m, "links", "tilelayer")
@@ -109,6 +113,8 @@ CASES = [
     ("style list", "property-value", lambda m: setp(find(m, "exit"), "style", "door"), {**EXIT, "property": "style"}),
     ("id format", "property-value", lambda m: setp(find(m, "guard-a"), "id", "Guard_A"),
      {"room": "intro", "tiled_id": 3, "property": "id", "object": None}),
+    ("line break in the level name", "property-value", lambda m: setp(m, "name", "两\n屏"), {"property": "name"}),
+    ("line break in an object name", "malformed", lambda m: change(find(m, "guard-a"), name="守\n卫"), {}),
     ("width step", "property-value", lambda m: setp(group(m), "width", 488, "int"), {**ROOM, "property": "width"}),
     ("decor on top", "unknown-layer", lambda m: add_top(m, id=30, name="散", type="objectgroup", objects=[],
                                                        **{"class": "objects"}), {"layer_id": 30, "layer": "散"}),
@@ -141,6 +147,8 @@ CASES = [
      change(find(m, "guard-a"), width=8, height=8), A),
     ("pad as point", "wrong-shape", lambda m: change(find(m, "pad-1"), point=True), PAD),
     ("template", "wrong-shape", lambda m: change(find(m, "guard-a"), template="guard.tj"), A),
+    ("bare template instance", "wrong-shape", lambda m: change(find(m, "guard-a"), template="guard.tj").pop("properties") and
+     find_tiled(m, 3), {"room": "intro", "tiled_id": 3, "object": None}),
     ("tile object", "wrong-shape", lambda m: change(find(m, "pad-1"), gid=1), PAD),
     ("ellipse", "wrong-shape", lambda m: change(find(m, "pad-1"), ellipse=True), PAD),
     ("pad height", "wrong-size", lambda m: change(find(m, "pad-1"), height=8), PAD),
@@ -239,6 +247,11 @@ class ErrorTest(unittest.TestCase):
         find(m, "start")["rotation"] = 90
         setp(find(m, "exit"), "target", "intro.start")
         self.assertEqual([(e["code"], e["object"]) for e in self.errors(m)], [("rotated", "intro.start")])
+
+    def test_a_hidden_target_is_not_a_bad_reference(self):
+        m = load()
+        layer(m, "objects")["class"] = ""  # holds the start
+        self.assertEqual([e["code"] for e in self.errors(m)], ["unknown-layer"])
 
     def test_duplicate_ids(self):
         m = load()

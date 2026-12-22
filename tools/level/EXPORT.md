@@ -68,3 +68,20 @@ level_text, index_text = export.export(data, "levels")   # 有错时抛出 valid
 ```
 
 检查只管格式。能不能跳过去、敌人是否打得太早，由 ED06 检查。
+
+## 交给 ED04 和 ED05
+
+以下是在 Linux 的 Tiled 1.12.2 里实测的结果，共试了 94 种编辑操作。
+
+- **类别默认值**　不要在 Tiled 项目里给 `guard` 等类别设默认值。Tiled 界面会显示这些值，却不写进地图，导出时用的是类型表的默认值，两边对不上，从地图里也看不出来。面板要自己读取类型表。
+- **复制**　粘贴、原地粘贴、复制房间和复制图层都会连编号一起复制，检查时会报 `duplicate-id`。
+- **小数坐标**　关闭吸附后拖动或拉伸，会得到小数坐标，检查时会报 `not-whole-px`。吸附到像素或网格就没有问题。
+- **未保存的地图**　扩展脚本可以把当前地图写到临时文件，不影响未保存状态、文件名和撤销记录。
+
+  ```js
+  var error = tiled.mapFormat("json").write(map, dir + "/snapshot.tmj");
+  ```
+
+  Tiled 会按快照所在目录改写图块集路径，所以 `--base` 要写快照的目录，不是原地图的目录。Tiled 脚本没有临时目录接口，目录由 ED05 自己定。
+- **脚本命令**　没有选中合适的工具时，`tiled.trigger("RotateRight")` 会让 Tiled 崩溃。`tiled.trigger("DuplicateObjects")` 没有效果。
+- 未测 Windows 和 macOS，也未测外部图块集有未保存改动的情况。
