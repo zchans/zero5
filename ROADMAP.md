@@ -73,6 +73,7 @@ tools/godot-4.7/Godot_v4.7-stable_linux.x86_64 --headless --fixed-fps 60 --path 
 | --- | --- | --- |
 | REF01 事件对照 | 静态刷点见 [LV03 来源](prototype/FACTORY_CONNECTIONS.md#依据)。社区逆向仓库 mmzret/rmz3 的提交 `5cbc07f` 已把修理工厂的事件推进、检查点和通用刷怪管理还原为 C，阻塞解除。先核对一个区的刷怪位置和触发时机，再扩至整关。 | 位置与事件差异表、来源索引、待确认项。只读固定提交，不复制逆向代码。 |
 | [EXT01 分区配置](prototype/FACTORY_ZONES.md) | QA01、QA02、QA03 验收后，先保留独立基线，再隔离只读配置，按一个区、重试、全路线的顺序接入。 | [分区定义与字段表](prototype/FACTORY_ZONES.md#字段)、旧代码基线和新增测试区的验收。新增一个区只写数据，15 区的构建、提示、画面和通关回放与改动前一致。 |
+| [LV06 返修支线](prototype/REWORK_LINE.md) | 用户指定的新关卡。先让字符地形套上原版图块，再按教学、变化、组合、考试排出九区，最后以按键回放验收。 | [关卡数据](prototype/scripts/runtime/rework_zones.gd)、[套图规则](prototype/FACTORY_ZONES.md#套用原版图块)和全程回放。 |
 
 ## 第五阶段 · 人与 AI 协作的关卡编辑器
 

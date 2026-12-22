@@ -155,6 +155,12 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 		world.add_child(guard)
 		guard.set_player_target(player)
 		guard.cooldown_ticks = 75
+	for spec in here.foes:
+		var foe := preload("res://scripts/factory_foe.gd").new()
+		foe.kind = Passage.Zone.FOES[spec[0]]
+		foe.position = spec[1]
+		world.add_child(foe)
+		foe.set_player_target(player)
 	if here.boss:
 		boss = Hellbat.new()
 		if not boss.art.read():
@@ -517,7 +523,7 @@ func _draw_hud() -> void:
 	UI.text(hud,back,Vector2(back_x,12),9,UI.MUTED)
 	if clear:
 		UI.panel(hud,Rect2(34,46,172,68))
-		UI.text(hud,"修理工厂通关",Vector2(83,65),12,UI.ACCENT)
+		UI.text(hud,route.title+"通关",Vector2(83,65),12,UI.ACCENT)
 		UI.text(hud,"用时 %02d:%02d    重试 %d" % [elapsed/3600,elapsed/60%60,retries],Vector2(64,83),9)
 		var choices := "%s 重试    %s 返回标题" % [InputPrompts.result_retry_label(),InputPrompts.result_title_label()]
 		UI.text(hud,choices,Vector2(minf(64,202-ceilf(UI.width_of(choices,9))),101),9)

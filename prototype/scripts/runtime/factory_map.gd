@@ -6,6 +6,7 @@ const BossFrames := preload("res://scripts/runtime/hellbat_frames.gd")
 const Guard := preload("res://scripts/factory_guard.gd")
 const Zone := preload("res://scripts/runtime/stage_zone.gd")
 const Factory := preload("res://scripts/runtime/factory_zones.gd")
+const Look := preload("res://scripts/runtime/factory_skin.gd")
 const SOURCES := Bank.SOURCES + preload("res://scripts/runtime/factory_door_frames.gd").SOURCES + Guard.SOURCES
 const CAP_SIDE := 0x8001
 const CAP := 0x800e
@@ -15,7 +16,7 @@ const SPIKE := 17
 const WEST := 0x2001
 const EAST := 0x4001
 # Colours of terrain that has no original tiles, by attribute.
-const PLAIN := {1: Color("4d5f78"), CAP: Color("8fa6c4"), RUNG: Color("6b7f9c"), WEST: Color("a494b4"),
+const PLAIN := {1: Color("4d5f78"), CAP_SIDE: Color("8fa6c4"), CAP: Color("8fa6c4"), RUNG: Color("6b7f9c"), WEST: Color("a494b4"),
 	EAST: Color("a494b4"), PIT: Color("0b1019"), SPIKE: Color("ff775c")}
 
 # Former layout of the zone data, for tests that still index it.
@@ -41,8 +42,12 @@ func decode(zone: Zone) -> bool:
 	belts.clear()
 	hazards.clear()
 	if zone.cells:
-		_plain(zone.cells)
-		return true
+		_read(zone.cells)
+		if zone.art.is_empty():
+			_plain()
+			return true
+		if data.screens.is_empty() and not data.read(): return false
+		return Look.paint(zone.art,grid,size/16,data,image)
 	if data.screens.is_empty() and not data.read(): return false
 	var rows := zone.screens
 	for y in rows.size():
@@ -55,14 +60,17 @@ func decode(zone: Zone) -> bool:
 				return false
 	return true
 
-func _plain(rows: Array) -> void:
+func _read(rows: Array) -> void:
 	for y in rows.size():
 		for x in rows[y].length():
 			var at := Vector2i(x,y)
 			var attr: int = Zone.CELL_KINDS[rows[y][x]]
 			if attr == RUNG and grid.get(at + Vector2i.UP,0) not in [CAP,RUNG]: attr = CAP
 			grid[at] = attr
-			if attr: image.fill_rect(Rect2i(at*16,Vector2i(16,16)),PLAIN[attr])
+
+func _plain() -> void:
+	for at: Vector2i in grid:
+		if grid[at]: image.fill_rect(Rect2i(at*16,Vector2i(16,16)),PLAIN[grid[at]])
 
 func build(stage: Node2D) -> void:
 	for y in size.y/16:

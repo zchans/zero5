@@ -14,18 +14,24 @@ const SCREEN := Vector2i(15, 10)
 const CELL := 16
 # Terrain characters of `cells`, one per 16 px cell. H is a ladder; its top cell
 # is also a one-way step.
-const CELL_KINDS := {".": 0, "#": 0x1, "H": 0x800f, "<": 0x2001, ">": 0x4001, "^": 17, "x": 0x401}
+# Beside a ladder's top cell, = is the narrow one-way ledge of its hatch.
+const CELL_KINDS := {".": 0, "#": 0x1, "H": 0x800f, "=": 0x8001, "<": 0x2001, ">": 0x4001, "^": 17, "x": 0x401}
+const FOES := {"mettaur": RmzClassicEnemy.Kind.METTAUR, "batring": RmzClassicEnemy.Kind.BATRING}
+# Screens of the original stage file that `art` can take tiles from.
+const ART_SCREENS := 114
 const FIELDS := {
 	"id": "",                 # stable name, unique in the route
 	"name": "",               # shown in the top bar and on exits
 	"screens": [],            # terrain: rows of original screens, 0 where there is none
 	"cells": [],              # or own terrain: rows of CELL_KINDS characters
+	"art": {},                # look of `cells`, flat colours if empty: factory_skin.gd
 	"spawn": Vector2.ZERO,
 	"exit": Vector2.ZERO,
 	"exit_kind": NO_EXIT,     # NO_EXIT only in the last zone, the only one that can hold a boss
 	"pads": [],               # added one-way steps: [centre x, top, width]
 	"ladders": [],            # added ladders: [centre x, top, height]
 	"guards": [],
+	"foes": [],               # other enemies: [name from FOES, foot point; a batring's centre]
 	"warp": [],               # floor vent and the place it leads to in the same zone
 	"boss": {},               # {"at": its origin}; the stage is clear when it falls
 	"view_right": 0,          # right end of the view, 0 for the map's own edge
@@ -45,6 +51,8 @@ var screens: Array:
 	get: return _spec.screens
 var cells: Array:
 	get: return _spec.cells
+var art: Dictionary:
+	get: return _spec.art
 var spawn: Vector2:
 	get: return _spec.spawn
 var exit: Vector2:
@@ -57,6 +65,8 @@ var ladders: Array:
 	get: return _spec.ladders
 var guards: Array:
 	get: return _spec.guards
+var foes: Array:
+	get: return _spec.foes
 var warp: Array:
 	get: return _spec.warp
 var boss: Dictionary:
@@ -121,6 +131,13 @@ func _check() -> void:
 	for part in pads + ladders:
 		if not part is Array or part.size() != 3 or not part.all(_is_number) or part[2] <= 0 or not area.has_point(Vector2(part[0], part[1])):
 			_problems.append("part %s" % [part])
+	for foe in foes:
+		if not foe is Array or foe.size() != 2 or not FOES.has(foe[0]) or not foe[1] is Vector2 or not area.has_point(foe[1]):
+			_problems.append("foe %s" % [foe])
+	if art and screens: _problems.append("art is for cells only")
+	for layer in art:
+		if not layer in ["back", "front"] or not art[layer] is Array or not art[layer].all(_is_piece):
+			_problems.append("art %s" % [layer])
 	if exit_kind != NO_EXIT and not Exit.values().has(exit_kind): _problems.append("exit_kind %d" % exit_kind)
 	if boss and (exit_kind != NO_EXIT or warp): _problems.append("a boss zone has no exit or warp")
 	if not Backdrop.Kind.values().has(loop): _problems.append("loop %d" % loop)
@@ -134,6 +151,11 @@ func _check() -> void:
 
 static func _is_number(value: Variant) -> bool:
 	return value is int or value is float
+
+static func _is_piece(piece: Variant) -> bool:
+	if not piece is Array or piece.size() != 3 or not piece[0] is int or not piece[1] is Rect2i or not piece[2] is Rect2i: return false
+	return piece[0] > 0 and piece[0] < ART_SCREENS and piece[1].has_area() and piece[2].has_area() \
+			and Rect2i(Vector2i.ZERO, SCREEN).encloses(piece[1])
 
 static func _is_hint(entry: Dictionary) -> bool:
 	var text: Variant = entry.get("text")

@@ -7,6 +7,8 @@
 | [stage_zone.gd](scripts/runtime/stage_zone.gd) | 一个区的只读定义，列出全部字段、默认值和检查规则 |
 | [stage_route.gd](scripts/runtime/stage_route.gd) | 区的先后顺序，相邻两区共用前一区的出口类型 |
 | [factory_zones.gd](scripts/runtime/factory_zones.gd) | 修理工厂 15 区的数据 |
+| [rework_zones.gd](scripts/runtime/rework_zones.gd) | [返修支线](REWORK_LINE.md)九区的数据，全用字符地形写成 |
+| [factory_skin.gd](scripts/runtime/factory_skin.gd) | 给字符地形套上原版图块 |
 
 [场景](scripts/repair_lab.gd)、[地图](scripts/runtime/factory_map.gd)和[通道](scripts/runtime/factory_passage.gd)只从这里读取各区差异。
 
@@ -53,18 +55,38 @@ stage.route = Route.new(Factory.SPECS.slice(0,1) + [NEW] + Factory.SPECS.slice(1
 | `id`、`name` | 稳定且不重复的编号，以及顶栏和出口显示的名称 |
 | `screens` | 原版画面编号的矩阵，0 表示空格。需要本地素材 |
 | `cells` | 自制地形，每个字符代表一个 16 px 格，与 `screens` 二选一 |
+| `art` | 字符地形的外观，留空为纯色块，写法见[套用原版图块](#套用原版图块) |
 | `spawn`、`exit`、`exit_kind` | 出生点、出口和通往下一区的方式。末区不填出口 |
 | `pads`、`ladders` | 附加的单向踏板和梯子，格式为 `[中心 x, 顶面 y, 宽或高]` |
 | `guards` | 守卫的位置。巡逻半径 12 px 与首次冷却 75 帧由场景统一设定 |
+| `foes` | 其他敌人，格式为 `[名称, 位置]`。`mettaur` 是头盔虫，填脚底。`batring` 是蝙蝠环，填中心。封锁门要等它们也被击破 |
 | `warp` | 区内传送，依次为入口和落点 |
 | `boss`、`view_right` | 首领位置，以及镜头右边界。0 表示到地图边缘 |
 | `floors` | 镜头按 160 px 整层停靠时，各层的左边界，从上到下 |
 | `loop` | 背景循环动画，类型见 [factory_backdrop.gd](scripts/runtime/factory_backdrop.gd) |
 | `hints` | 顶栏提示，取第一条符合条件的。可按角色中心坐标和楼层限定，端点不含在内 |
 
-`cells` 的字符：`.` 空、`#` 实心、`H` 梯子、`<` 与 `>` 传送带、`^` 尖刺、`x` 深坑。自制地形用纯色块显示。
+`cells` 的字符：`.` 空、`#` 实心、`H` 梯子、`<` 与 `>` 传送带、`^` 尖刺、`x` 深坑、`=` 梯口两侧的窄台。
 
 定义在创建时检查。未知字段、类型不符、行长不齐、坐标出界、编号重复、缺少出口或首领区带有出口等问题都会列入 `Route.problems`，场景发现问题后返回标题。定义创建后不可修改，也不受调用方原数据后续改动的影响。
+
+## 套用原版图块
+
+`art` 只要不为空，地面、墙、顶、台沿、传送带、梯子和尖刺就会按相邻格自动选用原版图块。对应关系统计自原版画面，只影响外观，碰撞仍由字符决定。
+
+```gdscript
+"art": {
+	"back": [[3, Rect2i(0,1,15,7), Rect2i(1,1,33,7)]],
+	"front": [[26, Rect2i(14,0,1,10), Rect2i(14,0,1,10)]],
+}
+```
+
+- 每项依次为原版画面编号、取用范围、目标范围，单位都是格。目标更大时重复铺满。
+- `back` 是背景，画在地形后面。原版里能站的格子会自动略过，免得看起来像踏板。
+- `front` 盖在地形上，用于门柱等。二维门两侧可取 26 屏的第 0 列和第 14 列。
+- 深坑 `x` 没有对应图块，只露出背景。
+
+独立成关时，照 [rework_line.gd](scripts/rework_line.gd) 建一个场景并写上关名，结算和重试就都属于这一关。
 
 ## 原路线没有变化的依据
 
@@ -88,7 +110,7 @@ stage.route = Route.new(Factory.SPECS.slice(0,1) + [NEW] + Factory.SPECS.slice(1
 - 在 01 与 02 区之间插入一个两屏测试区，用真实按键走完踩刺、重试、上踏板、击破守卫和过门。
 - 另用六个新区组成一条路线，覆盖其余字段，并走过梯井、下落口、短廊、侧弯和封锁门五种出口，最后击破首领通关。加上前一项的二维门，只有首领门未在新区中测试。首领用直接伤害击破，不经过射击。
 - 在工厂 15 区前插入一个新区，各区内容除编号和 01 区的入口外完全不变。
-- 28 种错误定义逐一被指出。
+- 36 种错误定义逐一被指出。
 
 ## 限制
 
@@ -97,6 +119,6 @@ stage.route = Route.new(Factory.SPECS.slice(0,1) + [NEW] + Factory.SPECS.slice(1
 - 首领的飞行高度和冲刺终点仍写在 [factory_hellbat.gd](scripts/factory_hellbat.gd) 中，只适合原首领房的尺寸。
 - 两种背景动画的位置写在 `factory_backdrop.gd` 中，用于其他区时位置不变。
 - 路线只能依次向前。没有首领的末区暂时没有通关条件。
-- 结算画面固定显示「修理工厂通关」。在结算画面选重试会重新载入场景，回到工厂原路线。阵亡重试不受影响。
+- 结算画面显示路线的关名，默认为修理工厂。临时给 `repair_lab.tscn` 换路线时，结算后重试会回到工厂原路线，独立场景没有这个问题。
 - 二维门和守卫仍使用本地素材，缺少素材时整个场景无法进入。
 - 旧数组 `ZONES`、`PADS`、`PATROLS` 和 `LINKS` 保留为由新数据生成的只读视图，仅供现有测试使用，新代码不要引用。

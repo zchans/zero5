@@ -64,13 +64,25 @@ func stamp(room: int, bank: int, origin: Vector2i, image: Image, grid: Dictionar
 		var id := screens.decode_u16((room*150+n)*2)
 		if id*8+8 > tiles.size(): return false
 		grid[pos] = attributes.decode_u16(id*2)
-		var key := Vector2i(bank,id)
-		if not _blocks.has(key):
-			var block := _block(id,bank)
-			if block == null: return false
-			_blocks[key] = block
-		image.blit_rect(_blocks[key],Rect2i(0,0,16,16),pos*16)
+		var picture := block(id,bank)
+		if picture == null: return false
+		image.blit_rect(picture,Rect2i(0,0,16,16),pos*16)
 	return true
+
+# Number of the 16 px tile at a cell of an original screen.
+func tile(room: int, cell: Vector2i) -> int:
+	return screens.decode_u16((room*150 + cell.y*15 + cell.x)*2)
+
+func attribute(id: int) -> int:
+	return attributes.decode_u16(id*2)
+
+func block(id: int, bank: int) -> Image:
+	var key := Vector2i(bank,id)
+	if not _blocks.has(key):
+		var picture := _block(id,bank)
+		if picture == null: return null
+		_blocks[key] = picture
+	return _blocks[key]
 
 func _block(id: int, bank: int) -> Image:
 	var block := Image.create(16,16,false,Image.FORMAT_RGBA8)

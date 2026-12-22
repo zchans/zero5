@@ -4,9 +4,12 @@ extends RefCounted
 const Zone := preload("res://scripts/runtime/stage_zone.gd")
 
 var problems := PackedStringArray()
+# Shown on the result panel.
+var title: String
 var _zones: Array[Zone] = []
 
-func _init(specs: Array) -> void:
+func _init(specs: Array, stage_title := "修理工厂") -> void:
+	title = stage_title
 	var ids := {}
 	for spec: Dictionary in specs:
 		var zone := Zone.new(spec)

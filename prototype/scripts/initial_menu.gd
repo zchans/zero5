@@ -17,6 +17,9 @@ func _ready() -> void:
 		MENU_ITEMS.insert(6,"修理工厂 · 突入")
 		MENU_DESCRIPTIONS.insert(6,"穿越十五个区域，挑战地狱蝙蝠")
 		MENU_SCENES.append("res://scenes/repair_lab.tscn")
+		MENU_ITEMS.insert(7,"返修支线")
+		MENU_DESCRIPTIONS.insert(7,"原创九区，全程与传送带周旋")
+		MENU_SCENES.append("res://scenes/rework_line.tscn")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().paused = false
 	_has_save = not get_node("/root/SessionService").read_save().is_empty()
@@ -87,18 +90,20 @@ func _draw() -> void:
 	draw_rect(Rect2(10,9,2,25), Color("ff7258"))
 	UI.text(self, "洛克人 ZERO 5", Vector2(18,22), 15)
 	UI.text(self, "重生协议", Vector2(18,34), 9, UI.ACCENT)
+	var pitch := minf(10.0, floorf(91.0 / MENU_ITEMS.size()))
 	for i in MENU_ITEMS.size():
-		var y := 36.0 + i * 10.0
+		var y := 36.0 + i * pitch
 		if i == selected_index:
-			draw_rect(Rect2(9,y,119,10), UI.SELECTED)
-			draw_rect(Rect2(9,y,2,10), UI.ACCENT)
+			draw_rect(Rect2(9,y,119,pitch), UI.SELECTED)
+			draw_rect(Rect2(9,y,2,pitch), UI.ACCENT)
 		var color := UI.MUTED if i == 0 and not _has_save else UI.TEXT
-		UI.text(self, MENU_ITEMS[i], Vector2(17,y+9), 9, color, 110)
+		UI.text(self, MENU_ITEMS[i], Vector2(17,y+pitch-1), 9, color, 110)
 		if i == 0 and not _has_save:
-			UI.text(self, "暂无存档", Vector2(89,y+9), 7, UI.MUTED)
-	var repair := selected_index == 6 and MENU_SCENES.size() == 7
-	UI.text(self, "03" if repair else "02" if selected_index == 5 else "01", Vector2(149,105), 19, Color("ffdd97"))
-	UI.text(self, "修理工厂" if repair else "海堤接力" if selected_index == 5 else "磁轨熔炉", Vector2(149,119), 12, UI.TEXT)
+			UI.text(self, "暂无存档", Vector2(89,y+pitch-1), 7, UI.MUTED)
+	# The missions from the sixth entry on have their own card.
+	var card := selected_index - 3 if selected_index >= 5 and selected_index < MENU_SCENES.size() else 1
+	UI.text(self, "%02d" % card, Vector2(149,105), 19, Color("ffdd97"))
+	UI.text(self, ["磁轨熔炉", "海堤接力", "修理工厂", "返修支线"][card - 1], Vector2(149,119), 12, UI.TEXT)
 	draw_rect(Rect2(0,128,240,32), Color("0a1024f0"))
 	UI.text(self, MENU_DESCRIPTIONS[selected_index], Vector2(11,140), 9, UI.ACCENT)
 	UI.text(self, _controls_hint(), Vector2(11,153), 8, UI.MUTED, 220)

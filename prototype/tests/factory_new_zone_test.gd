@@ -193,11 +193,13 @@ func _field_specs() -> Array:
 	belts[9] = "<<<<<#####>>>>>"
 	return [
 		{"id": "new-ladder", "name": "甲段", "cells": ladder_rows, "ladders": [[168, 16, 128]],
+			"art": {"back": [[3, Rect2i(0, 1, 15, 7), Rect2i(1, 1, 13, 4)]], "front": [[26, Rect2i(0, 0, 1, 10), Rect2i(0, 0, 1, 10)]]},
 			"spawn": Vector2(32, 144), "exit": Vector2(168, 0), "exit_kind": Exit.LADDER},
 		{"id": "new-belts", "name": "乙段", "cells": belts,
 			"spawn": Vector2(96, 144), "exit": Vector2(144, 144), "exit_kind": Exit.DROP},
 		{"id": "new-floors", "name": "丙段", "cells": _rows(30, 20, [9, 19]), "floors": [0, 240],
 			"spawn": Vector2(32, 144), "exit": Vector2(440, 304), "exit_kind": Exit.HALL,
+			"foes": [["batring", Vector2(440, 40)]],
 			"warp": [Vector2(200, 144), Vector2(280, 304)],
 			"hints": [{"text": ["左上"], "floor": 0, "x": Vector2(-INF, 100)},
 				{"text": ["中上"], "x": Vector2(100, 180), "y": Vector2(-INF, 160)},
@@ -384,6 +386,14 @@ func _definition_errors() -> void:
 			["view_right 481", {"view_right": 481}],
 			["part [", {"pads": [["a", "b", 1]]}],
 			["part [", {"ladders": [[40, 16]]}],
+			["foe [", {"foes": [["dragon", Vector2(40, 144)]]}],
+			["foe [", {"foes": [["mettaur", Vector2(900, 144)]]}],
+			["foe [", {"foes": [["mettaur"]]}],
+			["art middle", {"art": {"middle": []}}],
+			["art back", {"art": {"back": [[3, Rect2i(0, 0, 16, 1), Rect2i(0, 0, 1, 1)]]}}],
+			["art back", {"art": {"back": [[200, Rect2i(0, 0, 1, 1), Rect2i(0, 0, 1, 1)]]}}],
+			["art front", {"art": {"front": [[3, Rect2i(0, 0, 1, 1)]]}}],
+			["art is for cells only", {"cells": [], "screens": [[26, 27]], "art": {"back": []}}],
 			["hint {", {"hints": [{"text": "abc"}]}],
 			["hint {", {"hints": [{"text": ["a"], "x": 5}]}],
 			["hint {", {"hints": [{"text": ["a"], "z": Vector2.ZERO}]}]]:
@@ -427,5 +437,5 @@ func _read_only() -> void:
 			spec[key] = null
 		for field: String in Zone.FIELDS:
 			_check(str(zone.get(field)) == before[field], "%s.%s changed with the caller's data" % [zone.id, field])
-	for field in ["screens", "cells", "pads", "ladders", "guards", "warp", "boss", "floors", "hints"]:
+	for field in ["screens", "cells", "pads", "ladders", "guards", "foes", "art", "warp", "boss", "floors", "hints"]:
 		_check(seen.has(field), "read-only check never saw a filled %s" % field)

@@ -408,3 +408,13 @@
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　审核合并 claude/ed01-catalog-17979772636766。随后按 list 核对队列，领取 ED02，从 tools/tests/fixtures/level_demo_expected.json 核对导出结果，规则见 tools/level/README.md。
 - 整合　2026-12-22 用户授权直接合入 main，将 4d4e376 压缩合并到 ca6ecdf，未经 Codex 审核。合并前再次核验领取仍为 VERIFIED，main 无新提交，内容与已验收的分支一致，只改交接说明。
+
+## 2026-12-22T23:19:07Z | LV06 | Claude | 已完成
+- 开始时间　2026-12-22T22:59:30Z
+- 基线　分支 claude/custom-level-design-ry5b84，起点为 main 4905776。用户直接指定的新工作，不在队列中，没有领取凭据，登记行只写在本分支。动手前核对过，与进行中的 ED02、REF01 没有文件冲突。
+- 改动　新增九区原创关卡返修支线和菜单入口。字符地形可以按相邻格自动选用原版图块，规则统计自原版画面，另可拼贴背景和门柱。分区定义新增 art 与 foes 两个字段和梯口窄台字符。路线带关名，结算画面随之显示。新增去黑底的头盔虫与蝙蝠环，离屏不醒，头盔虫探身时受击高度为 24 px，否则站射全部从头顶越过。试玩后改了三处：回流井首个落点正下方原有尖刺，对调后首次下穿必定安全；分拣层墙顶的头盔虫会把人反复打落，移到下层逆向带上；总线的头盔虫离坑边再远 16 px。标题菜单行距在十项时改为 9 px。
+- 文件　新增 prototype 下的 REWORK_LINE.md、scenes/rework_line.tscn、scripts/rework_line.gd、scripts/factory_foe.gd、scripts/runtime/rework_zones.gd、scripts/runtime/factory_skin.gd、tests/rework_line_test.gd。修改 scripts/repair_lab.gd、scripts/initial_menu.gd、scripts/runtime/ 下的 factory_bank.gd、factory_map.gd、stage_route.gd、stage_zone.gd，tests/factory_new_zone_test.gd、两份测试脚本、tools/level 下的元素清单和相关说明。
+- 验证　rework_line_test 在四档帧率下通过，从标题用按键打到结算，零死亡，首领由普通射击击破，另走分拣层下层并核对踩刺重试。快速测试和基础测试的全部脚本逐项并行运行通过，多帧率项目四档摘要一致，工厂 15 区逐帧基线不变。工具测试通过。双包与三份误打包反例检查通过。实际画面逐区截图查看过。
+- 遗留　没有真人试玩反馈，难度可能需要调整。03 到 04 区高度不同，过门时画面下角短暂露出黑底。首领与工厂相同。蝙蝠环和头盔虫的行为与原版时序未核对。未测 Windows 和手柄。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　真人试玩返修支线后调整 prototype/scripts/runtime/rework_zones.gd，再由 Codex 审核合并本分支。ED03 接手时留意新增的 art 和 foes 字段。
