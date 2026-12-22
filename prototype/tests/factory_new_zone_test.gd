@@ -246,8 +246,10 @@ func _all_fields() -> void:
 	await _place(120, 144)
 	await _hold("move_right", func(): return stage.player.position.x >= 142, "walk to the drop")
 
-	await _arrive(2, "after the drop")
 	var camera: Camera2D = stage.camera
+	await _wait(func(): return stage.zone == 2, "drop")
+	_check(stage.layer == 0 and camera.position.y == 80, "view opens on floor %d at %s" % [stage.layer, camera.position])
+	await _arrive(2, "after the drop")
 	for spot in [[40, "左上"], [140, "中上"], [240, "向右前进"]]:
 		await _place(spot[0], 144)
 		_check(stage._tips() == [spot[1]], "hint at x %d: %s" % [spot[0], stage._tips()])
@@ -373,6 +375,10 @@ func _definition_errors() -> void:
 			["one floor per 160 px", {"floors": [0, 0]}],
 			["exit_kind 99", {"exit_kind": 99}],
 			["a boss zone has no exit", {"boss": {"at": Vector2(216, 141)}}],
+			["floor view from 9000", {"floors": [9000]}],
+			["screen numbers", {"cells": [], "screens": [["26"]]}],
+			["needs either screens or cells", {"screens": [[26]], "cells": [1]}],
+			["part [9000", {"pads": [[9000, 112, 40]]}],
 			["loop 9", {"loop": 9}],
 			["view_right 100", {"view_right": 100}],
 			["view_right 481", {"view_right": 481}],
@@ -385,8 +391,10 @@ func _definition_errors() -> void:
 		spec.merge(case[1], true)
 		var found: PackedStringArray = Route.new([spec, last]).problems
 		_check(found.size() == 1 and found[0].contains(case[0]), "expected only '%s', got %s" % [case[0], found])
+	var found: PackedStringArray = Route.new([good, last.merged({"boss": {"at": Vector2(120, 141), "hp": 9}})]).problems
+	_check(found.size() == 1 and found[0].contains("outside the zone"), "unknown boss field: %s" % [found])
 	var tail := last.merged({"exit_kind": Exit.HALL}, true)
-	var found: PackedStringArray = Route.new([good, tail]).problems
+	found = Route.new([good, tail]).problems
 	_check(found.size() == 1 and found[0].contains("only the last zone has no exit"), "last zone with an exit: %s" % [found])
 
 # --- 5. read-only -------------------------------------------------------------

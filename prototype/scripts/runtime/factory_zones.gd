@@ -117,20 +117,19 @@ const SPECS := [
 # The same data in the layout of the former constants, read-only. Only for tests
 # that still index them; new code reads the zones.
 static func old_zones() -> Array:
-	return _view(func(spec): return [spec.name, spec.screens, spec.spawn, spec.get("exit", Vector2.ZERO)])
+	var out := SPECS.map(func(spec): return [spec.name, spec.screens, spec.spawn, spec.get("exit", Vector2.ZERO)])
+	for row in out: row.make_read_only()
+	out.make_read_only()
+	return out
 
 static func old_links() -> Array:
-	return _view(func(spec): return spec.get("exit_kind")).slice(0, -1)
+	var out := SPECS.slice(0, -1).map(func(spec): return spec.exit_kind)
+	out.make_read_only()
+	return out
 
 static func old_parts(field: String) -> Dictionary:
 	var out := {}
 	for i in SPECS.size():
 		if SPECS[i].has(field): out[i] = SPECS[i][field]
-	out.make_read_only()
-	return out
-
-static func _view(pick: Callable) -> Array:
-	var out := SPECS.map(pick)
-	for item in out: if item is Array: item.make_read_only()
 	out.make_read_only()
 	return out

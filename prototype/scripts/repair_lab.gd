@@ -84,7 +84,7 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 	zone = index
 	var here := route.zone(zone)
 	# Zones that follow the player's height do not use the floor.
-	layer = here.floors.size() - 1 if here.floors else 2
+	layer = _floor_at(here.spawn.y - 15) if here.floors else 2
 	gate_ticks = 0
 	belt_ticks = 0
 	clear = false

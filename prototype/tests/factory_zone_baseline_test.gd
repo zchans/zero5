@@ -65,9 +65,10 @@ func _built() -> Dictionary:
 		"size": _v(map.size),
 		"grid": str(cells.map(func(c): return [c, map.grid[c]])).sha256_text(),
 		"image": _sha(map.image.get_data()),
-		"hazards": map.hazards.map(_v),
-		"belts": map.belts.map(func(b): return [_v(b.rect), _v(b.body.constant_linear_velocity)]),
-		"world": stage.world.get_children().map(_node),
+		"hazards": _digest(map.hazards.map(_v)),
+		"belts": _digest(map.belts.map(func(b): return [_v(b.rect), _v(b.body.constant_linear_velocity)])),
+		"terrain": _digest(stage.world.get_children().filter(_is_terrain).map(_node)),
+		"world": stage.world.get_children().filter(func(n): return not _is_terrain(n)).map(_node),
 		"passage": {"incoming": passage.incoming, "outgoing": passage.outgoing, "spawn": _v(passage.spawn),
 			"goal": _v(passage.goal), "width": passage.width, "locked": passage.locked, "near_exit": passage.near_exit},
 		"camera": {"limits": [camera.limit_left, camera.limit_top, camera.limit_right, camera.limit_bottom],
@@ -75,6 +76,13 @@ func _built() -> Dictionary:
 		"backdrop": {"kind": loop.kind, "ticks": loop.ticks, "period": loop.period, "areas": loop.areas.map(_v)},
 		"music": stage.music.stream.resource_path,
 	}
+
+# What follows from the private maps is kept only as a count and a hash.
+func _digest(list: Array) -> Array:
+	return [list.size(), str(list).sha256_text()]
+
+func _is_terrain(n: Node) -> bool:
+	return n is ClimbLadder and not n.visible or n is StaticBody2D and not n is OneWayPlatform
 
 # Node names are left out: the engine generates them. A body's shapes are listed
 # as [size, offset, one way].
@@ -205,7 +213,7 @@ func _observe() -> void:
 		_q(p.position), _q(p.velocity), p.hp, _q(s.camera.position), _q(s.camera.offset),
 		get_nodes_in_group("enemy").map(func(e): return _q(e.global_position))]
 	for group in ["enemy_projectile", "scrap_projectile", "player_buster"]:
-		state.append(get_nodes_in_group(group).size())
+		state.append(get_nodes_in_group(group).map(func(e): return _q(e.global_position)))
 	if is_instance_valid(s.boss):
 		state.append([_q(s.boss.global_position), s.boss.hp, s.boss.tick])
 	hashes[key].update((str(state) + "\n").to_utf8_buffer())

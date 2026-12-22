@@ -96,13 +96,17 @@ func _init(spec: Dictionary) -> void:
 
 func _check() -> void:
 	if not id: _problems.append("no id")
-	if screens.is_empty() == cells.is_empty(): _problems.append("needs either screens or cells")
+	if screens.is_empty() == cells.is_empty():
+		_problems.append("needs either screens or cells")
+		return
 	var rows := screens if screens else cells
 	for row in rows:
 		if typeof(row) != (TYPE_ARRAY if screens else TYPE_STRING):
 			_problems.append("terrain row %s" % [row])
 			return
 		if len(row) != len(rows[0]): _problems.append("terrain rows differ in length")
+	for row: Array in screens:
+		if not row.all(func(screen): return screen is int): _problems.append("screen numbers %s" % [row])
 	for row: String in cells:
 		for c in row:
 			if not CELL_KINDS.has(c): _problems.append("terrain character %s" % c)
@@ -111,19 +115,20 @@ func _check() -> void:
 	var area := Rect2(Vector2.ZERO, size).grow(1)
 	var points := guards + warp + [spawn]
 	if exit_kind != NO_EXIT: points.append(exit)
-	if boss: points.append(boss.get("at"))
+	if boss: points.append(boss.get("at") if boss.size() == 1 else boss)
 	for point in points:
 		if not point is Vector2 or not area.has_point(point): _problems.append("point %s outside the zone" % [point])
 	for part in pads + ladders:
-		if not part is Array or part.size() != 3 or not part.all(_is_number) or part[2] <= 0:
+		if not part is Array or part.size() != 3 or not part.all(_is_number) or part[2] <= 0 or not area.has_point(Vector2(part[0], part[1])):
 			_problems.append("part %s" % [part])
 	if exit_kind != NO_EXIT and not Exit.values().has(exit_kind): _problems.append("exit_kind %d" % exit_kind)
-	if boss and exit_kind != NO_EXIT: _problems.append("a boss zone has no exit")
+	if boss and (exit_kind != NO_EXIT or warp): _problems.append("a boss zone has no exit or warp")
 	if not Backdrop.Kind.values().has(loop): _problems.append("loop %d" % loop)
 	if view_right and (view_right < SCREEN.x * CELL or view_right > size.x): _problems.append("view_right %d" % view_right)
 	if warp and warp.size() != 2: _problems.append("warp needs two points")
-	if floors and (floors.size() * SCREEN.y * CELL != size.y or not floors.all(_is_number)):
-		_problems.append("needs one floor per 160 px")
+	if floors and floors.size() * SCREEN.y * CELL != size.y: _problems.append("needs one floor per 160 px")
+	for left in floors:
+		if not _is_number(left) or left < 0 or left > size.x - SCREEN.x * CELL: _problems.append("floor view from %s" % [left])
 	for entry in hints:
 		if not entry is Dictionary or not _is_hint(entry): _problems.append("hint %s" % [entry])
 
