@@ -397,3 +397,14 @@
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　审核合并 claude/ext01-zones-17979754334529。随后按 list 核对队列，ED01 的依赖已全部完成，先读 tasks/EDITOR.md 的 ED01 一节，再从 prototype/scripts/runtime/stage_zone.gd 的 FIELDS 反推最小字段表。
 - 整合　2026-12-22 用户授权直接合入 main，将 4fca0ec 压缩合并到 7def954，未经 Codex 审核。合并前再次核验领取仍为 VERIFIED，main 无新提交，内容与已通过全套验收的分支一致，只改交接说明。
+
+## 2026-12-22T22:24:48Z | ED01 | Claude | 已完成
+- 开始时间　2026-12-22T22:07:40Z
+- 基线　main ca6ecdf，领取凭据 ca6ecdff4fd52b63405f4c87624ad7657499d1ee 核验通过，收尾前再次核验仍为 VERIFIED，期间 main 无新提交。会话指定分支保留旧历史且不能强推，改用 claude/ed01-catalog-17979772636766。
+- 改动　新增关卡类型表及读取程序，登记五类元素的默认值、单位、范围、可改权限和坐标偏移，支持按模块追加类型，写坏时指出文件和条目。新增原创两屏样例地图与灰盒图块。新增 86 项元素清单。独立手算编号与坐标表，含房间移到负坐标和奇数宽踏板两例。试玩发现登上高台后 20 种巡逻时机有 18 次中弹，把守卫 B 移到 x=432、出口移到 x=464 后降为 0。两份独立审查后修正：样例测试不受后来模块影响，规定关卡起点、整数坐标、图块数据格式和隐藏对象的处理，补齐坏数据检查，更正清单中约三十处说法，补三项遗漏。
+- 文件　新增 tools/level/ 下的 catalog.json、catalog.py、elements.json、ELEMENTS.md、README.md，levels/ 下的 demo.tmj、greybox.tsj、greybox.png、.gitattributes，tools/tests/ 下的 test_level_catalog.py、test_level_demo.py 和 fixtures/level_demo_expected 的 json 与 md。修改 ROADMAP.md。
+- 验证　python3 -B -m unittest discover -s tools/tests 共 40 项通过。bash tools/cloud_smoke.sh 28 项、run_foundation_tests.sh 53 项、build_playtest.sh check 双包与三份反例通过，这三套在审查修正前运行，之后只改了 tools 与 levels，prototype 相对 main 无改动。Linux 的 Tiled 1.12.2 重新导出地图和图块集，与仓库文件逐字节一致。Godot 4.7 临时脚本真实按键 403 帧走到出口，未受伤。18 处故意破坏最终都能被测试检出。
+- 遗留　游戏还不能读取地图。分区定义接不到每名守卫的巡逻半径和冷却，路线没有走到出口就过关的方式，工厂场景需要本地素材。朝向、站定守卫、路径形状和列表属性尚未登记。未测 Windows 和 macOS 的 Tiled，未测样例上的死亡与重试。试玩脚本未提交。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　审核合并 claude/ed01-catalog-17979772636766。随后按 list 核对队列，领取 ED02，从 tools/tests/fixtures/level_demo_expected.json 核对导出结果，规则见 tools/level/README.md。
+- 整合　2026-12-22 用户授权直接合入 main，将 4d4e376 压缩合并到 ca6ecdf，未经 Codex 审核。合并前再次核验领取仍为 VERIFIED，main 无新提交，内容与已验收的分支一致，只改交接说明。

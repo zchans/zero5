@@ -1,0 +1,3 @@
+# Tiled 写出的 JSON 行尾带空格。
+*.tmj -whitespace
+*.tsj -whitespace
