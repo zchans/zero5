@@ -68,9 +68,11 @@ zero5.push(function (z5) {
     // The command of the person's AI, or "" if there is none.
     const command = () => files ? "" : new Process().getEnv("ZERO5_AGENT").trim();
 
-    // Its name, and that of the script if it is a shell or the like.
+    // Its name, and that of the script if it is a shell or the like. Never a variable that is
+    // set for it, which can be a key.
     function programOf(command) {
-        const parts = (command.match(/"[^"]*"|'[^']*'|[^\s,\[\]]+/g) || []).map(part => FileInfo.fileName(part.replace(/["']/g, "")));
+        const parts = (command.match(/("[^"]*"|'[^']*'|[^\s,\[\]"'])+/g) || []).map(part => part.replace(/["']/g, ""))
+            .filter(part => !/^\w+=/.test(part)).map(part => FileInfo.fileName(part));
         const script = /^(bash|sh|zsh|cmd(\.exe)?|powershell(\.exe)?|pwsh|python[\d.]*(\.exe)?|py|node|npx|env)$/i.test(parts[0]) && parts.slice(1).find(part => !/^[-\/]/.test(part));
         return parts[0] ? parts[0] + (script ? " " + script : "") : "";
     }

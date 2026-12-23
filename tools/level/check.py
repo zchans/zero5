@@ -29,7 +29,7 @@ LIMIT = 120      # seconds
 RECORDS = 5      # the newest that are looked at
 RECORD_VERSION = 2  # of play_stage.gd; earlier ones do not tell when the player stood
 LEVELS = {"fail": "不合规则", "risk": "风险", "note": "提示"}
-STAND = (56, 96, 30, 18)  # of layout_checks.gd, and the height and width of the player
+BODY = (30, 18)  # height and width of the player
 SHOTS = {"idle": "站射", "run": "跑射"}
 
 
@@ -143,7 +143,7 @@ def about_guard(finding, _names, _rooms):
     side = "左" if finding["side"] < 0 else "右"
     if "stand" in failed:
         titles.append("没有射击位置")
-        parts.append("玩家从%s边过来，离守卫约 %d 到 %d px 的地方都站不稳，要有高度差不超过 %d px、宽 %d px 的平地" % ((side,) + STAND))
+        parts.append("玩家从%s边过来，离守卫约 %d 到 %d px 的地方都站不稳，要有高度差不超过 %d px、宽 %d px 的平地" % ((side, failed["stand"]["near"], failed["stand"]["far"]) + BODY))
     for why, title in (("miss", "站着打不到"), ("blocked", "子弹被挡住")):
         kinds = [kind for kind in SHOTS if failed.get(kind, {}).get("why") == why]
         if not kinds:

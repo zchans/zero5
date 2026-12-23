@@ -4,7 +4,7 @@ extends SceneTree
 # cleared by hand, in the game itself instead of the playtest. The keys of that
 # clear are given to the exported level again, tick by tick, and have to lead to
 # the same places. What changes the way the sample plays shows up here.
-#   python3 tools/level/play.py levels/outpost.tmj --from post.start    # to play it
+#   python3 tools/level/play.py levels/outpost.tmj --from room-1.player-start-1    # to play it
 const Map := preload("res://scripts/runtime/factory_map.gd")
 const SCENE := "res://scenes/level.tscn"
 const FIXTURE := "res://tests/fixtures/editor_demo.json"
@@ -39,6 +39,7 @@ class Eyes extends Node:
 var sample: Dictionary
 var temp := ""
 var stage: Node
+var parts := 0  # that came to their end: a script error only stops the function it is in
 var checks := 0
 var failures := 0
 var trace := 0
@@ -72,6 +73,7 @@ func _run() -> void:
 			var first := await _play(level)
 			_check(first == await _play(level), "the same keys led elsewhere the second time")
 			await _without_keys(level)
+			_check(parts == 3 and first.size() > 300 and sample.path.size() > 30, "not everything was looked at")
 	for file in DirAccess.get_files_at(temp): DirAccess.remove_absolute(temp.path_join(file))
 	DirAccess.remove_absolute(temp)
 	_finish()
@@ -107,10 +109,16 @@ func _note(values: Array) -> void:
 
 # One line for each tick: place, health and guards left.
 func _play(level: String) -> Array:
+	var other := "" if "sha256:" + FileAccess.get_sha256(level) == sample.digest else " (the map is not the one that was recorded)"
 	var eyes := await _open(level, sample.keys)
 	var hits := []
 	var seen := []
 	stage.player.hurt.connect(func(_amount: int, _at: Vector2, _kind: String) -> void: hits.append(seen.size()))
+	var defeats := []
+	var ids: Array = JSON.parse_string(FileAccess.get_file_as_string(level)).rooms[0].objects.filter(func(item: Dictionary) -> bool: return item.kind == "guard").map(func(item: Dictionary) -> String: return item.id)
+	for guard in get_nodes_in_group("enemy"):
+		var id: String = ids.pop_front()
+		guard.defeated.connect(func(_guard: Node) -> void: defeats.append([seen.size(), id]))
 	var length := 0
 	for run: Array in sample.keys: length += int(run[0])
 	while seen.size() < length:
@@ -122,9 +130,11 @@ func _play(level: String) -> Array:
 		var tick := int(wanted[0])
 		var got: Array = seen[tick]
 		if not _check(Vector2(got[0], got[1]).distance_to(Vector2(wanted[1], wanted[2])) < 0.02 and got[2] == int(wanted[3]) and got[3] == int(wanted[4]),
-				"tick %d: at %s instead of %s" % [tick, got, wanted.slice(1)]): break
+				"tick %d: at %s instead of %s%s" % [tick, got, wanted.slice(1), other]): break
 	_check(hits == sample.hits.map(func(hit: Array) -> int: return int(hit[0])), "hit at %s instead of %s" % [hits, sample.hits])
-	_check(stage.clear and not seen[-2][4] and seen.size() == int(sample.clear), "the clear is not on the last tick")
+	_check(defeats == sample.defeats.map(func(fall: Array) -> Array: return [int(fall[0]), fall[1]]), "defeats %s instead of %s" % [defeats, sample.defeats])
+	_check(stage.clear and not seen[-2][4] and seen.size() == int(sample.clear), "the clear is not on the last tick" + other)
+	parts += 1
 	return seen
 
 # The level is not over by itself, and who does nothing at the start is left alone.
@@ -132,3 +142,4 @@ func _without_keys(level: String) -> void:
 	var eyes := await _open(level, [])
 	for i in 300: await eyes.seen
 	_check(not stage.clear and stage.player.hp == int(sample.path[0][3]) and _guards() == int(sample.path[0][4]), "standing still for 5 seconds: %d health, %d guards" % [stage.player.hp, _guards()])
+	parts += 1

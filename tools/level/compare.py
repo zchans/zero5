@@ -50,8 +50,11 @@ def covers(old, new):
     """Whether a finding tells nothing that another one did not tell already."""
     if any(old.get(name) != new.get(name) for name in ("rule", "room")) or LEVELS.index(old["level"]) > LEVELS.index(new["level"]):
         return False
-    if new["rule"] in ("crowd", "close"):  # fewer of the same guards are nothing new
+    if new["rule"] == "crowd":  # fewer of the same guards are nothing new
         return set(new["objects"]) <= set(old["objects"])
+    if new["rule"] == "close":  # nor those that are less in each other
+        known = {frozenset(pair[:2]): pair[2] for pair in old["pairs"]}
+        return all(known.get(frozenset(pair[:2]), 0) >= pair[2] for pair in new["pairs"])
     if old["objects"] != new["objects"]:
         return False
     if new["rule"] == "guard":

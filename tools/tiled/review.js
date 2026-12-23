@@ -375,6 +375,8 @@ zero5.push(function (z5) {
 
     const conclusion = plan => ({ adopted: "采纳之前：", changed: "地图改过之前：" }[state] || "") + plan.text;
 
+    const short = text => [...text].length > 24 ? [...text].slice(0, 23).join("") + "…" : text;  // a checkbox does not wrap
+
     // `free` unless nothing can be ticked or accepted now.
     function describe(plan, free, { dialog, button, label, row }) {
         const { proposal } = plan, { wanted: ticked, about, details } = review.plans[shown], wanted = ticked || [];
@@ -396,9 +398,13 @@ zero5.push(function (z5) {
         const inGroups = [].concat(...groups.map(group => group.errors.map(error => error.text)));
         const general = proposal.errors.map(error => error.text).filter(text => !inGroups.includes(text));
         if (general.length) label(list(general));
+        const changesOf = group => group.ok ? group.changes : [];
+        const names = new Map([].concat(...groups.map(changesOf)).map(change => [change.id, change.name]));
+        const alike = name => [...names.values()].filter(other => other === name).length > 1;
         for (const group of groups.slice(page * PAGE, (page + 1) * PAGE)) {
-            const who = [...new Set((group.ok ? group.changes : []).map(change => change.name || change.id))].join("、");
-            const box = dialog.addCheckBox(z5.plain((who ? who + "　" : "") + group.id), wanted.includes(group.id));
+            const who = [...new Set(changesOf(group).map(change => change.id))]
+                .map(id => names.get(id) + (alike(names.get(id)) ? " " + id.split(".").pop() : "")).join("、");
+            const box = dialog.addCheckBox(z5.plain((who ? short(who) + "　" : "") + group.id), wanted.includes(group.id));
             box.enabled = (group.ok || box.checked) && free;
             box.toggled.connect(on => { try { tick(index, group.id, on); } catch (error) { say(error.message); } });
             row();

@@ -135,15 +135,19 @@ static func _touched(space: PhysicsDirectSpaceState2D, rect: Rect2, most: int) -
 	query.collision_mask = 1
 	return space.intersect_shape(query, most)
 
+# How far from the guard a player is looked for: one that patrols far is met further away.
+static func reach(radius: float) -> Vector2i:
+	return STAND + Vector2i.ONE * maxi(0, ceili(radius) - COMMON_PATROL)
+
 # Centres of a player who stands on firm ground with headroom, on one side of the
 # guard: level ground first, then nearby ledges. The guard's height never moves the
 # player, so a misplaced guard is not met halfway.
 static func stands(space: PhysicsDirectSpaceState2D, size: Vector2, feet: Vector2, radius: float, side: int) -> Array[Vector2]:
 	var found: Array[Vector2] = []
-	var more := maxi(0, ceili(radius) - COMMON_PATROL)
+	var away := reach(radius)
 	for dy in range(0, ceili(size.y) + 1):
 		for sign_y: int in ([-1, 1] if dy else [1]):
-			for distance in range(STAND.y + more, STAND.x + more - 1, -1):
+			for distance in range(away.y, away.x - 1, -1):
 				var at := feet + Vector2(side * distance, sign_y * dy)
 				var half := Vector2(size.x / 2, 0)
 				if not floor_at(space, at - half) or not floor_at(space, at + half): continue

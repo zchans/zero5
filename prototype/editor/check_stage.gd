@@ -147,7 +147,8 @@ func _guards(here: Zone, index: int) -> void:
 				marks.append(_mark("shot", result.failed[kind].lane))
 				if result.failed[kind].wall.has_area(): marks.append(_mark("bad", result.failed[kind].wall))
 			elif result.failed[kind].has("muzzle"): marks.append(_mark("shot", Checks.lane(result.failed[kind].muzzle, box, side)))
-		if not result.stand.is_finite(): failed.stand = {"x": guard.origin.x}
+		var away := Checks.reach(guard.patrol_distance)
+		if not result.stand.is_finite(): failed.stand = {"x": guard.origin.x, "near": away.x, "far": away.y}
 		else: marks.append(_mark("player", _body(result.stand)))
 		_found("guard", "fail", [ids[i]], guard.origin, {"failed": failed, "side": side, "overlap": result.overlap,
 			"stand": _point(result.stand + Vector2(0, 15)) if result.stand.is_finite() else null, "marks": marks,

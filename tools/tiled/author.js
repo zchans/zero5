@@ -565,6 +565,7 @@ zero5.push(function (z5) {
         if (button !== 1) return setMode("");
         if (!room) {
             if (mode) return say("点在房间里面");
+            if (modifiers & CTRL) return;  // missed one while choosing several
             map.selectedObjects = [];
             return setMode("");
         }

@@ -9,6 +9,7 @@ Every run gets a folder of its own with the exported level, the save data, the
 record of what happened and the result. PLAYTEST.md describes them.
 """
 import argparse
+import collections
 import datetime
 import json
 import os
@@ -240,9 +241,13 @@ def play(map_path, base, source, entrance="", session=None, replay=None, headles
 
 
 def called(names):
-    """What people call each thing. Copies often share a name, then the id tells them apart."""
-    shared = [name for name in names.values() if list(names.values()).count(name) > 1]
-    return {key: key if not name else "%s %s" % (name, key.split(".")[-1]) if name in shared else name for key, name in names.items()}
+    """What people call each thing. Copies often share a name, then the id tells them apart,
+    with the room if there are such in several rooms."""
+    texts = {key: name or key for key, name in names.items()}
+    for more in (lambda key: key.split(".")[-1], lambda key: key):
+        shared = {text for text, count in collections.Counter(texts.values()).items() if count > 1}
+        texts = {key: "%s %s" % (names[key], more(key)) if text in shared and names[key] else text for key, text in texts.items()}
+    return texts
 
 
 def names_of(level):
