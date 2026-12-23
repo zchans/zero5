@@ -436,8 +436,7 @@ run("copied_layer", () => {
     m.currentLayer = z.layer(room, "objects");
     tiled.trigger("DuplicateLayers");
     out.told = a.problems(m).filter(text => text.includes("多个对象图层")).length;
-    tiled.trigger("MergeLayersDown");
-    out.renumbered = a.repair(m);
+    tiled.trigger("RemoveLayers");  // the copy is the current layer
     out.left = [a.problems(m), room.layers.map(l => l.className), list(room)];
     return out;
 });
@@ -489,6 +488,13 @@ run("room_without_terrain", () => {
     const guard = at(obj(m, "room-1.guard-1"));
     a.setMode(SOLID);
     return { guard: guard, paint: still(m, () => drag(m, SOLID, [1, 1], [2, 2])) };
+});
+// Tiled also takes the tool last used on a type of layer when the user chooses such a layer.
+run("pick_layer", () => {
+    const m = demo();
+    m.currentLayer = z.layer(z.rooms(m)[0], "objects");
+    a.tool.activated.call({ map: m });
+    return { layer: m.currentLayer.className };
 });
 run("wall", () => {
     const [m, room] = lab(), g = add(m, room, "guard", "g", 0, 144);
@@ -722,9 +728,8 @@ class Authoring(InTiled, unittest.TestCase):
             "x": 440, "most": 40, "stay": True, "width": 40, "wide": 80, "left": 400, "again": "N"})
 
     def test_copied_layer_is_reported_and_repaired(self):
-        self.assertEqual(self.record("copied_layer"), {"told": 1, "renumbered": 4, "left": [
-            [], ["terrain", "objects", "links"],
-            ["exit", "guard-a", "guard-a-2", "guard-b", "guard-b-2", "pad-1", "pad-2", "start", "start-2"]]})
+        self.assertEqual(self.record("copied_layer"), {"told": 1, "left": [
+            [], ["terrain", "objects", "links"], ["exit", "guard-a", "guard-b", "pad-1", "start"]]})
 
     def test_undo_while_dragging(self):
         self.assertEqual(self.record("undo_while_dragging"), {
@@ -735,6 +740,9 @@ class Authoring(InTiled, unittest.TestCase):
 
     def test_room_without_size(self):
         self.assertEqual(self.record("room_without_size"), {"rooms": [96, 608], "told": 1})
+
+    def test_tool_leaves_the_chosen_layer(self):
+        self.assertEqual(self.record("pick_layer"), {"layer": "objects"})
 
     def test_room_without_terrain(self):
         self.assertEqual(self.record("room_without_terrain"), {"guard": [104, 104], "paint": True})

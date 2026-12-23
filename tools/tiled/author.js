@@ -594,11 +594,9 @@ zero5.push(function (z5) {
         name: "摆放和移动对象",
         activated() {
             view.shown = "";
+            // The current layer stays: Tiled also takes this tool when one is chosen in its list.
             const room = this.map && currentRoom(this.map);
-            if (!room) return;
-            const terrain = z5.layer(room, "terrain");
-            if (terrain) this.map.currentLayer = terrain;
-            draw(this.map, room, null);
+            if (room) draw(this.map, room, null);
         },
         deactivated() {
             drag = null;
@@ -645,7 +643,7 @@ zero5.push(function (z5) {
         for (const room of z5.rooms(map))
             for (const key in z5.registry().layers)
                 if (room.layers.filter(layer => layer.className === key).length > 1)
-                    found.push(room.name + " 有多个" + z5.registry().layers[key].label + "图层，选中靠上的一个，点 Layer > Merge Layer Down");
+                    found.push(room.name + " 有多个" + z5.registry().layers[key].label + "图层，在 Layers 里删掉多余的，复制出来的在上面");
         const wrong = faults(map);
         const count = wrong.rooms.length + wrong.objects.length;
         if (count) found.push(count + " 个房间或对象的编号重复或缺失");
@@ -749,7 +747,11 @@ zero5.push(function (z5) {
 
     function build() {
         const map = tiled.activeAsset && tiled.activeAsset.isTileMap ? tiled.activeAsset : null;
-        if (map) view.seen = signature(map);
+        if (map) {
+            view.seen = signature(map);
+            const shown = currentRoom(map);
+            if (shown && !mode && !drag && tiled.mapEditor.selectedTool === tool) draw(map, shown, null);
+        }
         if (!panel) return;
         panel.clear();
         panel.newRowMode = Dialog.ManualRows;
@@ -888,13 +890,13 @@ zero5.push(function (z5) {
         const label = form.addTextInput("房间名", "");
         const size = (text, key, value) => {
             const spec = z5.registry().room.properties[key];
-            const widget = form.addNumberInput(text);
+            const widget = form.addNumberInput(text + "（" + spec.min + " 起）");
             Object.assign(widget, { decimals: 0, minimum: spec.min, maximum: spec.max, singleStep: spec.step, suffix: " px", value });
             return widget;
         };
         const width = size("宽", "width", 480), height = size("高", "height", 160);
         form.addSeparator();
-        const problem = form.addLabel("编号用小写字母、数字和连字符，创建后不再改");
+        const problem = form.addLabel("宽和高是 16 的倍数。编号用小写字母、数字和连字符，创建后不再改");
         form.addButton("创建").clicked.connect(() => {
             const spec = { id: id.text.trim(), name: label.text.trim(), width: width.value, height: height.value };
             if (spec.width % CELL || spec.height % CELL) {
