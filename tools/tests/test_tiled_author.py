@@ -47,7 +47,8 @@ tiled.activeAssetChanged.connect(function () {
     started = true;
     try { var f = new TextFile(%(script)s, TextFile.ReadOnly); var s = f.readAll(); f.close(); (0, eval)(s); }
     catch (e) { OUT("driver", e + " " + e.stack); }
-    OUT("done", 1);
+    var turns = 12;  // for what the script left for later
+    (function next() { if (turns--) Qt.callLater(next); else OUT("done", 1); })();
 });
 """
 
@@ -129,16 +130,32 @@ function still(m, fn) {
     return content(m) === before && m.modified === was;
 }
 function run(name, fn) { try { OUT(name, fn()); } catch (e) { OUT(name, { error: e + " " + e.stack }); } }
-// The panel is built from a stand-in, so that its widgets can be worked.
-var widgets = {};
-Dialog = function () {
-    const signal = () => ({ connect(f) { this.emit = f; } });
-    const make = label => widgets[label] = { toggled: signal(), valueChanged: signal(), editingFinished: signal(),
-        currentIndexChanged: signal(), clicked: signal() };
-    return { visible: true, show() {}, close() {}, clear() { widgets = {}; }, addNewRow() {}, addLabel: make,
-        addHeading: make, addSeparator: make, addButton: make, addCheckBox: make, addNumberInput: make,
-        addTextInput: make, addComboBox: make };
+// The dialogs are real ones, so that their signals and lifetimes are too; this only
+// remembers the widgets by label. The editor builds the panel again after the script.
+var widgets = {}, dialogs = [];
+const RealDialog = Dialog;
+Dialog = function (title) {
+    const dialog = new RealDialog(title);
+    dialogs.push(dialog);
+    widgets = {};
+    return new Proxy(dialog, {
+        set(target, key, value) { target[key] = value; return true; },
+        get(target, key) {
+            const value = target[key];
+            if (typeof value !== "function" || key === "finished") return value;
+            return (...args) => {
+                if (key === "clear") widgets = {};
+                const widget = value.apply(target, args);
+                if (key.startsWith("add") && widget) widgets[args[0]] = widget;
+                return widget;
+            };
+        }
+    });
 };
+for (const mode of ["ManualRows", "SameWidgetRows"]) Dialog[mode] = RealDialog[mode];
+const type = (label, text) => { widgets[label].text = text; widgets[label].editingFinished(); };
+const pick = (label, index) => { widgets[label].currentIndex = index; };
+const later = (name, fn) => Qt.callLater(() => run(name, fn));
 """
 
 # The lab: 480 x 160 at canvas 96, 64. Floor on row 9 except columns 20-24; a floor one cell thick at
@@ -147,17 +164,32 @@ SCENARIOS = r"""
 a.show(tiled.activeAsset);
 var LAB;
 const lab = () => { const m = open(LAB); return [m, z.rooms(m)[0]]; };
-const tiles = (m, fill) => {
-    const tile = m.tilesets[0].tile(1), edit = z.layer(z.rooms(m)[0], "terrain").edit();
-    for (let c = 0; c < 30; c++) for (let r = 0; r < 10; r++) if (fill(c, r)) edit.setTile(c, r, tile);
-    edit.apply();
+// Drags from the middle of one cell to that of another.
+const drag = (m, mode, from, to) => {
+    const { x, y } = z.rooms(m)[0].offset, t = a.tool, middle = cell => cell * 16 + 8;
+    a.setMode(mode);
+    t.mouseMoved(x + middle(from[0]), y + middle(from[1]), 0); t.mousePressed(1, x + middle(from[0]), y + middle(from[1]), 0);
+    t.mouseMoved(x + middle(to[0]), y + middle(to[1]), 0); t.mouseReleased();
+};
+const SOLID = "paint:solid", CLEAR = "paint:";
+// The tile of each cell, "." for none.
+const cells = (room, columns, rows) => {
+    const layer = z.layer(room, "terrain"), out = [];
+    for (let r = rows[0]; r <= rows[1]; r++) {
+        let text = "";
+        for (let c = columns[0]; c <= columns[1]; c++) { const tile = layer.tileAt(c, r); text += tile ? tile.id : "."; }
+        out.push(text);
+    }
+    return out;
 };
 run("new_level", () => {
     const spec = level => ({ level: level, title: "", id: "room-1", name: "L", width: 480, height: 160 });
     const m = a.newLevel(spec("lab")), room = z.rooms(m)[0];
     const out = { active: tiled.activeAsset.fileName === z.path("levels/lab.tmj"), clean: !m.modified,
         layers: room.layers.map(l => l.className), size: [room.property("width"), room.property("height")] };
-    tiles(m, (c, r) => r === 9 && (c < 20 || c > 24) || r === 5 && c >= 10 && c < 15 || c >= 26 && r >= 6);
+    drag(m, SOLID, [0, 9], [19, 9]); drag(m, SOLID, [29, 9], [25, 9]);
+    drag(m, SOLID, [10, 5], [14, 5]); drag(m, SOLID, [26, 9], [40, 6]);
+    a.setMode("");
     room.offset = Qt.point(96, 64);
     add(m, room, "pad", "pad-1", 32, 112);
     tiled.trigger("Save");
@@ -167,6 +199,20 @@ run("new_level", () => {
         try { a.newLevel(spec(level)); return false; } catch (e) { return true; } }).length;
     out.kept = read(z.path("levels/demo.tmj")) === demoText && read(z.path("levels/lab.tmj")) === LAB
         && !File.exists(z.path("up.tmj")) && !File.exists(z.path("levels/Bad.tmj"));
+    return out;
+});
+run("terrain", () => {
+    const [m, room] = lab(), out = {};
+    out.block = [step(m, () => drag(m, SOLID, [2, 1], [5, 3])), cells(room, [1, 6], [0, 4])];
+    out.hole = [step(m, () => drag(m, CLEAR, [3, 1], [3, 2])), cells(room, [1, 6], [0, 4])];
+    out.same = still(m, () => drag(m, CLEAR, [16, 1], [18, 3]));
+    out.edge = [step(m, () => drag(m, SOLID, [0, 0], [-4, -4])), cells(room, [0, 1], [0, 1])];
+    a.setMode(SOLID);
+    a.tool.mousePressed(2, 96 + 8, 64 + 8, 0);
+    out.ended = a.mode();
+    z.layer(room, "terrain").locked = true;
+    out.locked = still(m, () => drag(m, SOLID, [16, 1], [18, 3])) && a.message().includes("「地形」已锁定");
+    a.setMode("");
     return out;
 });
 run("landing", () => {
@@ -253,17 +299,17 @@ run("copy", () => {
 run("paste", () => {
     const m = demo(), room = z.rooms(m)[0], out = {};
     add(m, room, "guard", "guard-a", 300, 80, 0);  // first in the layer, but newer
-    out.found = a.duplicates(m).objects.map(at);
+    out.found = a.faults(m).objects.map(at);
     let n;
-    out.one = step(m, () => { n = a.renumber(m); });
+    out.one = step(m, () => { n = a.repair(m); });
     out.after = [n, at(obj(m, "intro.guard-a")), at(obj(m, "intro.guard-a-2"))];
-    out.again = still(m, () => a.renumber(m));
+    out.again = still(m, () => a.repair(m));
     const copy = new GroupLayer(room.name), layer = new ObjectGroup("o"), o = new MapObject(MapObject.Point, "G");
     copy.className = "room"; copy.setProperties(room.properties()); copy.offset = room.offset;
     layer.className = "objects"; o.className = "guard"; o.setProperty("id", "guard-a");
     layer.addObject(o); copy.addLayer(layer);
     m.macro("paste", () => m.insertLayerAt(0, copy));
-    out.room = step(m, () => { n = a.renumber(m); });
+    out.room = step(m, () => { n = a.repair(m); });
     out.rooms = [n, ...z.rooms(m).map(r => [r.property("id"), r.offset.x, r.offset.y, list(r).includes("guard-a")])];
     return out;
 });
@@ -281,7 +327,7 @@ run("locks", () => {
             place: () => a.place(m, room, links ? "exit" : "guard", 100, 40, false) };
         // With only the exits locked, a selection over two layers must stay whole.
         if (!links) Object.assign(ops, {
-            move: () => a.move(m, g, 100, 40), renumber: () => a.renumber(m),
+            move: () => a.move(m, g, 100, 40), renumber: () => a.repair(m),
             drag: () => { t.mousePressed(1, ox + 432, oy + 30, 0); t.mouseMoved(ox + 200, oy + 60, 0); t.mouseReleased(); } });
         for (const key in ops) {
             select(m, "intro.guard-b", ...(links ? ["intro.exit"] : []));
@@ -293,7 +339,7 @@ run("locks", () => {
 });
 run("panel", () => {
     const m = demo(), room = z.rooms(m)[0], g = obj(m, "intro.guard-a"), out = {};
-    const change = (label, value) => step(m, () => widgets[label].valueChanged.emit(value));
+    const change = (label, value) => step(m, () => { widgets[label].value = value; });
     m.selectedObjects = [g];
     a.show(m);
     out.patrol = [change("巡逻半径", 20), g.property("patrol")];
@@ -301,17 +347,19 @@ run("panel", () => {
     change("首次开火冷却", 90); change("首次开火冷却", 75); change("巡逻半径", 8);
     out.properties = g.properties();
     out.moved = [change("横坐标", 100), change("脚底高度", 80), at(g)];
-    out.name = [step(m, () => { widgets["显示名"].text = "N"; widgets["显示名"].editingFinished.emit(); }), g.name];
+    out.name = [step(m, () => type("显示名", "N")), g.name];
+    tiled.trigger("Save");
+    out.types = /"name":"(patrol|cooldown)",\s*"type":"(int|float)",\s*"value":8[,\s}]/.test(read(m.fileName));
     select(m, "intro.exit");
     a.show(m);
-    out.style = step(m, () => widgets["出口样式"].currentIndexChanged.emit(1));
-    widgets["出口样式"].currentIndexChanged.emit(0);
+    out.style = [step(m, () => pick("出口样式", 1)), obj(m, "intro.exit").property("style")];
+    pick("出口样式", 0);
     out.exit = obj(m, "intro.exit").properties();
     z.layer(room, "objects").locked = true;
     m.selectedObjects = [g];
     a.show(m);
     out.locked = ["巡逻半径", "横坐标"].map(
-        label => still(m, () => widgets[label].valueChanged.emit(33)) && a.message().includes("锁定"));
+        label => still(m, () => { widgets[label].value = 33; }) && a.message().includes("锁定"));
     return out;
 });
 run("delete", () => {
@@ -342,15 +390,20 @@ run("undo_all", () => {
 run("limits", () => {
     const m = demo(), pad = obj(m, "intro.pad-1"), out = {};  // 40 px wide
     m.selectedObjects = [pad]; a.show(m);
-    widgets["横坐标"].valueChanged.emit(9999); out.x = pad.x;
+    widgets["横坐标"].value = 9999; out.x = pad.x;
     out.most = widgets["宽"].maximum;
-    out.stay = still(m, () => widgets["宽"].valueChanged.emit(260)); out.width = pad.width;
-    widgets["横坐标"].valueChanged.emit(400); widgets["宽"].valueChanged.emit(80); out.wide = pad.width;
+    out.stay = still(m, () => { widgets["宽"].value = 260; }); out.width = pad.width;
+    widgets["横坐标"].value = 400; widgets["宽"].value = 80; out.wide = pad.width;
     out.left = widgets["横坐标"].maximum;
-    const name = widgets["显示名"], type = text => { name.text = text; name.editingFinished.emit(); };
-    type("N"); m.undo(); type("N");
+    type("显示名", "N"); m.undo(); type("显示名", "N");
     out.again = pad.name;
     return out;
+});
+run("between_pixels", () => {
+    const m = demo(), room = z.rooms(m)[0], g = add(m, room, "guard", "g", 361.33, 71.67);
+    add(m, room, "guard", "out", 480, 40);
+    const told = a.problems(m).map(text => [text.includes("不是整数"), text.includes("在房间外")]);
+    return { told: told, one: step(m, () => a.repair(m)), at: at(g), left: a.problems(m).length };
 });
 run("copied_layer", () => {
     const m = demo(), room = z.rooms(m)[0], out = {};
@@ -358,7 +411,7 @@ run("copied_layer", () => {
     tiled.trigger("DuplicateLayers");
     out.told = a.problems(m).filter(text => text.includes("多个对象图层")).length;
     tiled.trigger("MergeLayersDown");
-    out.renumbered = a.renumber(m);
+    out.renumbered = a.repair(m);
     out.left = [a.problems(m), room.layers.map(l => l.className), list(room)];
     return out;
 });
@@ -382,14 +435,14 @@ run("undo_while_dragging", () => {
 });
 run("room_form", () => {
     const first = demo();
-    tiled.actions.includes("Zero5NewRoom") && tiled.trigger("Zero5NewRoom");
-    const create = widgets["创建"].clicked, form = Object.assign({}, widgets);
-    Object.assign(form["房间编号"], { text: "b" }); Object.assign(form["房间名"], { text: "" });
+    tiled.trigger("Zero5NewRoom");
+    const create = widgets["创建"];
+    widgets["房间编号"].text = "b"; widgets["房间名"].text = "";
     const second = demo();
-    create.emit();
+    create.click();
     const out = { other: [z.rooms(first).length, z.rooms(second).length] };
     tiled.activeAsset = first;
-    create.emit();
+    create.click();
     out.back = z.rooms(first).map(room => room.property("id"));
     return out;
 });
@@ -412,7 +465,10 @@ run("wall", () => {
 run("rebuild", () => {
     let m = a.newLevel({ level: "rebuilt", title: "两屏示例", id: "intro", name: "起步场", width: 480, height: 160 });
     const room = z.rooms(m)[0];
-    tiles(m, (c, r) => r === 9 || c >= 18 && r >= 5);
+    drag(m, SOLID, [0, 9], [29, 9]); drag(m, SOLID, [18, 5], [29, 9]);
+    a.setMode("");
+    const drawn = room => JSON.stringify(cells(room, [0, 29], [0, 9])), same = drawn(room) === drawn(z.rooms(demo())[0]);
+    tiled.activeAsset = m;
     const put = (kind, x, y, id, name) => {
         const o = a.place(m, room, kind, x, y, false);
         m.macro("name", () => { o.setProperty("id", id); o.name = name; });
@@ -424,8 +480,8 @@ run("rebuild", () => {
     const b = put("guard", 432, 60, "guard-b", "守卫 B");
     put("exit", 464, 50, "exit", "出口");
     a.move(m, pad, 220, 112);
-    m.selectedObjects = [pad]; a.show(m); widgets["宽"].valueChanged.emit(40);
-    m.selectedObjects = [b]; a.show(m); widgets["首次开火冷却"].valueChanged.emit(90); widgets["巡逻半径"].valueChanged.emit(8);
+    m.selectedObjects = [pad]; a.show(m); widgets["宽"].value = 40;
+    m.selectedObjects = [b]; a.show(m); widgets["首次开火冷却"].value = 90; widgets["巡逻半径"].value = 8;
     m.macro("level", () => { m.setProperty("level_id", "demo"); m.setProperty("start", "intro.start"); });
     tiled.activeAsset = m;
     tiled.trigger("Save");
@@ -434,9 +490,58 @@ run("rebuild", () => {
     tiled.close(m);
     m = tiled.open(path);
     save(m, "second.tmp.tmj");
-    return { clean: clean, reopened: !m.modified };
+    return { clean: clean, reopened: !m.modified, tiles: same };
 });
 run("registry", () => z.registry());
+run("foreign_map", () => {
+    const m = new TileMap();
+    m.setTileSize(32, 32);
+    tiled.mapFormat("json").write(m, z.path("levels/plain.tmj"));
+    const plain = tiled.open(z.path("levels/plain.tmj"));
+    let refused = false;
+    try { a.addRoom(plain, newRoom("b")); } catch (e) { refused = true; }
+    return { refused: refused, still: still(plain, () => a.show(plain)) };
+});
+// Each of these waits for the panel that the one before it changed.
+var last;
+later("panel_lock", () => {
+    last = demo();
+    a.show(last);
+    widgets["对象"].checked = true;  // rebuilds the panel this box is in
+    return { locked: z.layer(z.rooms(last)[0], "objects").locked };
+});
+later("panel_buttons", () => {
+    const m = last, room = z.rooms(m)[0], out = { shown: widgets["对象"].checked };
+    widgets["对象"].checked = false;
+    out.open = !z.layer(room, "objects").locked;
+    select(m, "intro.guard-a"); a.show(m);
+    out.enter = ["守卫", "画实心地面", "复制", "新建房间…"].filter(label => widgets[label].autoDefault || widgets[label].default);
+    widgets["复制"].click();
+    out.copied = obj(m, "intro.guard-a-2") !== null;
+    widgets["撤销"].click(); out.undone = obj(m, "intro.guard-a-2") === null;
+    widgets["重做"].click(); out.redone = obj(m, "intro.guard-a-2") !== null;
+    type("关卡名", "新名"); type("房间名", "新房间");
+    out.names = [m.property("name"), room.name];
+    pick("吸附", 1); out.step = a.settings.step; pick("吸附", 0);
+    widgets["脚点自动落地"].checked = false; out.ground = a.settings.ground; widgets["脚点自动落地"].checked = true;
+    widgets["保存"].click(); out.saved = !m.modified;
+    widgets["守卫"].click(); out.mode = a.mode(); a.setMode("");
+    return out;
+});
+// Tiled deletes a closed dialog only when no script is running, so each step is a turn of its own.
+const opened = [];
+const steps = [
+    () => { select(last, "intro.guard-b"); a.show(last); opened.push(widgets["显示名"].text); },
+    ...["Zero5NewLevel", "Zero5NewRoom", "Zero5NewLevel"].map(
+        action => () => { tiled.trigger(action); opened.push(Object.keys(widgets).includes("关卡编号")); }),
+    () => { a.show(last); opened.push(widgets["显示名"].text); }];
+function next() {
+    const step = steps.shift();
+    if (!step) return OUT("reopened", opened);
+    for (const dialog of dialogs.splice(0)) if (dialog.close) dialog.close();
+    Qt.callLater(() => { run("reopen", step); next(); });
+}
+later("reopening", next);
 """
 
 
@@ -477,6 +582,29 @@ class InTiled:
 
 class Authoring(InTiled, unittest.TestCase):
     script = SCENARIOS
+
+    def test_terrain(self):
+        """0 1 2 are the tiles of an upper edge, 4 and 6 those of the sides, 3 and 7 inner corners, 5 plain."""
+        self.assertEqual(self.record("terrain"), {
+            "block": [True, ["......", ".0112.", ".4556.", ".4556.", "......"]],
+            "hole": [True, ["......", ".0.02.", ".4.46.", ".4136.", "......"]],
+            "same": True, "edge": [True, ["6.", ".."]], "ended": "", "locked": True})
+
+    def test_positions_between_pixels(self):
+        self.assertEqual(self.record("between_pixels"), {
+            "told": [[True, False], [False, True]], "one": True, "at": [361, 71], "left": 1})
+
+    def test_map_of_another_project(self):
+        self.assertEqual(self.record("foreign_map"), {"refused": True, "still": True})
+
+    def test_panel_is_rebuilt_after_its_own_signals(self):
+        self.assertEqual(self.record("panel_lock"), {"locked": True})
+        self.assertEqual(self.record("panel_buttons"), {
+            "shown": True, "open": True, "enter": [], "copied": True, "undone": True, "redone": True,
+            "names": ["新名", "新房间"], "step": 16, "ground": False, "saved": True, "mode": "guard"})
+
+    def test_closed_dialogs_open_again(self):
+        self.assertEqual(self.record("reopened"), ["守卫 B", True, False, True, "守卫 B"])
 
     def test_landing_steps_and_edges(self):
         self.assertEqual(self.record("landing"), {
@@ -528,7 +656,7 @@ class Authoring(InTiled, unittest.TestCase):
     def test_panel(self):
         self.assertEqual(self.record("panel"), {
             "patrol": [True, 20], "back": [True, True], "properties": {"id": "guard-a", "patrol": 8},
-            "moved": [True, True, [100, 80]], "name": [True, "N"], "style": True, "exit": {"id": "exit"},
+            "moved": [True, True, [100, 80]], "name": [True, "N"], "types": True, "style": [True, "shutter"], "exit": {"id": "exit"},
             "locked": [True, True]})
 
     def test_delete_asks_first(self):
@@ -569,7 +697,7 @@ class Authoring(InTiled, unittest.TestCase):
         self.assertEqual(self.record("wall"), {"still": True})
 
     def test_demo_from_nothing_exports_the_same(self):
-        self.assertEqual(self.record("rebuild"), {"clean": True, "reopened": True})
+        self.assertEqual(self.record("rebuild"), {"clean": True, "reopened": True, "tiles": True})
         texts = []
         for name in ("first", "second"):
             out = self.repo / ("build/%s.json" % name)
@@ -614,8 +742,8 @@ run("module", () => {
     const out = { one: one, object: [o.name, o.x, o.y, o.width, o.height, o.layer.className, o.layer.name],
         layers: a.addRoom(m, newRoom("b")).layers.map(l => l.className) };
     a.show(m); m.selectedObjects = [o]; a.show(m);
-    widgets["湿"].toggled.emit(true); out.wet = o.property("wet");
-    widgets["湿"].toggled.emit(false); out.dry = o.property("wet") === undefined;
+    widgets["湿"].checked = true; out.wet = o.property("wet");
+    widgets["湿"].checked = false; out.dry = o.property("wet") === undefined;
     return out;
 });
 run("registry", () => z.registry());

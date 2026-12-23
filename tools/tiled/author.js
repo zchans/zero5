@@ -38,8 +38,15 @@ zero5.push(function (z5) {
 
     // Whether the layer may be changed; says so if not.
     function open(layer) {
-        if (!z5.locked(layer)) return true;
-        return say("「" + layer.name + "」已锁定，先在面板或图层栏解锁");
+        for (let at = layer; at; at = at.parentLayer)
+            if (at.locked) return say("「" + at.name + "」已锁定，先在面板或图层栏解锁");
+        return true;
+    }
+
+    // One undo step made from the panel, which then need not be built again.
+    function record(map, text, change) {
+        map.macro(text, change);
+        view.seen = signature(map);
     }
 
     // --- positions ---------------------------------------------------------------
@@ -166,8 +173,7 @@ zero5.push(function (z5) {
     }
 
     function set(map, object, label, change) {
-        if (open(object.layer)) map.macro("修改" + name(object) + "的" + label, change);
-        view.seen = signature(map);
+        if (open(object.layer)) record(map, "修改" + name(object) + "的" + label, change);
     }
 
     // Known objects of a selection whose layers are open, or an empty list.
@@ -231,8 +237,11 @@ zero5.push(function (z5) {
         if (objects.length) say(missed.length ? missed.join("、") + " 所在的一列没有地面，没有移动" : "已落地");
     }
 
-    // Copies made by Tiled itself keep the id of the original, which has the lower Tiled number.
-    function duplicates(map) {
+    const crooked = object => [object.x, object.y, object.width, object.height].some(value => !Number.isInteger(value));
+
+    // What Tiled's own copying leaves behind: ids of the original, which has the lower
+    // Tiled number, and positions between two pixels.
+    function faults(map) {
         const rooms = [], objects = [], seen = {};
         for (const room of z5.rooms(map).sort((a, b) => a.id - b.id)) {
             if (seen[room.property("id")]) rooms.push(room);
@@ -244,14 +253,15 @@ zero5.push(function (z5) {
                 inside[id] = true;
             }
         }
-        return { rooms, objects };
+        const between = [];
+        for (const room of z5.rooms(map)) between.push(...z5.objects(room).filter(object => z5.kind(object) && crooked(object)));
+        return { rooms, objects, between, count: rooms.length + objects.length + between.length };
     }
 
-    function renumber(map) {
-        const found = duplicates(map);
-        if (![...found.rooms, ...found.objects.map(object => object.layer)].every(open)) return -1;
-        const count = found.rooms.length + found.objects.length;
-        if (count) map.macro("重新编号", () => {
+    function repair(map) {
+        const found = faults(map);
+        if (![...found.rooms, ...[...found.objects, ...found.between].map(object => object.layer)].every(open)) return -1;
+        if (found.count) map.macro("修复编号和坐标", () => {
             const used = new Set(z5.rooms(map).map(room => room.property("id")));
             for (const room of found.rooms) {
                 const fresh = renumbered(room, used);
@@ -266,9 +276,13 @@ zero5.push(function (z5) {
                 object.setProperty("id", fresh.id);
                 object.name = fresh.name;
             }
+            for (const object of found.between) {
+                object.pos = Qt.point(Math.floor(object.x), Math.floor(object.y));
+                object.size = Qt.size(Math.floor(object.width), Math.floor(object.height));
+            }
         });
-        say(count ? "已给 " + count + " 个房间或对象换上新编号" : "没有重复的编号");
-        return count;
+        say(found.count ? "已换上 " + (found.rooms.length + found.objects.length) + " 个新编号，取整 " + found.between.length + " 个坐标" : "没有要修复的编号和坐标");
+        return found.count;
     }
 
     // --- rooms and levels ----------------------------------------------------------
@@ -279,6 +293,7 @@ zero5.push(function (z5) {
     }
 
     function badRoom(map, spec) {
+        if (map && map.property("schema_version") === undefined) return "这张地图不是用「新建关卡」建的";
         if (!ID.test(spec.id)) return "房间编号要用小写字母、数字和连字符，以字母开头";
         if (map && z5.rooms(map).some(room => room.property("id") === spec.id)) return "已经有编号为 " + spec.id + " 的房间";
         return "";
@@ -313,41 +328,71 @@ zero5.push(function (z5) {
         map.setProperty("level_id", spec.level);
         map.setProperty("name", spec.title || spec.level);
         map.setProperty("start", "");
-        const tiles = tiled.tilesetFormat("json").read(z5.path("levels/greybox.tsj"));
-        map.addTileset(tiles);
+        // Read once more, the tileset would be listed twice beside maps that are open.
+        const source = z5.path("levels/greybox.tsj");
+        const shared = [].concat(...tiled.openAssets.filter(asset => asset.isTileMap).map(asset => asset.tilesets));
+        map.addTileset(shared.find(tileset => tileset.fileName === source) || tiled.tilesetFormat("json").read(source));
         addRoom(map, spec);
         const failed = tiled.mapFormat("json").write(map, path);
         if (failed) throw new Error(failed);
         const opened = tiled.open(path);
         const room = z5.rooms(opened)[0];
         select(opened, room, []);
+        look(room);
         say("已新建 levels/" + spec.level + ".tmj，先画地形，再摆出生点");
         return opened;
     }
 
-    function paintTerrain(map) {
-        const room = currentRoom(map);
-        const terrain = room && z5.layer(room, "terrain");
-        if (!terrain) return say("这个房间没有地形层");
-        if (!open(terrain)) return false;
-        map.currentLayer = terrain;
-        for (const tileset of map.tilesets) {
-            const tile = tileset.tiles.find(t => z5.registry().terrain[t.className]);
-            if (!tile) continue;
-            const brush = new TileMap();
-            brush.setTileSize(CELL, CELL);
-            brush.setSize(1, 1);
-            const layer = new TileLayer();
-            layer.width = layer.height = 1;
+    // Shows the whole room. Tiled itself zooms far into a map without tiles.
+    function look(room) {
+        const canvas = tiled.mapEditor.currentMapView;
+        const width = room.property("width"), height = room.property("height");
+        if (!canvas) return;
+        // The canvas of a map just opened has its size only later.
+        Qt.callLater(() => {
+            canvas.scale = clamp(Math.min(720 / width, 480 / height), 0.25, 2);
+            canvas.centerOn(room.offset.x + width / 2, room.offset.y + height / 2);
+        });
+    }
+
+    // --- terrain -------------------------------------------------------------------
+
+    // The greybox tiles draw the edges of a block. Which one fits depends on the cells
+    // around that are open; beyond the room there are none.
+    function edged(solid, x, y) {
+        const free = (dx, dy) => !solid(x + dx, y + dy);
+        if (free(0, -1)) return free(-1, 0) ? 0 : free(1, 0) ? 2 : 1;
+        if (free(-1, 0)) return 4;
+        if (free(1, 0)) return 6;
+        return free(-1, -1) ? 3 : free(1, -1) ? 7 : 5;
+    }
+
+    // Fills cells of a room with one class of terrain, or clears them for "".
+    function paint(map, room, terrain, column, row, columns, rows) {
+        const layer = z5.layer(room, "terrain");
+        if (!layer) return say("这个房间没有地形层");
+        if (!open(layer)) return false;
+        const tiles = [];
+        for (const tileset of map.tilesets) tiles.push(...tileset.tiles);
+        const chosen = terrain ? tiles.find(tile => tile.className === terrain) : null;
+        if (chosen === undefined) return say("图块集里没有" + z5.registry().terrain[terrain].label);
+        const inside = (x, y) => x >= column && y >= row && x < column + columns && y < row + rows;
+        const last = [room.property("width") / CELL - 1, room.property("height") / CELL - 1];
+        const at = (x, y) => inside(x, y) ? chosen : layer.tileAt(x, y);
+        const greybox = tile => !!tile && tile.tileset.name === "greybox" && SURFACES.includes(tile.className);
+        const solid = (x, y) => x < 0 || y < 0 || x > last[0] || y > last[1] || greybox(at(x, y));
+        const changes = [];
+        for (let y = Math.max(0, row - 1); y <= Math.min(last[1], row + rows); y++)
+            for (let x = Math.max(0, column - 1); x <= Math.min(last[0], column + columns); x++) {
+                const tile = greybox(at(x, y)) ? at(x, y).tileset.tile(edged(solid, x, y)) : at(x, y);
+                if (tile !== layer.tileAt(x, y)) changes.push([x, y, tile]);
+            }
+        if (changes.length) map.macro(terrain ? "画地形" : "擦地形", () => {
             const edit = layer.edit();
-            edit.setTile(0, 0, tile);
+            for (const [x, y, tile] of changes) edit.setTile(x, y, tile);
             edit.apply();
-            brush.addLayer(layer);
-            tiled.mapEditor.currentBrush = brush;
-            break;
-        }
-        tiled.trigger("StampTool");
-        return say("左键画地形，右键取图块。换成矩形工具可以画整块，橡皮擦可以擦掉");
+        });
+        return true;
     }
 
     // --- drawing on the canvas -------------------------------------------------------
@@ -383,7 +428,7 @@ zero5.push(function (z5) {
             fill(x, y, 1, h, color);
             fill(x + w - 1, y, 1, h, color);
         };
-        const paint = (kind, at, w, range, strong) => {
+        const mark = (kind, at, w, range, strong) => {
             const rgb = parseInt(kind.preview.color.slice(1), 16);
             const alpha = a => (a * 0x1000000 + rgb) >>> 0;
             const [x, y, bw, bh] = box(kind, at, w);
@@ -398,9 +443,13 @@ zero5.push(function (z5) {
         const chosen = map.selectedObjects.map(object => object.id);
         for (const object of z5.objects(room)) {
             const kind = z5.kind(object);
-            if (kind) paint(kind, object, object.width, kind.preview.range ? z5.value(object, kind.preview.range) : 0, chosen.includes(object.id));
+            if (kind) mark(kind, object, object.width, kind.preview.range ? z5.value(object, kind.preview.range) : 0, chosen.includes(object.id));
         }
-        if (ghost) paint(kinds()[ghost.kind], ghost, ghost.width, ghost.range, true);
+        if (ghost && ghost.cells) {
+            const area = ghost.cells.map(cell => cell * CELL);
+            fill(...area, ghost.erase ? 0x80ff5a4f : 0x80a8c4e8);
+            frame(...area, 0xffffffff);
+        } else if (ghost) mark(kinds()[ghost.kind], ghost, ghost.width, ghost.range, true);
 
         const tiles = new Tileset("zero5-overlay");
         tiles.setTileSize(W, H);
@@ -423,7 +472,9 @@ zero5.push(function (z5) {
     // --- the tool ----------------------------------------------------------------------
 
     // Mouse positions are those of the canvas, objects those of their room.
+    const PAINT = "paint:";   // a mode with the class of terrain after it, or nothing to clear
     let drag = null;
+    const painting = () => mode.startsWith(PAINT);
 
     function roomAt(map, x, y) {
         return z5.rooms(map).find(room => x >= room.offset.x && y >= room.offset.y
@@ -433,14 +484,23 @@ zero5.push(function (z5) {
     function setMode(next) {
         mode = next;
         drag = null;
-        say(mode ? "在画布上点一下摆放" + kinds()[mode].label + "。按住 Shift 不吸附，Esc 取消" : "点选或拖动对象");
+        say(painting() ? "拖出要" + (mode === PAINT ? "擦掉" : "画上") + "的范围，右键结束"
+            : mode ? "点一下摆放" + kinds()[mode].label + "，右键取消。按住 Shift 不吸附" : "点选或拖动对象");
         if (tiled.mapEditor.selectedTool !== tool) tiled.trigger("Zero5Author");
         refresh();
     }
 
     // Undo can take away the object or its room while the button is held.
     function dropLost(map) {
-        if (drag && (!z5.rooms(map).includes(drag.room) || z5.roomOf(drag.object.layer) !== drag.room)) drag = null;
+        if (drag && (!z5.rooms(map).includes(drag.room) || drag.object && z5.roomOf(drag.object.layer) !== drag.room)) drag = null;
+    }
+
+    // The cells between where the button went down and the mouse, as column, row, columns, rows.
+    function cellsTo(room, from, x, y) {
+        const cell = (at, size) => clamp(Math.floor(at / CELL), 0, size / CELL - 1);
+        const to = [cell(x, room.property("width")), cell(y, room.property("height"))];
+        from = from || to;
+        return [Math.min(from[0], to[0]), Math.min(from[1], to[1]), Math.abs(from[0] - to[0]) + 1, Math.abs(from[1] - to[1]) + 1];
     }
 
     function hover(map, x, y, modifiers) {
@@ -453,7 +513,14 @@ zero5.push(function (z5) {
         view.y = y - room.offset.y;
         const fine = !!(modifiers & SHIFT);
         let ghost = null;
-        if (drag) {
+        if (painting()) {
+            if (drag) drag.cells = cellsTo(room, drag.from, view.x, view.y);
+            const cells = drag ? drag.cells : roomAt(map, x, y) && terrain && open(terrain) ? cellsTo(room, null, view.x, view.y) : null;
+            if (cells) {
+                ghost = { cells, erase: mode === PAINT };
+                say((ghost.erase ? "擦地形　" : "画地形　") + cells[2] + " × " + cells[3] + " 格");
+            }
+        } else if (drag) {
             const kind = z5.kind(drag.object);
             // The first pixels of a drag do nothing, so a click does not move an object.
             if (!drag.moved && Math.hypot(view.x - drag.x, view.y - drag.y) < 3) return;
@@ -461,13 +528,13 @@ zero5.push(function (z5) {
             drag.at = snap(room, kind, drag.object.x + view.x - drag.x, drag.object.y + view.y - drag.y, drag.object.width, drag.object, fine);
             ghost = { kind: drag.object.className, width: drag.object.width, range: kind.preview.range ? z5.value(drag.object, kind.preview.range) : 0 };
             Object.assign(ghost, drag.at);
-        } else if (mode && roomAt(map, x, y)) {
+        } else if (mode && roomAt(map, x, y) && open(z5.layer(room, kinds()[mode].layer) || room)) {
             const kind = kinds()[mode];
             const width = kind.shape === "point" ? 0 : Math.max(kind.min_width || 0, PAD_WIDTH);
             ghost = { kind: mode, width, range: kind.preview.range ? kind.properties[kind.preview.range].default : 0 };
             Object.assign(ghost, snap(room, kind, view.x - width / 2, view.y, width, null, fine));
         }
-        if (ghost) say(kinds()[ghost.kind].label + "　" + ghost.x + ", " + ghost.y + (ghost.grounded ? "　落地" : ""));
+        if (ghost && ghost.kind) say(kinds()[ghost.kind].label + "　" + ghost.x + ", " + ghost.y + (ghost.grounded ? "　落地" : ""));
         draw(map, room, ghost);
         if (!drag && signature(map) !== view.seen) refresh();
     }
@@ -478,6 +545,15 @@ zero5.push(function (z5) {
         if (!room) return say("点在房间里面");
         x -= room.offset.x;
         y -= room.offset.y;
+        if (painting()) {
+            const terrain = z5.layer(room, "terrain");
+            if (!terrain) return say("这个房间没有地形层");
+            if (open(terrain)) {
+                const [column, row] = cellsTo(room, null, x, y);
+                drag = { room, from: [column, row], cells: [column, row, 1, 1] };
+            }
+            return;
+        }
         if (mode) {
             const placed = place(map, room, mode, x, y, !!(modifiers & SHIFT));
             if (placed) mode = "";
@@ -495,7 +571,8 @@ zero5.push(function (z5) {
         dropLost(map);
         const done = drag;
         drag = null;
-        if (done && done.moved) move(map, done.object, done.at.x, done.at.y);
+        if (done && done.cells) paint(map, done.room, mode.slice(PAINT.length), ...done.cells);
+        else if (done && done.moved) move(map, done.object, done.at.x, done.at.y);
         refresh();
     }
 
@@ -544,6 +621,8 @@ zero5.push(function (z5) {
     // --- the panel -----------------------------------------------------------------------
 
     let panel = null;
+    let corner = Qt.rect(8, 100, 360, 300);  // over the docks on the left, not over the map
+    let waiting = false;
     let watched = null;
 
     // What the panel shows, to notice undo and changes made with other tools.
@@ -562,9 +641,10 @@ zero5.push(function (z5) {
             for (const key in z5.registry().layers)
                 if (room.layers.filter(layer => layer.className === key).length > 1)
                     found.push(room.name + " 有多个" + z5.registry().layers[key].label + "图层，选中靠上的一个，点 Layer > Merge Layer Down");
-        const twice = duplicates(map);
-        const count = twice.rooms.length + twice.objects.length;
+        const wrong = faults(map);
+        const count = wrong.rooms.length + wrong.objects.length;
         if (count) found.push(count + " 个房间或对象的编号重复或缺失");
+        if (wrong.between.length) found.push(wrong.between.length + " 个对象的坐标不是整数");
         const missing = (id, where) => {
             const target = id && z5.find(map, id);
             if (id && !(target && target.className === "player_start")) found.push(where + " 指向的 " + id + " 不存在");
@@ -574,6 +654,8 @@ zero5.push(function (z5) {
         for (const room of z5.rooms(map))
             for (const object of z5.objects(room)) {
                 const kind = z5.kind(object);
+                if (kind && (object.x < 0 || object.y < 0 || object.x > room.property("width") - Math.max(1, object.width)
+                    || object.y > room.property("height") - Math.max(1, object.height))) found.push(z5.fullId(object) + " 在房间外");
                 if (!kind) found.push(room.name + " 里有没登记的对象 " + (object.name || object.className || "（无名）"));
                 for (const key in kind ? kind.properties : {})
                     if (kind.properties[key].ref) missing(z5.value(object, key), z5.fullId(object));
@@ -602,10 +684,11 @@ zero5.push(function (z5) {
         return widget;
     }
 
+    // What these signals pass on is text; the value itself is in the widget.
     function choice(label, options, value, save) {
         const widget = panel.addComboBox(label, options.map(option => option[1]));
         widget.currentIndex = options.findIndex(option => option[0] === value);
-        widget.currentIndexChanged.connect(index => { if (options[index]) save(options[index][0]); });
+        widget.currentIndexChanged.connect(() => { if (options[widget.currentIndex]) save(options[widget.currentIndex][0]); });
         return widget;
     }
 
@@ -627,7 +710,7 @@ zero5.push(function (z5) {
         widget.suffix = suffix;
         widget.keyboardTracking = false;  // one change per value, not per digit
         widget.value = value;
-        widget.valueChanged.connect(save);
+        widget.valueChanged.connect(() => save(widget.value));
         return widget;
     }
 
@@ -635,6 +718,7 @@ zero5.push(function (z5) {
         panel.addNewRow();
         for (const [label, run, off] of list) {
             const button = panel.addButton(label);
+            button.autoDefault = false;  // or Enter anywhere in the panel would press it
             button.enabled = !off;
             button.clicked.connect(run);
         }
@@ -647,10 +731,21 @@ zero5.push(function (z5) {
         };
     }
 
+    // Building the panel again removes the widget whose signal is being handled, which
+    // makes Tiled crash. So this waits until the handler is done.
     function refresh() {
+        if (waiting) return;
+        waiting = true;
+        Qt.callLater(() => {
+            waiting = false;
+            build();
+        });
+    }
+
+    function build() {
         const map = tiled.activeAsset && tiled.activeAsset.isTileMap ? tiled.activeAsset : null;
         if (map) view.seen = signature(map);
-        if (!panel || !panel.visible) return;
+        if (!panel) return;
         panel.clear();
         panel.newRowMode = Dialog.ManualRows;
         const room = map && currentRoom(map);
@@ -659,9 +754,12 @@ zero5.push(function (z5) {
             buttons(["新建关卡…", () => levelDialog(null)], ["新建房间…", () => levelDialog(map), !map]);
             return;
         }
-        panel.addHeading("摆放", true);
-        buttons(...Object.keys(kinds()).map(key => [(mode === key ? "● " : "") + kinds()[key].label, () => setMode(mode === key ? "" : key)]),
-            ["画地形", act(paintTerrain)]);
+        // The keys for these do nothing while the panel has the focus.
+        buttons(["撤销", act(() => map.undo())], ["重做", act(() => map.redo())], ["保存", act(() => tiled.trigger("Save"))]);
+        panel.addSeparator("摆放");
+        buttons(...Object.keys(kinds()).map(key => [(mode === key ? "● " : "") + kinds()[key].label, () => setMode(mode === key ? "" : key)]));
+        buttons(...[...Object.keys(z5.registry().terrain), ""].map(key => [(mode === PAINT + key ? "● " : "")
+            + (key ? "画" + z5.registry().terrain[key].label : "擦地形"), () => setMode(mode === PAINT + key ? "" : PAINT + key)]));
         panel.newRowMode = Dialog.SameWidgetRows;
         choice("吸附", STEPS, settings.step, step => { settings.step = step; });
         const land = panel.addCheckBox("脚点自动落地", settings.ground);
@@ -672,22 +770,19 @@ zero5.push(function (z5) {
         const wrong = problems(map);
         if (wrong.length) {
             panel.addSeparator("还不能导出");
-            for (const line of wrong.slice(0, 4)) {
-                panel.addNewRow();
-                panel.addLabel(line);
-            }
-            if (wrong.length > 4) {
-                panel.addNewRow();
-                panel.addLabel("另有 " + (wrong.length - 4) + " 处");
-            }
-            const twice = duplicates(map);
-            if (twice.rooms.length + twice.objects.length) buttons(["重新编号", act(renumber)]);
+            wrong.slice(0, 4).forEach(line);
+            if (wrong.length > 4) line("另有 " + (wrong.length - 4) + " 处");
+            if (faults(map).count) buttons(["修复编号和坐标", act(repair)]);
         }
         if (message) {
             panel.addSeparator();
-            panel.addNewRow();
-            panel.addLabel(message);
+            line(message);
         }
+    }
+
+    function line(words) {
+        panel.addNewRow();
+        panel.addLabel(words).wordWrap = true;
     }
 
     function selection(map) {
@@ -746,12 +841,13 @@ zero5.push(function (z5) {
         lock("整个房间", room);
         for (const layer of room.layers) lock(layer.name, layer);
         panel.newRowMode = Dialog.SameWidgetRows;
-        const start = { label: "关卡起点", type: "string", ref: "player_start" };
+        text("关卡名", () => map.property("name") || "", next => record(map, "修改关卡名", () => map.setProperty("name", next)));
+        text("房间名", () => room.name, next => { if (open(room)) record(map, "修改房间名", () => { room.name = next; }); });
         const starts = [];
         for (const other of z5.rooms(map))
             for (const object of z5.objects(other))
-                if (object.className === start.ref) starts.push([z5.fullId(object), other.name + " · " + name(object)]);
-        if (starts.length) choice(start.label, starts, map.property("start"), id => map.setProperty("start", id));
+                if (object.className === "player_start") starts.push([z5.fullId(object), other.name + " · " + name(object)]);
+        if (starts.length) choice("关卡起点", starts, map.property("start"), id => record(map, "修改关卡起点", () => map.setProperty("start", id)));
         panel.newRowMode = Dialog.ManualRows;
         buttons(["新建房间…", () => levelDialog(map)], ["新建关卡…", () => levelDialog(null)]);
     }
@@ -760,11 +856,16 @@ zero5.push(function (z5) {
         if (!panel) {
             panel = new Dialog("Zero5 关卡面板");
             panel.minimumWidth = 360;
-            panel.geometry = Qt.rect(8, 100, 360, 300);  // over the docks on the left, not over the map
+            panel.geometry = corner;
+            panel.finished.connect(() => {  // Tiled deletes a dialog that is closed
+                const { x, y, width, height } = panel.geometry;
+                corner = Qt.rect(x, y, width, height);
+                panel = null;
+            });
         }
         panel.show();
         z5.reload();  // a module may have been added
-        refresh();
+        build();
         if (map && z5.rooms(map).length) tiled.trigger("Zero5Author");
     }
 
@@ -773,6 +874,7 @@ zero5.push(function (z5) {
     function levelDialog(map) {
         if (form) form.close();
         form = new Dialog(map ? "新建房间" : "新建关卡");
+        form.finished.connect(() => { form = null; });
         form.newRowMode = Dialog.SameWidgetRows;
         const level = map ? null : form.addTextInput("关卡编号", "");
         const title = map ? null : form.addTextInput("关卡名", "");
@@ -798,13 +900,13 @@ zero5.push(function (z5) {
                 return;
             }
             try {
-                if (map) addRoom(map, spec);
+                if (map) look(addRoom(map, spec));
                 else newLevel(Object.assign(spec, { level: level.text.trim(), title: title.text.trim() }));
             } catch (error) {
                 problem.text = error.message;
                 return;
             }
-            form.close();
+            if (form) form.close();
             show(tiled.activeAsset);
         });
         form.show();
@@ -845,9 +947,9 @@ zero5.push(function (z5) {
     z5.action({ id: "Zero5Ground", text: "让选中的对象落地", menus: objectMenus, run: map => { toGround(map); refresh(); } });
     z5.action({ id: "Zero5Copy", text: "复制并换新编号", shortcut: "Ctrl+Alt+D", menus: objectMenus, run: map => { duplicate(map); refresh(); } });
     z5.action({ id: "Zero5Delete", text: "删除并检查引用", menus: objectMenus, run: map => { remove(map); refresh(); } });
-    z5.action({ id: "Zero5Renumber", text: "给重复的对象换新编号", run: map => { renumber(map); refresh(); } });
+    z5.action({ id: "Zero5Repair", text: "修复重复的编号和坐标", run: map => { repair(map); refresh(); } });
 
     // For later tools and the tests.
-    z5.author = { settings, tool, setMode, place, move, duplicate, remove, toGround, renumber, duplicates, problems, addRoom, newLevel,
-        paintTerrain, ground, snap, nudge, show, press, hover, release, message: () => message, mode: () => mode };
+    z5.author = { settings, tool, setMode, place, move, duplicate, remove, toGround, repair, faults, problems, addRoom, newLevel,
+        paint, ground, snap, nudge, show, press, hover, release, message: () => message, mode: () => mode };
 });
