@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "rig": "S",
+  "frame": [
+    64,
+    48
+  ],
+  "foot": [
+    32,
+    45
+  ],
+  "body": [
+    20,
+    16,
+    24,
+    30
+  ],
+  "anims": {
+    "idle": {
+      "frames": [
+        0,
+        1
+      ],
+      "ticks": 18,
+      "loop": true
+    },
+    "move": {
+      "frames": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "ticks": 6,
+      "loop": true
+    },
+    "tell": {
+      "frames": [
+        6,
+        7
+      ],
+      "ticks": 12,
+      "loop": false
+    },
+    "attack": {
+      "frames": [
+        8,
+        9,
+        10
+      ],
+      "ticks": 5,
+      "loop": false
+    },
+    "hurt": {
+      "frames": [
+        11
+      ],
+      "ticks": 9,
+      "loop": false
+    },
+    "death": {
+      "frames": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "ticks": 5,
+      "loop": false
+    }
+  }
+}

@@ -569,3 +569,13 @@
 - 遗留　遭遇战没有试玩。玩法数值未试玩，候选素材许可未核实。
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　合入 main 后领取 AS01，从 tools/assets/check.py 的反例测试和步行兵骨架开始。
+
+## 2026-12-23T20:20:50Z | AS01 | Codex | 已完成
+- 开始时间　2026-12-23T20:10:45Z
+- 基线　agent/Codex-AS01-b6997349，领取提交 b6997349ac0e6e87c381f3c02a95439fc658193a，已复核远端分配。
+- 改动　脚本自制 5 套普通敌人和 4 套小头目灰稿。每套内 16 或 26 个不同姿势，合计 184 帧。定稿横排图与 60 Hz 动作格式，校验脚底像素、炮弹重叠、预告轮廓及来源。可组合角色、背景、图块与主角占位框预览。
+- 文件　prototype/assets/stages/common/ 含 PNG、JSON、来源和导入文件。tools/assets/ 含规格、重画、检查和预览命令。tools/tests/test_assets.py 覆盖反例与重建。
+- 验证　python3 tools/assets/check.py 通过 9 套。python3 -m unittest tools.tests.test_assets 通过 25 项。preview.py 导出 240 × 160 及 960 × 640，测试比对最近邻像素。Linux Godot 4.7 的 bash tools/cloud_smoke.sh 通过 31 项。最后为三口机体第一招预告增加背鳍，消除与移动帧重复，重跑专项、无头导入和 bash tools/build_playtest.sh check，双包通过，3 项反例均被拒绝。
+- 遗留　仅为素材模板，未改玩法。关卡实装等 ED13–15，AM01 与 AE01 的预览仍需人工确认。最后的背鳍改动未重跑全套关卡回放。
+- 额度　未知，平台无可靠剩余额度读数，按不足处理，核验分支后停止。
+- 下一步　审核 AS01，合并时在 prototype/ASSET_INVENTORY.md 中链接来源。合入后可按 tasks/ASSETS.md 的 ferric 小节分别领取 AM01 或 AE01，先做教学屏或步行兵变体。
