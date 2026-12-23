@@ -4,6 +4,7 @@ extends Node2D
 const SETTINGS_MENU := preload("res://scripts/settings_menu.gd")
 const ARCHIVE_READER := preload("res://scripts/runtime/archive_reader.gd")
 const ARCHIVE_DATA := preload("res://scripts/runtime/archive_data.gd")
+const ARMOR_CHIPS := preload("res://scripts/runtime/armor_chips.gd")
 const MENU_ART := preload("res://scripts/runtime/rmz_menu_art.gd")
 const SKY := preload("res://assets/foundry/sky.png")
 const UI := preload("res://scripts/ui_style.gd")
@@ -315,8 +316,8 @@ func _draw_left_panel() -> void:
 
 func _draw_right_dossier() -> void:
 	UI.cyber_panel(self, RIGHT_PANEL_RECT, false)
-	# Top strip: Zero portrait on left, active loadout + 16x16 weapon icons on right.
-	MENU_ART.draw_zero_portrait(self, Vector2(145, 12), Vector2(36, 36))
+	# Top row (y = 11..46): Zero portrait + active loadout & Main/Sub weapons.
+	MENU_ART.draw_zero_portrait(self, Vector2(144, 11), Vector2(34, 34))
 	var loadout := "A"
 	var main_weapon := "saber"
 	var sub_weapon := "buster"
@@ -328,27 +329,40 @@ func _draw_right_dossier() -> void:
 			main_weapon = str(settings.get_loadout_weapon(loadout, "main"))
 			sub_weapon = str(settings.get_loadout_weapon(loadout, "sub"))
 
-	UI.text_shadow(self, "方案 %s" % loadout, Vector2(186, 20), 8, UI.GOLD, 44)
-	_draw_weapon_slot(Vector2(186, 24), main_weapon, "主")
-	_draw_weapon_slot(Vector2(209, 24), sub_weapon, "副")
+	UI.text_shadow(self, "方案 %s" % loadout, Vector2(184, 18), 8, UI.GOLD, 44)
+	_draw_weapon_slot(Vector2(184, 21), main_weapon, "主")
+	_draw_weapon_slot(Vector2(207, 21), sub_weapon, "副")
 
-	# Horizontal cyan divider at y = 53.
-	draw_rect(Rect2(145, 53, 84, 1), UI.CYAN_MID)
-	draw_rect(Rect2(145, 54, 84, 1), UI.CYAN_DARK)
+	# Thin 1px cyan divider separating weapons from armor strip (y = 48).
+	draw_rect(Rect2(145, 48, 84, 1), UI.CYAN_DARK)
 
+	# Compact Head/Body/Foot armor chip strip (y = 50..67).
+	for i in ARMOR_CHIPS.SLOTS.size():
+		var slot: String = ARMOR_CHIPS.SLOTS[i]
+		var chip_id := "none"
+		if settings != null and settings.has_method("get_armor_chip"):
+			chip_id = str(settings.get_armor_chip(slot))
+		var base_x := 145.0 + float(i) * 28.0
+		_draw_armor_slot(Vector2(base_x, 61.0), Vector2(base_x + 8.0, 50.0), slot, chip_id)
+
+	# Horizontal cyan divider at y = 69..70.
+	draw_rect(Rect2(145, 69, 84, 1), UI.CYAN_MID)
+	draw_rect(Rect2(145, 70, 84, 1), UI.CYAN_DARK)
+
+	# Dynamic dossier preview (y = 72..120).
 	var info := _dossier_for(selected_index)
-	UI.text_shadow(self, str(info["code"]), Vector2(146, 72), 13, UI.GOLD)
+	UI.text_shadow(self, str(info["code"]), Vector2(146, 84), 12, UI.GOLD)
 	var badge_kind := str(info.get("icon", ""))
 	if badge_kind == "disk":
-		MENU_ART.draw_disk_icon(self, Vector2(214, 59), ARCHIVE_DATA.unread_count() == 0, true)
+		MENU_ART.draw_disk_icon(self, Vector2(214, 72), ARCHIVE_DATA.unread_count() == 0, true)
 	elif badge_kind == "tank":
 		var tank := clampi(int(_save_data.get("tank", 0)), 0, 32)
-		MENU_ART.draw_subtank_icon(self, Vector2(212, 57), tank, 32)
+		MENU_ART.draw_subtank_icon(self, Vector2(212, 71), tank, 32)
 
-	UI.text_shadow(self, str(info["title"]), Vector2(146, 87), 10, UI.TEXT, 84)
-	draw_rect(Rect2(146, 91, 82, 1), UI.CYAN_DARK)
-	UI.text_shadow(self, str(info["line1"]), Vector2(146, 103), 8, UI.CYAN_BRIGHT, 84)
-	UI.text_shadow(self, str(info["line2"]), Vector2(146, 116), 8, UI.MUTED, 84)
+	UI.text_shadow(self, str(info["title"]), Vector2(146, 96), 9, UI.TEXT, 84)
+	draw_rect(Rect2(146, 99, 82, 1), UI.CYAN_DARK)
+	UI.text_shadow(self, str(info["line1"]), Vector2(146, 109), 8, UI.CYAN_BRIGHT, 84)
+	UI.text_shadow(self, str(info["line2"]), Vector2(146, 119), 8, UI.MUTED, 84)
 
 
 func _draw_weapon_slot(top_left: Vector2, weapon: String, slot_label: String) -> void:
@@ -357,7 +371,22 @@ func _draw_weapon_slot(top_left: Vector2, weapon: String, slot_label: String) ->
 	draw_rect(box, UI.CYAN_DARK, false, 1.0)
 	MENU_ART.draw_weapon_icon(self, weapon, top_left + Vector2(1, 1))
 	var lw := UI.width_of(slot_label, 7)
-	UI.text_shadow(self, slot_label, Vector2(top_left.x + roundf((18.0 - lw) * 0.5), top_left.y + 26.0), 7, UI.MUTED)
+	UI.text_shadow(self, slot_label, Vector2(top_left.x + roundf((18.0 - lw) * 0.5), top_left.y + 24.0), 7, UI.MUTED)
+
+
+func _draw_armor_slot(letter_pos: Vector2, box_pos: Vector2, slot: String, chip_id: String) -> void:
+	var equipped := chip_id != "none"
+	var slot_short := str(ARMOR_CHIPS.SLOT_SHORT.get(slot, ""))
+	UI.text_shadow(self, slot_short, letter_pos, 7, UI.GOLD if equipped else UI.MUTED)
+	var box := Rect2(box_pos, Vector2(18, 18))
+	draw_rect(box, Color("0a3654") if equipped else UI.PANEL_DARK)
+	draw_rect(box, UI.CYAN_BRIGHT if equipped else UI.CYAN_DARK, false, 1.0)
+	if equipped:
+		draw_rect(Rect2(box_pos, Vector2(2, 1)), UI.GOLD)
+		draw_rect(Rect2(box_pos, Vector2(1, 2)), UI.GOLD)
+		draw_rect(Rect2(box_pos + Vector2(16, 17), Vector2(2, 1)), UI.GOLD)
+		draw_rect(Rect2(box_pos + Vector2(17, 16), Vector2(1, 2)), UI.GOLD)
+	MENU_ART.draw_chip_icon(self, slot, chip_id, box_pos + Vector2(1, 1))
 
 
 func _dossier_for(index: int) -> Dictionary:

@@ -69,6 +69,8 @@ var wall_regrab_lock_ticks := 0
 var hurt_ticks := 0
 var invulnerable_ticks := 0
 var death_ticks := 0
+var air_jumps_remaining := 0
+var _auto_recover_ticks := 0
 var buster_cooldown_ticks := 0
 var _buster_buffer_ticks := 0
 var _hitstop_presses: Dictionary[StringName, bool] = {}
@@ -203,6 +205,7 @@ func begin_door_2d(airborne: bool) -> void:
 	_hitstop_presses.clear()
 	jump_buffer_ticks = 0
 	jump_dash_window = 0
+	_auto_recover_ticks = 0
 	_cut_jump_next_tick = false
 	_clear_wall_visual()
 	dash_ticks = 0
@@ -273,8 +276,11 @@ func _step_player(delta: float) -> void:
 	var was_on_floor := is_on_floor()
 	if was_on_floor:
 		coyote_ticks = 4 if assist else T.COYOTE_TICKS
+		air_jumps_remaining = 1 if equipped_armor("foot") == "double_jump" else 0
 	else:
 		coyote_ticks = maxi(0, coyote_ticks - 1)
+		if equipped_armor("foot") != "double_jump":
+			air_jumps_remaining = 0
 
 	var jump_pressed := can_act and _just_pressed(&"jump")
 	var dash_pressed := can_act and _just_pressed(&"dash")
@@ -339,6 +345,7 @@ func _step_player(delta: float) -> void:
 	if is_on_wall():
 		last_wall_normal = get_wall_normal()
 		wall_contact_ticks = 2
+		air_jumps_remaining = 1 if equipped_armor("foot") == "double_jump" else 0
 	# Zero's GBA update order moves with current velocity, then adds gravity.
 	if not suppress_gravity_for_ground_dash and not is_on_floor():
 		velocity.y = minf(velocity.y + T.GRAVITY * water_factor() * delta, T.MAX_FALL_SPEED * water_factor())
@@ -366,6 +373,19 @@ func _step_player(delta: float) -> void:
 		return
 
 	_update_attack()
+	if equipped_armor("head") == "auto_recover" \
+			and is_on_floor() \
+			and absf(velocity.x) < 0.1 \
+			and hurt_ticks == 0 \
+			and death_ticks == 0 \
+			and hp < T.MAX_HP \
+			and attack_data.is_empty():
+		_auto_recover_ticks += 1
+		if _auto_recover_ticks >= 150:
+			_auto_recover_ticks = 0
+			heal(1)
+	else:
+		_auto_recover_ticks = 0
 	_update_state()
 	_update_run_gait_clock()
 	_update_dash_jump_trail_state(was_on_floor)
@@ -441,7 +461,7 @@ func _slide_under_ceiling() -> void:
 		if get_world_2d().direct_space_state.intersect_ray(floor_ray).is_empty():
 			velocity = Vector2.ZERO
 			return
-	velocity = Vector2(facing * T.RUN_SPEED, 0)
+	velocity = Vector2(facing * _effective_run_speed(), 0)
 
 
 func _normal_motion() -> void:
@@ -454,6 +474,7 @@ func _normal_motion() -> void:
 	if not is_zero_approx(axis) and not wall_jump_input_locked and not ground_saber_locked:
 		facing = 1 if axis > 0.0 else -1
 
+	var run_speed := _effective_run_speed()
 	if is_on_floor():
 		if ground_saber_locked:
 			velocity.x = 0.0
@@ -467,12 +488,12 @@ func _normal_motion() -> void:
 			run_start_ticks -= 1
 		elif signf(axis) != signf(previous_axis):
 			run_start_ticks = 0
-			velocity.x = axis * T.RUN_SPEED
+			velocity.x = axis * run_speed
 		elif run_start_ticks > 0:
 			velocity.x = axis * T.RUN_START_SPEED
 			run_start_ticks -= 1
 		else:
-			velocity.x = axis * T.RUN_SPEED
+			velocity.x = axis * run_speed
 		if not is_zero_approx(velocity.x):
 			air_move_speed = absf(velocity.x)
 	else:
@@ -496,17 +517,29 @@ func _normal_motion() -> void:
 			_sound("jump")
 			velocity.y = T.JUMP_VELOCITY
 			jump_dash_window = 3 # Initialization is the first of four original rise checks.
-			air_move_speed = maxf(absf(velocity.x), T.RUN_SPEED)
+			air_move_speed = maxf(absf(velocity.x), run_speed)
 			jump_buffer_ticks = 0
 			coyote_ticks = 0
+		elif not touching_wall and air_jumps_remaining > 0 and equipped_armor("foot") == "double_jump" and _just_pressed(&"jump"):
+			air_jumps_remaining -= 1
+			_sound("jump")
+			velocity.y = T.JUMP_VELOCITY
+			_cut_jump_next_tick = false
+			jump_dash_window = 0
+			jump_buffer_ticks = 0
+			coyote_ticks = 0
+			dash_jump_trail_active = false
+			_clear_wall_visual()
+			air_move_speed = maxf(air_move_speed, run_speed)
 
 		if jump_buffer_ticks == 0:
 			_cut_jump_next_tick = not _held("jump")
 
-	if touching_wall and wall_regrab_lock_ticks == 0 and velocity.y > T.WALL_SLIDE_SPEED * water_factor():
+	var wall_slide_speed := _effective_wall_slide_speed() * water_factor()
+	if touching_wall and wall_regrab_lock_ticks == 0 and velocity.y > wall_slide_speed:
 		var pressing_wall := not is_zero_approx(axis) and signf(axis) == -signf(wall_normal.x)
 		if pressing_wall:
-			velocity.y = T.WALL_SLIDE_SPEED * water_factor()
+			velocity.y = wall_slide_speed
 
 	if wall_regrab_lock_ticks == 0 and velocity.y < 0.0 and not is_zero_approx(axis):
 		var requested_direction := 1 if axis > 0.0 else -1
@@ -527,10 +560,11 @@ func _start_wall_jump(wall_normal: Vector2) -> void:
 	wall_jump_direction = 1 if wall_normal.x > 0.0 else -1
 	var dash_wall_jump := _held("dash") or _just_pressed(&"dash")
 	air_move_speed = T.DASH_SPEED if dash_wall_jump else T.WALL_JUMP_X
-	velocity = Vector2(float(wall_jump_direction) * air_move_speed, T.WALL_JUMP_Y)
+	velocity = Vector2(float(wall_jump_direction) * air_move_speed, _effective_wall_jump_y())
 	wall_regrab_lock_ticks = T.WALL_REGRAB_LOCK_TICKS
 	jump_buffer_ticks = 0
 	coyote_ticks = 0
+	air_jumps_remaining = 1 if equipped_armor("foot") == "double_jump" else 0
 	if dash_wall_jump:
 		facing = wall_jump_direction
 		dash_cooldown_ticks = T.DASH_COOLDOWN_TICKS
@@ -563,7 +597,7 @@ func _update_wall_visual_state() -> void:
 	if sliding:
 		var wall_normal := _current_wall_normal()
 		facing = 1 if wall_normal.x > 0.0 else -1
-		velocity.y = T.WALL_SLIDE_SPEED * water_factor()
+		velocity.y = _effective_wall_slide_speed() * water_factor()
 		if wall_visual_kind != "slide":
 			_begin_wall_visual("slide")
 	elif wall_visual_kind == "slide":
@@ -735,6 +769,33 @@ func action_for_weapon(weapon: String) -> StringName:
 	return &"main_attack" if slot_for_weapon(weapon) == "main" else &"sub_attack"
 
 
+func equipped_armor(slot: String) -> String:
+	var settings := _settings_service()
+	if settings != null and settings.has_method("get_armor_chip"):
+		return String(settings.call("get_armor_chip", slot))
+	return "none"
+
+
+func _charge_semi_ticks() -> int:
+	return 26 if equipped_armor("head") == "quick_charge" else T.SABER_CHARGE_TICKS
+
+
+func _charge_full_ticks() -> int:
+	return 78 if equipped_armor("head") == "quick_charge" else T.SABER_FULL_CHARGE_TICKS
+
+
+func _effective_run_speed() -> float:
+	return T.RUN_SPEED * 1.2 if equipped_armor("foot") == "quick_foot" else T.RUN_SPEED
+
+
+func _effective_wall_jump_y() -> float:
+	return -321.0 if equipped_armor("foot") == "wall_boost" else T.WALL_JUMP_Y
+
+
+func _effective_wall_slide_speed() -> float:
+	return T.WALL_SLIDE_SPEED * 0.5 if equipped_armor("foot") == "spike_grip" else T.WALL_SLIDE_SPEED
+
+
 func _handle_loadout_switch_input() -> void:
 	if loadout_switch_cooldown_ticks > 0 or not _just_pressed(&"switch_loadout"):
 		return
@@ -801,25 +862,39 @@ func _update_menu_input_locks() -> void:
 func _handle_weapon_input() -> void:
 	if hurt_ticks > 0 or death_ticks > 0 or interaction_locked:
 		return
+	var auto_charge := equipped_armor("head") == "auto_charge"
+	var semi_ticks := _charge_semi_ticks()
+	var full_ticks := _charge_full_ticks()
 	var saber_action := action_for_weapon("saber")
 	var buster_action := action_for_weapon("buster")
+	var auto_saber_fired := false
 	if _just_pressed(saber_action):
 		if attack_data.is_empty():
-			_start_saber_attack(0)
+			if auto_charge and saber_hold_ticks >= semi_ticks:
+				var auto_level := 2 if saber_hold_ticks >= full_ticks else 1
+				saber_pending = false
+				saber_hold_ticks = 0
+				auto_saber_fired = true
+				_start_saber_attack(auto_level)
+			else:
+				_start_saber_attack(0)
 		elif _can_continue_standing_combo():
 			combo_queued = true
 
 	# Charge belongs to the held input, not to the current attack animation.
 	# A press during recovery (or another input lock) must not require a re-press.
 	if _held(saber_action):
-		saber_pending = true
-		saber_hold_ticks += 1
+		if not auto_saber_fired:
+			saber_pending = true
+			saber_hold_ticks += 1
+	elif auto_charge and attack_data.is_empty():
+		saber_hold_ticks = mini(saber_hold_ticks + 1, full_ticks)
 
 	if saber_pending and not _held(saber_action):
 		var charge_level := 0
-		if saber_hold_ticks >= T.SABER_FULL_CHARGE_TICKS:
+		if saber_hold_ticks >= full_ticks:
 			charge_level = 2
-		elif saber_hold_ticks >= T.SABER_CHARGE_TICKS:
+		elif saber_hold_ticks >= semi_ticks:
 			charge_level = 1
 		saber_pending = false
 		saber_hold_ticks = 0
@@ -829,16 +904,26 @@ func _handle_weapon_input() -> void:
 			_begin_air_saber_end()
 
 	# One pending tap, consumed on the first legal tick even if the shot cap is full.
-	if _just_pressed(buster_action):
-		_buster_buffer_ticks = T.BUSTER_BUFFER_TICKS + 1
 	var shot_level := FeelBusterShot.ChargeLevel.NORMAL
+	var auto_buster_fired := false
+	if _just_pressed(buster_action):
+		if auto_charge and buster_cooldown_ticks == 0 and buster_hold_ticks >= semi_ticks:
+			shot_level = FeelBusterShot.ChargeLevel.FULL if buster_hold_ticks >= full_ticks else FeelBusterShot.ChargeLevel.SEMI
+			buster_pending = false
+			buster_hold_ticks = 0
+			auto_buster_fired = true
+		else:
+			_buster_buffer_ticks = T.BUSTER_BUFFER_TICKS + 1
 	if _held(buster_action):
-		buster_pending = true
-		buster_hold_ticks += 1
+		if not auto_buster_fired:
+			buster_pending = true
+			buster_hold_ticks += 1
+	elif auto_charge and attack_data.is_empty() and buster_cooldown_ticks == 0:
+		buster_hold_ticks = mini(buster_hold_ticks + 1, full_ticks)
 	if buster_pending and not _held(buster_action):
-		if buster_hold_ticks >= T.BUSTER_FULL_CHARGE_TICKS:
+		if buster_hold_ticks >= full_ticks:
 			shot_level = FeelBusterShot.ChargeLevel.FULL
-		elif buster_hold_ticks >= T.BUSTER_CHARGE_TICKS:
+		elif buster_hold_ticks >= semi_ticks:
 			shot_level = FeelBusterShot.ChargeLevel.SEMI
 		buster_pending = false
 		buster_hold_ticks = 0
@@ -1087,14 +1172,28 @@ func buster_muzzle_local_position(motion_kind: String, shot_direction: int = 0) 
 func take_damage(amount: int, source_position: Vector2, kind: String = "contact") -> void:
 	if amount <= 0 or interaction_locked or invulnerable_ticks > 0 or death_ticks > 0:
 		return
+	var body_chip := equipped_armor("body")
+	var effective_amount := amount
+	var normalized_kind := kind.to_lower()
+	match body_chip:
+		"thermal_guard":
+			if normalized_kind in ["hazard", "thermal", "burn", "lava", "furnace", "damage"]:
+				effective_amount = maxi(1, floori(float(amount) * 0.5))
+		"hydro_guard":
+			if normalized_kind in ["contact", "hydro", "water", "ice", "hazard"]:
+				effective_amount = maxi(1, amount - 1)
+		"field_guard":
+			if normalized_kind in ["projectile", "shot", "bolt", "field", "laser", "enemy_shot"]:
+				effective_amount = maxi(1, amount - 1)
 	_hitstop_presses.clear()
 	_cut_jump_next_tick = false
 	_detach_ladder()
 	jump_dash_window = 0
 	coyote_ticks = 0
 	jump_buffer_ticks = 0
+	_auto_recover_ticks = 0
 	_sound("hurt")
-	hp = maxi(0, hp - amount)
+	hp = maxi(0, hp - effective_amount)
 	health_changed.emit(hp, T.MAX_HP)
 	_clear_attack()
 	_clear_buster_visual()
@@ -1103,13 +1202,16 @@ func take_damage(amount: int, source_position: Vector2, kind: String = "contact"
 	dash_jump_trail_active = false
 	_trail_sample_cooldown = 0
 	_clear_wall_visual()
-	invulnerable_ticks = T.INVULNERABLE_TICKS
+	invulnerable_ticks = T.INVULNERABLE_TICKS + (15 if body_chip == "thermal_guard" else 0)
 	var away := signf(global_position.x - source_position.x)
 	if is_zero_approx(away):
 		away = -float(facing)
 	velocity = Vector2(away * T.HURT_KNOCKBACK_X, T.HURT_KNOCKBACK_Y)
+	if body_chip == "absorber":
+		velocity.x *= 0.5
+		velocity.y *= 0.5
 	hurt_ticks = T.HURT_TICKS
-	hurt.emit(amount, source_position, kind)
+	hurt.emit(effective_amount, source_position, kind)
 	if hp <= 0:
 		kill()
 
@@ -1126,6 +1228,8 @@ func respawn() -> void:
 	jump_dash_window = 0
 	jump_buffer_ticks = 0
 	coyote_ticks = 0
+	air_jumps_remaining = 0
+	_auto_recover_ticks = 0
 	water_sources.clear()
 	global_position = spawn_point
 	velocity = Vector2.ZERO
@@ -1142,7 +1246,7 @@ func respawn() -> void:
 	_trail_sample_cooldown = 0
 	_moved_as_ground_dash_this_tick = false
 	_moved_distance_this_tick = 0.0
-	air_move_speed = T.RUN_SPEED
+	air_move_speed = _effective_run_speed()
 	run_start_ticks = 0
 	previous_axis = 0.0
 	run_gait_tick = 0
@@ -1605,7 +1709,8 @@ func _draw_charge() -> void:
 
 
 func _draw_charge_slot(slot: String, pending: bool, charge_ticks: int) -> void:
-	if not pending or charge_ticks < T.SABER_CHARGE_TICKS:
+	var show_charge := pending or equipped_armor("head") == "auto_charge"
+	if not show_charge or charge_ticks < _charge_semi_ticks():
 		return
 	if _combat_assets == null or not _combat_assets.available:
 		return
@@ -1618,14 +1723,15 @@ func _draw_charge_slot(slot: String, pending: bool, charge_ticks: int) -> void:
 
 
 func charge_effect_pose_data(slot: String, charge_ticks: int) -> Dictionary:
-	if _combat_assets == null or not _combat_assets.available or charge_ticks < T.SABER_CHARGE_TICKS:
+	var semi_ticks := _charge_semi_ticks()
+	if _combat_assets == null or not _combat_assets.available or charge_ticks < semi_ticks:
 		return {}
 	if slot != "main" and slot != "sub":
 		return {}
-	var level := "full" if charge_ticks >= T.SABER_FULL_CHARGE_TICKS else "semi"
+	var level := "full" if charge_ticks >= _charge_full_ticks() else "semi"
 	var resource_id := "charge_%s_%s" % [slot, level]
 	# Palette changes at full charge without restarting the slot's animation.
-	return _combat_assets.pose_data(resource_id, charge_ticks - T.SABER_CHARGE_TICKS)
+	return _combat_assets.pose_data(resource_id, charge_ticks - semi_ticks)
 
 
 func _charge_effect_offset() -> Vector2:
@@ -1653,6 +1759,8 @@ func _flip_point(point: Vector2) -> Vector2:
 
 
 func water_factor() -> float:
+	if equipped_armor("foot") == "hydro_dash":
+		return 1.0
 	return 0.5 if not water_sources.is_empty() else 1.0
 
 func heal(amount: int) -> int:
@@ -1671,6 +1779,8 @@ func kill() -> void:
 	hp = 0
 	death_ticks = 45
 	hurt_ticks = 0
+	air_jumps_remaining = 0
+	_auto_recover_ticks = 0
 	_hitstop_presses.clear()
 	_cut_jump_next_tick = false
 	_detach_ladder()
@@ -1751,12 +1861,14 @@ func _handle_ladder(direction: float, jump_pressed: bool) -> bool:
 				break
 	if not is_instance_valid(ladder):
 		return false
+	air_jumps_remaining = 1 if equipped_armor("foot") == "double_jump" else 0
+	_auto_recover_ticks = 0
 	if jump_pressed and direction >= 0:
 		_detach_ladder()
 		cancel_weapon_state_for_equipment_change()
 		velocity.y = 0
 		jump_buffer_ticks = 0
-		air_move_speed = T.RUN_SPEED
+		air_move_speed = _effective_run_speed()
 		return false
 	state = "ladder"
 	velocity = Vector2.ZERO

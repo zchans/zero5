@@ -34,6 +34,7 @@ func _run() -> void:
 	await _test_archive_catalog_and_reader()
 	await _test_title_menu_and_mouse()
 	await _test_pause_menu_upgrades()
+	await _test_armor_gameplay_effects()
 	await _test_stage_pause_integration()
 
 	paused = false
@@ -114,6 +115,20 @@ func _test_title_menu_and_mouse() -> void:
 	_check(title.MENU_ITEMS[archive_idx + 1] == "设置", "title exposes 设置 entry after 资料档案")
 	_check(title.MENU_ITEMS[title.MENU_ITEMS.size() - 1] == "退出游戏", "退出游戏 remains final title item")
 
+	# Right dossier card renders equipped Head/Body/Foot armor chips cleanly.
+	settings.set_armor_chip("head", "quick_charge")
+	settings.set_armor_chip("body", "field_guard")
+	settings.set_armor_chip("foot", "double_jump")
+	title.queue_redraw()
+	await _ticks(2)
+	_check(
+		settings.get_armor_chip("head") == "quick_charge"
+		and settings.get_armor_chip("body") == "field_guard"
+		and settings.get_armor_chip("foot") == "double_jump",
+		"title dossier reads equipped head/body/foot armor chips cleanly"
+	)
+	settings.reset_defaults()
+
 	# Opening Archive from title screen.
 	title.selected_index = archive_idx
 	title._activate_selection()
@@ -179,17 +194,132 @@ func _test_pause_menu_upgrades() -> void:
 	await _ticks(20)
 	_check(menu.current_page_index() == SettingsMenu.PAGE_EQUIP, "in-game pause opens on EQUIP")
 
-	# EQUIP: Left/Right on Row 3 ("继续游戏") must NOT close the menu.
+	# EQUIP 1: RMZ3 7-slot 2D circuit navigation.
+	menu.select_row(0)
+	_send_action(menu, &"move_right")
+	_check(menu.selected_row() == 4, "EQUIP 0 (MAIN) -> Right -> 4 (HEAD)")
+	_send_action(menu, &"move_left")
+	_check(menu.selected_row() == 0, "EQUIP 4 (HEAD) -> Left -> 0 (MAIN)")
+
+	menu.select_row(1)
+	_send_action(menu, &"move_right")
+	_check(menu.selected_row() == 5, "EQUIP 1 (SUB) -> Right -> 5 (BODY)")
+	_send_action(menu, &"move_left")
+	_check(menu.selected_row() == 1, "EQUIP 5 (BODY) -> Left -> 1 (SUB)")
+
+	menu.select_row(2)
+	_send_action(menu, &"move_right")
+	_check(menu.selected_row() == 6, "EQUIP 2 (SET A/B) -> Right -> 6 (FOOT)")
+	_send_action(menu, &"move_left")
+	_check(menu.selected_row() == 2, "EQUIP 6 (FOOT) -> Left -> 2 (SET A/B)")
+
+	# Left column vertical wrapping: 0 -> 1 -> 2 -> 3 -> 0.
+	menu.select_row(0)
+	_send_action(menu, &"move_down")
+	_check(menu.selected_row() == 1, "EQUIP left col Down: 0 -> 1")
+	_send_action(menu, &"move_down")
+	_check(menu.selected_row() == 2, "EQUIP left col Down: 1 -> 2")
+	_send_action(menu, &"move_down")
+	_check(menu.selected_row() == 3, "EQUIP left col Down: 2 -> 3 (继续游戏)")
+	_send_action(menu, &"move_down")
+	_check(menu.selected_row() == 0, "EQUIP left col Down wraps: 3 -> 0")
+
+	# Right column vertical wrapping: 4 -> 5 -> 6 -> 3 -> Up -> 6.
+	menu.select_row(4)
+	_send_action(menu, &"move_down")
+	_check(menu.selected_row() == 5, "EQUIP right col Down: 4 -> 5")
+	_send_action(menu, &"move_down")
+	_check(menu.selected_row() == 6, "EQUIP right col Down: 5 -> 6")
+	_send_action(menu, &"move_down")
+	_check(menu.selected_row() == 3, "EQUIP right col Down: 6 -> 3 (继续游戏)")
+	_send_action(menu, &"move_up")
+	_check(menu.selected_row() == 6, "EQUIP from 3 Up returns to right col 6 (FOOT)")
+
+	# Confirm on Row 2 switches Loadout A <-> B.
+	var before_loadout := menu.active_loadout_id()
+	menu.select_row(2)
+	_send_action(menu, &"ui_accept")
+	_check(menu.active_loadout_id() != before_loadout, "confirm on EQUIP row 2 toggles A/B loadout")
+	_send_action(menu, &"ui_accept")
+	_check(menu.active_loadout_id() == before_loadout, "second confirm on EQUIP row 2 toggles loadout back")
+
+	# Right on Row 3 ("继续游戏") must NOT close the menu.
 	menu.select_row(3)
 	_send_action(menu, &"move_right")
 	await _ticks(2)
 	_check(menu.is_menu_open() and not menu.is_transitioning(), "right on EQUIP row 3 does not close the menu")
 
-	# EQUIP: Left/Right on Row 2 toggles Loadout A/B.
-	var before_loadout := menu.active_loadout_id()
-	menu.select_row(2)
+	# EQUIP 2: Head / Body / Foot armor chip selector & persistence.
+	var armor_events: Array = []
+	menu.armor_changed.connect(func(slot: String, chip_id: String) -> void:
+		armor_events.append({"slot": slot, "chip": chip_id})
+	)
+
+	# Slot 4 (HEAD): open -> Right -> "quick_charge" -> Confirm equips & persists + emits armor_changed.
+	menu.select_row(4)
+	_send_action(menu, &"ui_accept")
+	_check(menu.armor_selector_open(), "confirming EQUIP slot 4 opens HEAD armor chip selector")
 	_send_action(menu, &"move_right")
-	_check(menu.active_loadout_id() != before_loadout, "right on EQUIP row 2 toggles A/B loadout")
+	_check(menu.selected_armor_chip() == "quick_charge", "HEAD selector Right cycles to quick_charge (got %s)" % menu.selected_armor_chip())
+	_send_action(menu, &"ui_accept")
+	_check(not menu.armor_selector_open(), "confirming HEAD chip closes armor selector")
+	_check(settings.get_armor_chip("head") == "quick_charge", "HEAD chip quick_charge persists to SettingsService")
+	_check(menu.armor_chip("head") == "quick_charge", "SettingsMenu.armor_chip('head') reports quick_charge")
+	_check(
+		not armor_events.is_empty()
+		and armor_events.back()["slot"] == "head"
+		and armor_events.back()["chip"] == "quick_charge",
+		"equipping HEAD chip emits SettingsMenu.armor_changed"
+	)
+
+	# Slot 5 (BODY): open -> cycle Right -> Cancel leaves body == "none" and keeps pause menu open.
+	menu.select_row(5)
+	_send_action(menu, &"ui_accept")
+	_check(menu.armor_selector_open(), "confirming EQUIP slot 5 opens BODY armor chip selector")
+	_send_action(menu, &"move_right")
+	_check(menu.selected_armor_chip() != "none", "BODY selector Right moves off default chip")
+	_send_action(menu, &"ui_cancel")
+	_check(not menu.armor_selector_open(), "ui_cancel closes BODY armor selector")
+	_check(menu.is_menu_open() and not menu.is_transitioning(), "canceling armor selector keeps pause menu open")
+	_check(settings.get_armor_chip("body") == "none" and menu.armor_chip("body") == "none", "canceling BODY selector leaves body chip as none")
+
+	# Slot 6 (FOOT): open -> select "double_jump" -> Confirm equips foot == "double_jump".
+	menu.select_row(6)
+	_send_action(menu, &"ui_accept")
+	_check(menu.armor_selector_open(), "confirming EQUIP slot 6 opens FOOT armor chip selector")
+	for _step in 3:
+		_send_action(menu, &"move_right")
+	_check(menu.selected_armor_chip() == "double_jump", "FOOT selector cycles to double_jump (got %s)" % menu.selected_armor_chip())
+	_send_action(menu, &"ui_accept")
+	_check(not menu.armor_selector_open(), "confirming FOOT chip closes armor selector")
+	_check(settings.get_armor_chip("foot") == "double_jump" and menu.armor_chip("foot") == "double_jump", "FOOT chip double_jump equips accurately")
+
+	# Equip BODY = "field_guard" as well so save/load round-trips all 3 slots non-trivially.
+	menu.select_row(5)
+	_send_action(menu, &"ui_accept")
+	for _step in 3:
+		_send_action(menu, &"move_right")
+	_check(menu.selected_armor_chip() == "field_guard", "BODY selector cycles to field_guard (got %s)" % menu.selected_armor_chip())
+	_send_action(menu, &"ui_accept")
+	_check(settings.get_armor_chip("body") == "field_guard", "BODY chip field_guard equips accurately")
+
+	# Save & reload round-trip, then reset_defaults restores all 3 to "none".
+	_check(settings.save(), "settings.save() writes armor chip selections")
+	settings.armor_chips = {"head": "none", "body": "none", "foot": "none"}
+	_check(settings.load(), "settings.load() reloads persisted armor chips")
+	_check(
+		settings.get_armor_chip("head") == "quick_charge"
+		and settings.get_armor_chip("body") == "field_guard"
+		and settings.get_armor_chip("foot") == "double_jump",
+		"save/load round-trips head, body, and foot armor chips"
+	)
+	settings.reset_defaults()
+	_check(
+		settings.get_armor_chip("head") == "none"
+		and settings.get_armor_chip("body") == "none"
+		and settings.get_armor_chip("foot") == "none",
+		"settings.reset_defaults() restores head, body, and foot armor chips to none"
+	)
 
 	# SUPPLIES: P-Tank usage heals missing HP accurately, Row 2 opens embedded ArchiveReader.
 	menu.set_page(SettingsMenu.PAGE_SUPPLIES)
@@ -231,6 +361,136 @@ func _test_pause_menu_upgrades() -> void:
 	await _ticks(20)
 	_check(not menu.is_menu_open() and not paused, "pause menu closes cleanly")
 
+	lab.queue_free()
+	current_scene = null
+	await process_frame
+
+
+func _test_armor_gameplay_effects() -> void:
+	settings.reset_defaults()
+	var lab: Node2D = INTERACTION_LAB_SCENE.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await _ticks(4)
+
+	var player: FeelPlayer = lab.player
+
+	# 1. quick_charge reduces charge thresholds to 26 / 78 ticks.
+	_check(
+		player._charge_semi_ticks() == FeelTuning.SABER_CHARGE_TICKS
+		and player._charge_full_ticks() == FeelTuning.SABER_FULL_CHARGE_TICKS,
+		"default head chip uses baseline charge thresholds"
+	)
+	settings.set_armor_chip("head", "quick_charge")
+	_check(
+		player._charge_semi_ticks() == 26 and player._charge_full_ticks() == 78,
+		"quick_charge reduces charge thresholds to 26 / 78 ticks"
+	)
+
+	# 2. quick_foot boosts effective run speed above FeelTuning.RUN_SPEED.
+	_check(is_equal_approx(player._effective_run_speed(), FeelTuning.RUN_SPEED), "default foot chip uses baseline run speed")
+	settings.set_armor_chip("foot", "quick_foot")
+	_check(player._effective_run_speed() > FeelTuning.RUN_SPEED, "quick_foot boosts effective run speed")
+
+	# 3. double_jump allows a second jump while airborne and consumes air_jumps_remaining.
+	settings.set_armor_chip("foot", "double_jump")
+	player.global_position = Vector2(80, 125)
+	player.velocity = Vector2.ZERO
+	await _ticks(4)
+	_check(player.is_on_floor() and player.air_jumps_remaining == 1, "double_jump primes 1 air jump on floor")
+	Input.action_press(&"jump")
+	await _ticks(4)
+	Input.action_release(&"jump")
+	await _ticks(2)
+	_check(not player.is_on_floor() and player.air_jumps_remaining == 1, "first jump leaves player airborne with 1 air jump remaining")
+	Input.action_press(&"jump")
+	await _ticks(2)
+	var did_air_jump := player.air_jumps_remaining == 0 and player.velocity.y < -150.0
+	Input.action_release(&"jump")
+	_check(did_air_jump, "double_jump triggers airborne second jump and consumes air_jumps_remaining")
+	await _ticks(4)
+
+	# 4. hydro_dash keeps water_factor() == 1.0 even while inside water.
+	settings.set_armor_chip("foot", "none")
+	player.global_position = Vector2(350, 125)
+	player.velocity = Vector2.ZERO
+	await _ticks(4)
+	_check(not player.water_sources.is_empty() and is_equal_approx(player.water_factor(), 0.5), "inside water baseline water_factor() is 0.5")
+	settings.set_armor_chip("foot", "hydro_dash")
+	_check(not player.water_sources.is_empty() and is_equal_approx(player.water_factor(), 1.0), "hydro_dash makes water_factor() == 1.0 inside water")
+	player.global_position = Vector2(80, 125)
+	player.velocity = Vector2.ZERO
+	await _ticks(4)
+
+	# 5. absorber halves knockback velocity on take_damage compared to none.
+	settings.set_armor_chip("body", "none")
+	player.hp = FeelTuning.MAX_HP
+	player.invulnerable_ticks = 0
+	player.hurt_ticks = 0
+	player.velocity = Vector2.ZERO
+	player.take_damage(2, Vector2(100, 125), "contact")
+	var normal_knockback := absf(player.velocity.x)
+	_check(is_equal_approx(normal_knockback, FeelTuning.HURT_KNOCKBACK_X), "baseline take_damage applies full knockback velocity")
+
+	settings.set_armor_chip("body", "absorber")
+	player.hp = FeelTuning.MAX_HP
+	player.invulnerable_ticks = 0
+	player.hurt_ticks = 0
+	player.velocity = Vector2.ZERO
+	player.take_damage(2, Vector2(100, 125), "contact")
+	var absorber_knockback := absf(player.velocity.x)
+	_check(is_equal_approx(absorber_knockback, normal_knockback * 0.5), "absorber halves knockback velocity on take_damage")
+
+	# 6. field_guard reduces projectile damage by 1.
+	settings.set_armor_chip("body", "none")
+	player.hp = FeelTuning.MAX_HP
+	player.invulnerable_ticks = 0
+	player.hurt_ticks = 0
+	player.take_damage(4, Vector2(100, 125), "projectile")
+	var normal_proj_loss := FeelTuning.MAX_HP - player.hp
+	_check(normal_proj_loss == 4, "baseline projectile damage deals full damage")
+
+	settings.set_armor_chip("body", "field_guard")
+	player.hp = FeelTuning.MAX_HP
+	player.invulnerable_ticks = 0
+	player.hurt_ticks = 0
+	player.take_damage(4, Vector2(100, 125), "projectile")
+	var guarded_proj_loss := FeelTuning.MAX_HP - player.hp
+	_check(guarded_proj_loss == normal_proj_loss - 1, "field_guard reduces projectile damage by 1")
+
+	# 7. archive_radar pulls a nearby SupplyPickup toward player during physics ticks.
+	player.hp = FeelTuning.MAX_HP
+	player.invulnerable_ticks = 0
+	player.hurt_ticks = 0
+	player.global_position = Vector2(80, 125)
+	player.velocity = Vector2.ZERO
+	await _ticks(6)
+
+	var pickup := SupplyPickup.new()
+	pickup.kind = SupplyPickup.Kind.CRYSTAL
+	pickup.amount = 1
+	lab.add_child(pickup)
+	pickup.global_position = player.global_position + Vector2(36, 0)
+
+	settings.set_armor_chip("head", "none")
+	var start_dist := pickup.global_position.distance_to(player.global_position)
+	await _ticks(4)
+	_check(
+		is_instance_valid(pickup)
+		and absf(pickup.global_position.distance_to(player.global_position) - start_dist) < 0.5,
+		"without archive_radar nearby SupplyPickup stays stationary"
+	)
+
+	settings.set_armor_chip("head", "archive_radar")
+	await _ticks(6)
+	var pulled := (not is_instance_valid(pickup)) \
+		or pickup.collected \
+		or (pickup.global_position.distance_to(player.global_position) < start_dist - 8.0)
+	_check(pulled, "archive_radar pulls nearby SupplyPickup toward player")
+	if is_instance_valid(pickup):
+		pickup.queue_free()
+
+	settings.reset_defaults()
 	lab.queue_free()
 	current_scene = null
 	await process_frame

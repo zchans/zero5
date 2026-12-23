@@ -6,7 +6,9 @@ signal active_loadout_changed(loadout: String)
 signal loadout_changed(loadout: String, main_weapon: String, sub_weapon: String)
 signal volume_changed(bus: String, value: float)
 signal binding_changed(action: StringName, keycode: int)
+signal armor_changed(slot: String, chip_id: String)
 
+const ArmorCatalog := preload("res://scripts/runtime/armor_chips.gd")
 const DEFAULT_CONFIG_PATH := "user://settings.cfg"
 const CONFIG_VERSION := 3
 
@@ -86,6 +88,7 @@ var assist_jump := false
 var config_path := DEFAULT_CONFIG_PATH
 var active_loadout := "A"
 var loadouts: Dictionary = {}
+var armor_chips: Dictionary = {"head": "none", "body": "none", "foot": "none"}
 var volumes: Dictionary = {}
 var keyboard_bindings: Dictionary = {}
 
@@ -119,6 +122,8 @@ func load() -> bool:
 	active_loadout = _sanitize_loadout_name(config.get_value("general", "active_loadout", active_loadout))
 	for loadout_name: StringName in LOADOUT_NAMES:
 		_load_loadout(config, loadout_name)
+	for slot: String in ArmorCatalog.SLOTS:
+		armor_chips[slot] = ArmorCatalog.sanitize(slot, config.get_value("armor", slot, "none"))
 
 	for bus_name: StringName in AUDIO_BUS_NAMES:
 		var stored_volume: Variant = config.get_value("audio", String(bus_name), volumes[bus_name])
@@ -160,6 +165,8 @@ func save() -> bool:
 		var current: Dictionary = loadouts[loadout_name]
 		config.set_value("equipment", "%s_main" % loadout_name, String(current[&"main"]))
 		config.set_value("equipment", "%s_sub" % loadout_name, String(current[&"sub"]))
+	for slot: String in ArmorCatalog.SLOTS:
+		config.set_value("armor", slot, get_armor_chip(slot))
 	for bus_name: StringName in AUDIO_BUS_NAMES:
 		config.set_value("audio", String(bus_name), volumes[bus_name])
 	for action: StringName in ACTION_NAMES:
@@ -176,6 +183,8 @@ func reset() -> void:
 	for loadout_name: StringName in LOADOUT_NAMES:
 		var current: Dictionary = loadouts[loadout_name]
 		loadout_changed.emit(String(loadout_name), String(current[&"main"]), String(current[&"sub"]))
+	for slot: String in ArmorCatalog.SLOTS:
+		armor_changed.emit(slot, get_armor_chip(slot))
 	settings_changed.emit()
 
 
@@ -281,6 +290,26 @@ func get_weapon(loadout_name: String, slot_name: String) -> String:
 	return get_loadout_weapon(loadout_name, slot_name)
 
 
+func get_armor_chip(slot: String) -> String:
+	var normalized_slot := slot.strip_edges().to_lower()
+	if normalized_slot not in ArmorCatalog.SLOTS:
+		return "none"
+	return ArmorCatalog.sanitize(normalized_slot, armor_chips.get(normalized_slot, "none"))
+
+
+func set_armor_chip(slot: String, chip_id: String) -> bool:
+	var normalized_slot := slot.strip_edges().to_lower()
+	var normalized_chip := chip_id.strip_edges().to_lower()
+	if not ArmorCatalog.is_valid_chip(normalized_slot, normalized_chip):
+		return false
+	if get_armor_chip(normalized_slot) == normalized_chip:
+		return false
+	armor_chips[normalized_slot] = normalized_chip
+	armor_changed.emit(normalized_slot, normalized_chip)
+	settings_changed.emit()
+	return true
+
+
 func get_volume(bus_name: String) -> float:
 	var normalized := _normalize_bus_name(bus_name)
 	if normalized.is_empty():
@@ -377,6 +406,7 @@ func query() -> Dictionary:
 	return {
 		"active_loadout": active_loadout,
 		"loadouts": loadouts.duplicate(true),
+		"armor_chips": armor_chips.duplicate(true),
 		"volumes": volumes.duplicate(true),
 		"keyboard_bindings": keyboard_bindings.duplicate(true),
 	}
@@ -390,6 +420,7 @@ func _set_default_values() -> void:
 		&"A": {&"main": &"saber", &"sub": &"buster"},
 		&"B": {&"main": &"buster", &"sub": &"saber"},
 	}
+	armor_chips = {"head": "none", "body": "none", "foot": "none"}
 	volumes = {&"Master": 1.0, &"Music": 1.0, &"SFX": 1.0}
 	keyboard_bindings = {}
 	for action: StringName in ACTION_NAMES:

@@ -36,8 +36,8 @@
 | 伤害与重生 | 受伤禁止起手、无敌到期后的持续接触伤害、死亡反馈、深坑强制死亡、检查点场景重建 | foundation_test、checkpoint_restore_test |
 | 平台与危险区 | 单向平台穿降、移动平台承载、水中半重力/落速、持续伤害、尖刺、深坑 | foundation_test |
 | 通用物件 | 箱子可被剑枪破坏、生命补给、满血溢出存储能罐、门防夹人、终端对话与自动归档、传送 | foundation_test、gameplay_components_test、menu_ui_upgrade_test |
-| 菜单 | RMZ3 像素画风中文标题、暂停五页（装备/补给与 P 罐/操作/系统/声音）、游戏内资料阅读器、全关卡暂停接入与鼠标/手柄光标交互 | initial_menu_test、settings_menu_test、rmz3_menu_contract_test、menu_ui_upgrade_test |
-| 设置/进度 | 装备、键位、音量、全屏设置持久化；原子写入检查点；校验损坏存档；继续游戏 | game_settings_test、checkpoint_restore_test、foundation_test |
+| 菜单 | RMZ3 像素画风中文标题、暂停五页（原作 7 槽位双列电路装备与头/胸/脚三部位装甲芯片、补给与 P 罐、操作、系统、声音）、游戏内资料阅读器、全关卡暂停接入与鼠标/手柄光标交互 | initial_menu_test、settings_menu_test、rmz3_menu_contract_test、menu_ui_upgrade_test |
+| 设置/进度 | 装备、头/胸/脚装甲芯片、键位、音量、全屏设置持久化；原子写入检查点；校验损坏存档；继续游戏 | game_settings_test、checkpoint_restore_test、foundation_test、menu_ui_upgrade_test |
 
 ## 与原作接近到什么程度
 

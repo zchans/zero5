@@ -100,6 +100,6 @@ tools/extract_rmz3_hud_assets.sh \
 ## 2026-10-24 基础系统补充
 
 - `assets/fonts/Chinese.ttf`：系统提供的 DroidSansFallbackFull.ttf，版权与 Apache 2.0 许可随附在 `assets/fonts/LICENSE.txt`。
-- 中文标题/暂停菜单与资料阅读器由 `ui_style.gd`、`rmz_menu_art.gd`、`archive_reader.gd`、`initial_menu.gd`、`settings_menu.gd` 绘制：本地测试包按需加载 `assets_local/rmz3_menu/` 中的武器图标（`weapons/`）、四角括号光标切片（`cursors/`）与 `backgrounds/main_viewport_240x160.png` 左上角 `48 × 48` Zero 头像区域（不显示烘焙日文）；便携包完全排除 `assets_local/rmz3_menu/`，自动回退为同配色像素绘制并由 `bash tools/build_playtest.sh check` 验证隔离。
+- 中文标题/暂停菜单与资料阅读器由 `ui_style.gd`、`rmz_menu_art.gd`、`armor_chips.gd`、`archive_reader.gd`、`initial_menu.gd`、`settings_menu.gd` 绘制：本地测试包按需加载 `assets_local/rmz3_menu/` 中的武器图标（`weapons/`）、头/胸/脚装甲芯片图标（`metasprites/chip_icon/` 16×16 区域）、四角括号光标切片（`cursors/`）与 `backgrounds/main_viewport_240x160.png` 左上角 `48 × 48` Zero 头像区域（不显示烘焙日文）；便携包完全排除 `assets_local/rmz3_menu/`，自动回退为同配色像素绘制并由 `bash tools/build_playtest.sh check` 验证隔离。
 - `assets_local/zero_mmz3/ladder_effects`：本地 RMZ3 `weapon/saber_102` 的 14 张 OAM 合成帧和两个 Resource，由 `prototype/tools/build_ladder_effects.gd` 重建；作为本项目原有私人素材集的延伸。
 - `sound_service.gd`：运行时合成的动作反馈音，无外部音频素材。

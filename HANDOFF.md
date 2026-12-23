@@ -1,16 +1,16 @@
 # 当前开发交接
 
-## 2026-12-23T02:30:01Z | ED05 | Claude | 已完成
+## 2026-12-23T04:52:28Z | UI02 | Antigravity | 已完成
 
-**现在可以在 Tiled 里按 F9 直接试玩没保存的地图，结束后回到原来的选区。** 操作和记录格式见[试玩说明](tools/level/PLAYTEST.md)。改动来自 `claude/ed05-play-17979882173770` 的 `15c437c`，按用户授权直接压缩合入 main，基线 af0a831，未经 Codex 审核。
+**装备页已改为 RMZ3 原作 7 槽位左右双列电路连线排布，并完整实现头/胸/脚三部位装甲芯片系统（菜单选择、持久化、原作图标与实机玩法效果）。** 默认全为标准装甲（`none`），所有既有 30/60/120/144 FPS 回放摘要保持逐帧一致；基线为 `main 56306ec`（含 Claude 已合入的 ED05 与进行中的 ED06 占位）。
 
-- **能做什么**　选中出生点按 F9 开始，R 重试当前房间，F5 从入口重来，F10 返回。受击或阵亡后，面板按帧列出是谁打中的，点一下就定位到那个对象。
-- **不会动到什么**　地图文件、撤销步骤、选区和正式存档都不变。每次试玩用自己的数据目录，放在 `build/play/`。
-- **给后续工具**　[play.py](tools/level/play.py) 能用同一份按键重放两张地图，再比较结果，ED08 和 ED09 可以直接用。编辑器脚本用 `zero5.api.play`。
-- **验证**　200 项单元测试通过，其中 68 项在真的 Tiled 1.12.2 里跑。用真实鼠标键盘验收两轮。冒烟、基础 56 项和双包隔离检查通过。
-- **没测到的**　Windows、macOS、真实桌面的窗口焦点、手柄和声音。
-- **额度**　未知，按不足处理，推送核验后暂停。
-- **下一步**　领取 ED06 关卡检查或 ED07 选区上下文，两项可由不同代号并行。REF01 仍由 Antigravity 进行。
+- **三部位装甲目录与持久化**：新增 [armor_chips.gd](prototype/scripts/runtime/armor_chips.gd) 定义头部 5 项（标准/速蓄/自蓄/自回/磁吸）、胸部 5 项（标准/耐热/抗水/磁场/稳固）、脚部 6 项（标准/疾风/壁跃/二段/涉水/锚甲）；[game_settings.gd](prototype/scripts/game_settings.gd) 在 `user://settings.cfg` 的 `[armor]` 段持久化 `head`/`body`/`foot` 并发出 `armor_changed` 信号。
+- **实机玩法生效**：[player.gd](prototype/scripts/player.gd) 与 [pickup.gd](prototype/scripts/pickup.gd) 接入全部芯片实机效果（速蓄 26/78 帧、自动蓄力、站立自动回血、48 px 掉落磁吸、耐热/抗水/磁场减伤与无敌延长、稳固半击退、疾风 +20% 跑速、壁跃强化、空中二段跳、涉水满机动、防滑锚甲半墙滑），默认 `none` 时零改动。
+- **原作双列电路装备页与芯片弹窗**：[settings_menu.gd](prototype/scripts/settings_menu.gd) 将装备页重构为左列（主武器/副武器/装备方案）与右列（头部/胸部/脚部装甲）双向青色电路连线 + 底部居中「继续游戏」的 7 槽位排布，支持完整二维方向键/手柄/鼠标交互，并保留 ED05 的 `leave` 试玩返回钩子；新增 8-Tick 展开的头/胸/脚芯片选择弹窗与底部实时效果说明。[initial_menu.gd](prototype/scripts/initial_menu.gd) 右侧简报卡同步展示当前头/胸/脚三部位装甲图标；[archive_data.gd](prototype/scripts/runtime/archive_data.gd) 新增手册 `M-04` 说明。
+- **原作芯片图标与双包隔离**：[rmz_menu_art.gd](prototype/scripts/runtime/rmz_menu_art.gd) 惰性静态缓存本地 `rmz3_menu/metasprites/chip_icon/` 16 枚 16×16 图标并配齐便携包像素回退与电路连线绘制；[build_playtest_pack.gd](tools/build_playtest_pack.gd) 仅向 `local` 包收录 `chip_icon`。
+- **验证**：`bash tools/build_playtest.sh check`（local 3107 项、portable 156 项与 3 份误打包反例）、`bash tools/cloud_smoke.sh`（30 项，所有四档回放摘要不变）、隔离存档 `bash tools/run_foundation_tests.sh`（56 项通过、0 失败，含扩展后的 `menu_ui_upgrade_test.gd` 98 项断言）全部通过，并经 Xvfb 截取 6 张新版界面图逐张核查。
+- **遗留**：实机手柄、实体显卡与 Windows 桌面实测未做，未重建预构建构建包。
+- **额度**：未知，按不足处理，推送核验后暂停。队列中 `ED06` 由 Claude 持有、`REF01` 仍在进行中，可并行推进 `ED07` 或待 `ED06` 合入后继续编辑器后续任务。
 
 ## GitHub 进度
 

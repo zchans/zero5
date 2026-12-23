@@ -3,6 +3,7 @@ extends Control
 
 signal close_requested
 signal equipment_changed(loadout: String, main_weapon: String, sub_weapon: String)
+signal armor_changed(slot: String, chip_id: String)
 
 const VIEW_SIZE := Vector2(240, 160)
 const TILEMAP_WIDTH := 240.0
@@ -17,9 +18,10 @@ const PAGE_CONTROL := 2
 const PAGE_SYSTEM := 3
 const PAGE_AUDIO := 4
 const PAGE_NAMES := ["EQUIP", "SUPPLIES", "CONTROL", "SYSTEM", "AUDIO"]
-const PAGE_ROW_COUNTS := [4, 3, 11, 5, 3]
+const PAGE_ROW_COUNTS := [7, 3, 11, 5, 3]
 
 const LOADOUTS := ["A", "B"]
+const ARMOR_SLOTS := ["head", "body", "foot"]
 const WEAPON_ORDER := ["buster", "saber"]
 const UNLOCKED_WEAPONS := ["buster", "saber"]
 const SELECTOR_WEAPONS := ["buster", "saber", "rod", "shield"]
@@ -49,6 +51,7 @@ const AUDIO_ZH := ["总音量", "音乐", "音效"]
 const LEFT_SHOULDER_RECT := Rect2(4, 146, 78, 14)
 const RIGHT_SHOULDER_RECT := Rect2(158, 146, 78, 14)
 const WEAPON_MODAL_RECT := Rect2(16, 36, 208, 88)
+const ARMOR_MODAL_RECT := Rect2(14, 34, 212, 94)
 const CAPTURE_MODAL_RECT := Rect2(18, 44, 204, 74)
 
 enum TransitionKind {
@@ -60,6 +63,7 @@ enum TransitionKind {
 
 const UI := preload("res://scripts/ui_style.gd")
 const RmzMenuArt := preload("res://scripts/runtime/rmz_menu_art.gd")
+const ArmorCatalog := preload("res://scripts/runtime/armor_chips.gd")
 const ArchiveCatalog := preload("res://scripts/runtime/archive_data.gd")
 const ArchiveReader := preload("res://scripts/runtime/archive_reader.gd")
 
@@ -79,6 +83,7 @@ var _settings_store: Object
 var _open := false
 var _close_signal_pending := false
 var _rows: Array[int] = [0, 0, 0, 0, 0]
+var _equip_col := 0
 var _control_scroll := 0
 var _capture_action: StringName = &""
 var _active_loadout := "A"
@@ -97,6 +102,10 @@ var _selector_slot := ""
 var _selector_weapon := ""
 var _selector_expand_tick := 0
 
+var _armor_selector_slot := ""
+var _armor_selector_chip := ""
+var _armor_selector_expand_tick := 0
+
 var _last_mouse_pos := Vector2(-1, -1)
 var _hover_target := ""
 
@@ -108,6 +117,7 @@ var _fallback_loadouts := {
 	"A": {"main": "saber", "sub": "buster"},
 	"B": {"main": "buster", "sub": "saber"},
 }
+var _fallback_armor := {"head": "none", "body": "none", "foot": "none"}
 var _fallback_volumes := {"master": 1.0, "music": 0.8, "sfx": 1.0}
 
 
@@ -156,6 +166,8 @@ func _exit_tree() -> void:
 func bind_settings(settings_store: Object) -> void:
 	_settings_store = settings_store
 	_active_loadout = _read_active_loadout()
+	for slot: String in ARMOR_SLOTS:
+		_fallback_armor[slot] = _armor_chip_for(slot)
 	for bus: String in AUDIO_BUSES:
 		var current := _volume_for(bus)
 		if current > 0.0:
@@ -184,6 +196,8 @@ func open_menu() -> void:
 	_last_mouse_pos = Vector2(-1, -1)
 	_stick_state = Vector2i.ZERO
 	_close_weapon_selector()
+	_close_armor_selector()
+	_sync_equip_col(_rows[PAGE_EQUIP])
 	_sync_control_scroll()
 	_active_loadout = _read_active_loadout()
 	grab_focus()
@@ -198,6 +212,7 @@ func close_menu() -> void:
 	_capture_action = &""
 	_confirm_action = ""
 	_close_weapon_selector()
+	_close_armor_selector()
 	_transition_kind = TransitionKind.CLOSE
 	_transition_tick = 0
 	_play_ui_sound("cancel")
@@ -211,6 +226,7 @@ func open_archive_reader(category := 0) -> void:
 	_status_text = ""
 	_status_ticks = 0
 	_close_weapon_selector()
+	_close_armor_selector()
 	move_child(archive_reader, get_child_count() - 1)
 	archive_reader.open_reader(category)
 	queue_redraw()
@@ -265,6 +281,18 @@ func selected_weapon() -> String:
 	return _selector_weapon
 
 
+func armor_selector_open() -> bool:
+	return not _armor_selector_slot.is_empty()
+
+
+func selected_armor_chip() -> String:
+	return _armor_selector_chip
+
+
+func armor_chip(slot: String) -> String:
+	return _armor_chip_for(slot)
+
+
 func active_loadout_id() -> String:
 	return _active_loadout
 
@@ -288,6 +316,7 @@ func set_page(page_index: int) -> void:
 		return
 	_capture_action = &""
 	_close_weapon_selector()
+	_close_armor_selector()
 	_hover_target = ""
 	if not _open:
 		_page = next_page
@@ -312,9 +341,12 @@ func set_page(page_index: int) -> void:
 
 func select_row(row_index: int) -> void:
 	_rows[_page] = clampi(row_index, 0, PAGE_ROW_COUNTS[_page] - 1)
-	if _page == PAGE_CONTROL:
+	if _page == PAGE_EQUIP:
+		_sync_equip_col(_rows[PAGE_EQUIP])
+	elif _page == PAGE_CONTROL:
 		_sync_control_scroll()
 	_close_weapon_selector()
+	_close_armor_selector()
 	queue_redraw()
 
 
@@ -330,6 +362,8 @@ func _physics_process(_delta: float) -> void:
 		_heal_flash_ticks -= 1
 	if weapon_selector_open() and _selector_expand_tick < SELECTOR_EXPAND_TICKS:
 		_selector_expand_tick += 1
+	if armor_selector_open() and _armor_selector_expand_tick < SELECTOR_EXPAND_TICKS:
+		_armor_selector_expand_tick += 1
 	_advance_transition()
 	if not is_archive_open():
 		queue_redraw()
@@ -403,6 +437,9 @@ func _input(event: InputEvent) -> void:
 	if weapon_selector_open():
 		_handle_weapon_selector_input(event)
 		return
+	if armor_selector_open():
+		_handle_armor_selector_input(event)
+		return
 	if _is_page_left_event(event):
 		set_page(_page - 1)
 		_consume_input()
@@ -471,6 +508,23 @@ func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
 			queue_redraw()
 		return
 
+	if armor_selector_open():
+		var new_armor_hover := ""
+		var chip_ids := ArmorCatalog.chip_ids_for_slot(_armor_selector_slot)
+		for idx in chip_ids.size():
+			if _armor_card_rect(idx, chip_ids.size()).has_point(pos):
+				var candidate: String = chip_ids[idx]
+				new_armor_hover = "armor_%d" % idx
+				if _armor_selector_chip != candidate:
+					_armor_selector_chip = candidate
+					_play_ui_sound("cursor")
+					queue_redraw()
+				break
+		if new_armor_hover != _hover_target:
+			_hover_target = new_armor_hover
+			queue_redraw()
+		return
+
 	var new_hover := ""
 	var vis := _visible_pages()
 	for i in vis.size():
@@ -488,6 +542,8 @@ func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
 			new_hover = "row_%d" % hovered_row
 			if _rows[_page] != hovered_row:
 				_rows[_page] = hovered_row
+				if _page == PAGE_EQUIP:
+					_sync_equip_col(hovered_row)
 				_confirm_action = ""
 				_play_ui_sound("cursor")
 				queue_redraw()
@@ -537,6 +593,35 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 				_consume_input()
 		return
 
+	if armor_selector_open():
+		match event.button_index:
+			MOUSE_BUTTON_RIGHT:
+				_close_armor_selector()
+				_play_ui_sound("cancel")
+				queue_redraw()
+				_consume_input()
+			MOUSE_BUTTON_WHEEL_UP:
+				_cycle_armor_selector(-1)
+				_consume_input()
+			MOUSE_BUTTON_WHEEL_DOWN:
+				_cycle_armor_selector(1)
+				_consume_input()
+			MOUSE_BUTTON_LEFT:
+				var chip_ids := ArmorCatalog.chip_ids_for_slot(_armor_selector_slot)
+				var clicked_card := false
+				for idx in chip_ids.size():
+					if _armor_card_rect(idx, chip_ids.size()).has_point(pos):
+						clicked_card = true
+						_armor_selector_chip = chip_ids[idx]
+						_confirm_armor_selector()
+						break
+				if not clicked_card and not ARMOR_MODAL_RECT.has_point(pos):
+					_close_armor_selector()
+					_play_ui_sound("cancel")
+					queue_redraw()
+				_consume_input()
+		return
+
 	match event.button_index:
 		MOUSE_BUTTON_RIGHT:
 			if not _confirm_action.is_empty():
@@ -579,6 +664,8 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 			if clicked_row >= 0:
 				if _rows[_page] != clicked_row:
 					_rows[_page] = clicked_row
+					if _page == PAGE_EQUIP:
+						_sync_equip_col(clicked_row)
 					_confirm_action = ""
 				if _page == PAGE_AUDIO:
 					var slider := _audio_slider_rect(clicked_row)
@@ -618,10 +705,54 @@ func _is_non_navigation_echo(event: InputEvent) -> bool:
 	return event is InputEventKey and event.echo and not _is_navigation_event(event)
 
 
+func _sync_equip_col(row: int) -> void:
+	if row in [0, 1, 2]:
+		_equip_col = 0
+	elif row in [4, 5, 6]:
+		_equip_col = 1
+
+
 func _move_selection(direction: Vector2i) -> void:
-	_rows[_page] = posmod(_rows[_page] + direction.y, PAGE_ROW_COUNTS[_page])
-	if _page == PAGE_CONTROL:
-		_sync_control_scroll()
+	if _page == PAGE_EQUIP:
+		var cur := _rows[PAGE_EQUIP]
+		if direction.y > 0:
+			match cur:
+				0:
+					cur = 1
+				1:
+					cur = 2
+				2:
+					cur = 3
+				3:
+					cur = 4 if _equip_col == 1 else 0
+				4:
+					cur = 5
+				5:
+					cur = 6
+				_:
+					cur = 3
+		elif direction.y < 0:
+			match cur:
+				0:
+					cur = 3
+				1:
+					cur = 0
+				2:
+					cur = 1
+				3:
+					cur = 6 if _equip_col == 1 else 2
+				4:
+					cur = 3
+				5:
+					cur = 4
+				_:
+					cur = 5
+		_rows[PAGE_EQUIP] = cur
+		_sync_equip_col(cur)
+	else:
+		_rows[_page] = posmod(_rows[_page] + direction.y, PAGE_ROW_COUNTS[_page])
+		if _page == PAGE_CONTROL:
+			_sync_control_scroll()
 	_confirm_action = ""
 	_play_ui_sound("cursor")
 	queue_redraw()
@@ -632,13 +763,28 @@ func _adjust_current(direction: int) -> void:
 		PAGE_AUDIO:
 			_adjust_audio(direction)
 		PAGE_EQUIP:
-			match _rows[_page]:
-				0, 1:
-					_open_weapon_selector("main" if _rows[_page] == 0 else "sub")
+			var cur := _rows[PAGE_EQUIP]
+			var next_row := cur
+			match cur:
+				0:
+					next_row = 4
+				1:
+					next_row = 5
 				2:
-					_toggle_loadout()
+					next_row = 6
 				3:
-					pass
+					next_row = 2 if direction < 0 else 6
+				4:
+					next_row = 0
+				5:
+					next_row = 1
+				6:
+					next_row = 2
+			if next_row != cur:
+				_rows[PAGE_EQUIP] = next_row
+				_sync_equip_col(next_row)
+				_confirm_action = ""
+				_play_ui_sound("cursor")
 		PAGE_SYSTEM:
 			match _rows[_page]:
 				0:
@@ -658,6 +804,12 @@ func _activate_current() -> void:
 					_toggle_loadout()
 				3:
 					close_menu()
+				4:
+					_open_armor_selector("head")
+				5:
+					_open_armor_selector("body")
+				6:
+					_open_armor_selector("foot")
 		PAGE_SUPPLIES:
 			var player := get_tree().get_first_node_in_group("player")
 			var session := get_node_or_null("/root/SessionService")
@@ -770,6 +922,7 @@ func _confirm_system(action: String) -> void:
 
 
 func _open_weapon_selector(slot: String) -> void:
+	_close_armor_selector()
 	_selector_slot = slot
 	_selector_weapon = _weapon_for(_active_loadout, slot)
 	_selector_expand_tick = 0
@@ -842,6 +995,87 @@ func _set_weapon(loadout: String, slot: String, weapon: String) -> bool:
 	_fallback_loadouts[normalized_loadout]["main"] = _weapon_for(normalized_loadout, "main")
 	_fallback_loadouts[normalized_loadout]["sub"] = _weapon_for(normalized_loadout, "sub")
 	return before_main != _weapon_for(normalized_loadout, "main") or before_sub != _weapon_for(normalized_loadout, "sub")
+
+
+func _open_armor_selector(slot: String) -> void:
+	var normalized_slot := slot.strip_edges().to_lower()
+	if normalized_slot not in ARMOR_SLOTS:
+		return
+	_close_weapon_selector()
+	_armor_selector_slot = normalized_slot
+	_armor_selector_chip = _armor_chip_for(normalized_slot)
+	_armor_selector_expand_tick = 0
+	_hover_target = ""
+	_play_ui_sound("confirm")
+	queue_redraw()
+
+
+func _close_armor_selector() -> void:
+	_armor_selector_slot = ""
+	_armor_selector_chip = ""
+	_armor_selector_expand_tick = 0
+
+
+func _cycle_armor_selector(direction: int) -> void:
+	var chips := ArmorCatalog.chip_ids_for_slot(_armor_selector_slot)
+	if chips.is_empty():
+		return
+	var current_index := chips.find(_armor_selector_chip)
+	if current_index < 0:
+		current_index = 0
+	_armor_selector_chip = chips[posmod(current_index + direction, chips.size())]
+	_play_ui_sound("cursor")
+	queue_redraw()
+
+
+func _confirm_armor_selector() -> void:
+	var slot := _armor_selector_slot
+	var chip_id := _armor_selector_chip
+	var changed := _set_armor_chip(slot, chip_id)
+	var equipped_chip := _armor_chip_for(slot)
+	var chip_name := String(ArmorCatalog.chip_info(slot, equipped_chip).get("name", ""))
+	_close_armor_selector()
+	_save_settings()
+	if changed:
+		armor_changed.emit(slot, equipped_chip)
+	_show_status("已装备 " + chip_name)
+	_play_ui_sound("confirm")
+	queue_redraw()
+
+
+func _handle_armor_selector_input(event: InputEvent) -> void:
+	if _is_cancel_event(event) or _is_close_event(event):
+		_close_armor_selector()
+		_play_ui_sound("cancel")
+		queue_redraw()
+		_consume_input()
+		return
+	if _is_left_event(event) or _is_up_event(event):
+		_cycle_armor_selector(-1)
+		_consume_input()
+		return
+	if _is_right_event(event) or _is_down_event(event):
+		_cycle_armor_selector(1)
+		_consume_input()
+		return
+	if _is_confirm_event(event):
+		_confirm_armor_selector()
+		_consume_input()
+
+
+func _set_armor_chip(slot: String, chip_id: String) -> bool:
+	var normalized_slot := slot.strip_edges().to_lower()
+	if normalized_slot not in ARMOR_SLOTS:
+		return false
+	var normalized_chip := ArmorCatalog.sanitize(normalized_slot, chip_id)
+	var before := _armor_chip_for(normalized_slot)
+	if _store_has_method(&"set_armor_chip"):
+		_call_store(&"set_armor_chip", [normalized_slot, normalized_chip])
+	else:
+		_fallback_armor[normalized_slot] = normalized_chip
+	var after := _armor_chip_for(normalized_slot)
+	_fallback_armor[normalized_slot] = after
+	return before != after
 
 
 func _adjust_audio(direction: int) -> void:
@@ -977,6 +1211,16 @@ func _weapon_for(loadout: String, slot: String) -> String:
 	return _normalize_weapon(value)
 
 
+func _armor_chip_for(slot: String) -> String:
+	var normalized_slot := slot.strip_edges().to_lower()
+	if normalized_slot not in ARMOR_SLOTS:
+		return "none"
+	var value: Variant = _fallback_armor.get(normalized_slot, "none")
+	if _store_has_method(&"get_armor_chip"):
+		value = _call_store(&"get_armor_chip", [normalized_slot])
+	return ArmorCatalog.sanitize(normalized_slot, value)
+
+
 func _volume_for(bus: String) -> float:
 	var normalized_bus := bus.to_lower()
 	var value: Variant = _fallback_volumes.get(normalized_bus, 1.0)
@@ -1032,6 +1276,14 @@ func _read_tank_energy() -> int:
 		var session := get_node_or_null("/root/SessionService")
 		if session != null:
 			return clampi(int(session.tank_energy), 0, 32)
+	return 0
+
+
+func _read_crystals() -> int:
+	if is_inside_tree():
+		var session := get_node_or_null("/root/SessionService")
+		if session != null and session.get("crystals") != null:
+			return clampi(int(session.get("crystals")), 0, 9999)
 	return 0
 
 
@@ -1215,13 +1467,19 @@ func _page_tab_rect(vis_idx: int, vis_count: int) -> Rect2:
 func _equip_row_rect(row_idx: int) -> Rect2:
 	match row_idx:
 		0:
-			return Rect2(10, 70, 220, 18)
+			return Rect2(10, 64, 98, 17)
 		1:
-			return Rect2(10, 90, 220, 18)
+			return Rect2(10, 84, 98, 17)
 		2:
-			return Rect2(10, 110, 220, 12)
+			return Rect2(10, 104, 98, 17)
+		3:
+			return Rect2(76, 124, 88, 13)
+		4:
+			return Rect2(132, 64, 98, 17)
+		5:
+			return Rect2(132, 84, 98, 17)
 		_:
-			return Rect2(10, 124, 220, 11)
+			return Rect2(132, 104, 98, 17)
 
 
 func _supplies_row_rect(row_idx: int) -> Rect2:
@@ -1247,6 +1505,14 @@ func _audio_slider_rect(row_idx: int) -> Rect2:
 
 func _weapon_card_rect(idx: int) -> Rect2:
 	return Rect2(24 + idx * 48, 52, 44, 44)
+
+
+func _armor_card_rect(idx: int, count: int) -> Rect2:
+	var card_w := 31.0 if count >= 6 else 37.0
+	var gap := 3.0 if count >= 6 else 4.0
+	var total_w := float(count) * card_w + float(maxi(0, count - 1)) * gap
+	var start_x := floorf(120.0 - total_w * 0.5)
+	return Rect2(start_x + float(idx) * (card_w + gap), 48.0, card_w, 36.0)
 
 
 func _hit_test_row(page_idx: int, pos: Vector2) -> int:
@@ -1310,6 +1576,8 @@ func _draw() -> void:
 
 	if weapon_selector_open():
 		_draw_weapon_selector_modal()
+	elif armor_selector_open():
+		_draw_armor_selector_modal()
 	elif is_capturing_binding():
 		_draw_binding_capture_modal()
 
@@ -1375,45 +1643,64 @@ func _draw_page_content(page_idx: int, x_offset: float) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
+func _draw_vertical_circuit_trace(x: int, y: int, h: int, active: bool) -> void:
+	draw_rect(Rect2(x - 1, y, 4, h), UI.OUTLINE)
+	draw_rect(Rect2(x, y, 2, h), UI.CYAN_BRIGHT if active else UI.CYAN_MID)
+
+
 func _draw_page_equip() -> void:
 	var hp := _read_player_hp()
 	var max_hp := FeelTuning.MAX_HP
 	var tank := _read_tank_energy()
+	var crystals := _read_crystals()
 
-	# Top Status Card (y = 31..67)
-	UI.cyber_panel(self, Rect2(10, 31, 220, 36), false)
-	RmzMenuArt.draw_zero_portrait(self, Vector2(14, 34), Vector2(30, 30))
+	# Top Status Bar (Rect2(10, 30, 220, 31))
+	UI.cyber_panel(self, Rect2(10, 30, 220, 31), false)
+	RmzMenuArt.draw_zero_portrait(self, Vector2(13, 32), Vector2(26, 26))
 
-	# Middle HP & P-Tank bars (x = 48..144)
-	UI.text_shadow(self, "HP", Vector2(48, 40), 8, UI.CYAN_BRIGHT)
-	var hp_str := "%02d/%02d" % [hp, max_hp]
+	# Middle HP & P-Tank bars (x = 43..136)
 	var hp_col := UI.GREEN_HP if hp > max_hp / 3 else UI.CRIMSON
-	UI.text_shadow(self, hp_str, Vector2(144.0 - UI.width_of(hp_str, 8), 40), 8, hp_col)
-	UI.meter_bar(self, Rect2(48, 42, 96, 6), hp, max_hp, hp_col, UI.PANEL_DARK, 8)
+	UI.text_shadow(self, "HP", Vector2(43, 41), 7, UI.CYAN_BRIGHT)
+	UI.meter_bar(self, Rect2(57, 35, 52, 6), hp, max_hp, hp_col, UI.PANEL_DARK, 8)
+	UI.text_shadow(self, "%02d/%02d" % [hp, max_hp], Vector2(112, 41), 7, hp_col, 27)
 
-	UI.text_shadow(self, "P罐", Vector2(48, 56), 8, UI.CYAN_BRIGHT)
-	var tank_str := "%02d/32" % tank
-	UI.text_shadow(self, tank_str, Vector2(144.0 - UI.width_of(tank_str, 8), 56), 8, UI.GOLD if tank >= 32 else UI.TEXT)
-	UI.meter_bar(self, Rect2(48, 58, 96, 6), tank, 32, UI.GREEN_HP if tank >= 32 else UI.CYAN_BRIGHT, UI.PANEL_DARK, 8)
+	UI.text_shadow(self, "P罐", Vector2(43, 54), 7, UI.CYAN_BRIGHT)
+	UI.meter_bar(self, Rect2(57, 48, 52, 6), tank, 32, UI.GREEN_HP if tank >= 32 else UI.CYAN_BRIGHT, UI.PANEL_DARK, 8)
+	UI.text_shadow(self, "%02d/32" % tank, Vector2(112, 54), 7, UI.GOLD if tank >= 32 else UI.TEXT, 27)
 
-	# Right Loadout A/B Summary Card (x = 149..226)
-	var card := Rect2(149, 34, 77, 30)
-	draw_rect(card, UI.PANEL_DARK)
-	draw_rect(card, UI.CYAN_DARK, false, 1.0)
-	for li in LOADOUTS.size():
-		var lid: String = LOADOUTS[li]
-		var is_cur := lid == _active_loadout
-		var ly := 36.0 + float(li) * 13.0
-		if is_cur:
-			draw_rect(Rect2(150, ly, 75, 12), UI.SELECTED)
-			draw_rect(Rect2(150, ly, 2, 12), UI.GOLD)
-		var main_s := _short_weapon(_weapon_for(lid, "main"))
-		var sub_s := _short_weapon(_weapon_for(lid, "sub"))
-		var line := "%s:%s/%s" % [lid, main_s, sub_s]
-		UI.text_shadow(self, line, Vector2(155, ly + 9), 8, UI.GOLD if is_cur else UI.MUTED, 68)
+	# Right E-Crystal & Active Loadout Summary Box (Rect2(141, 33, 86, 25))
+	var info_box := Rect2(141, 33, 86, 25)
+	draw_rect(info_box, UI.PANEL_DARK)
+	draw_rect(info_box, UI.CYAN_DARK, false, 1.0)
+	UI.text_shadow(self, "E水晶", Vector2(144, 43), 7, UI.MUTED)
+	var crys_str := "%04d" % crystals
+	UI.text_shadow(self, crys_str, Vector2(224.0 - UI.width_of(crys_str, 7), 43), 7, UI.GOLD)
 
-	# 4 Interactive Rows (y = 70..135)
+	var a_str := "A:%s/%s" % [_short_weapon(_weapon_for("A", "main")), _short_weapon(_weapon_for("A", "sub"))]
+	var b_str := "B:%s/%s" % [_short_weapon(_weapon_for("B", "main")), _short_weapon(_weapon_for("B", "sub"))]
+	var a_active := _active_loadout == "A"
+	if a_active:
+		draw_rect(Rect2(143, 47, 40, 10), UI.SELECTED)
+	else:
+		draw_rect(Rect2(185, 47, 40, 10), UI.SELECTED)
+	UI.text_shadow(self, a_str, Vector2(144, 55), 7, UI.GOLD if a_active else UI.MUTED, 39)
+	UI.text_shadow(self, b_str, Vector2(224.0 - UI.width_of(b_str, 7), 55), 7, UI.GOLD if not a_active else UI.MUTED, 39)
+
+	# Authentic RMZ3 Cyan Circuit Links (drawn BEFORE the 7 slot panels)
 	var sel := _rows[PAGE_EQUIP]
+	RmzMenuArt.draw_circuit_link(self, Vector2(108, 72), Vector2(132, 72), true, sel == 0 or sel == 4)
+	RmzMenuArt.draw_circuit_link(self, Vector2(108, 92), Vector2(132, 92), true, sel == 1 or sel == 5)
+	RmzMenuArt.draw_circuit_link(self, Vector2(108, 112), Vector2(132, 112), true, sel == 2 or sel == 6)
+
+	_draw_vertical_circuit_trace(59, 81, 3, sel == 0 or sel == 1)
+	_draw_vertical_circuit_trace(59, 101, 3, sel == 1 or sel == 2)
+	_draw_vertical_circuit_trace(181, 81, 3, sel == 4 or sel == 5)
+	_draw_vertical_circuit_trace(181, 101, 3, sel == 5 or sel == 6)
+
+	RmzMenuArt.draw_circuit_link(self, Vector2(52, 121), Vector2(76, 130), false, sel == 2 or sel == 3)
+	RmzMenuArt.draw_circuit_link(self, Vector2(188, 121), Vector2(164, 130), false, sel == 6 or sel == 3)
+
+	# 7 Connected 2-Column Slots (0..6)
 	for row_idx in PAGE_ROW_COUNTS[PAGE_EQUIP]:
 		var rect := _equip_row_rect(row_idx)
 		var selected := row_idx == sel
@@ -1421,31 +1708,44 @@ func _draw_page_equip() -> void:
 		if row_idx == 0 or row_idx == 1:
 			var slot := "main" if row_idx == 0 else "sub"
 			var weapon := _weapon_for(_active_loadout, slot)
-			if selected:
-				UI.draw_list_cursor(self, Vector2(rect.position.x + 2, rect.position.y + 5), _animation_tick, UI.GREEN_HP)
-				RmzMenuArt.draw_bracket_cursor(self, rect.grow(-1.0), _animation_tick, true)
-			RmzMenuArt.draw_weapon_icon(self, weapon, Vector2(rect.position.x + 11, rect.position.y + 1), false)
-			UI.text_shadow(self, "主武器" if row_idx == 0 else "副武器", Vector2(42, rect.position.y + 12), 9, UI.TEXT if selected else UI.MUTED)
-			UI.text_shadow(self, _weapon_label(weapon), Vector2(94, rect.position.y + 12), 9, UI.GOLD if selected else UI.CYAN_BRIGHT)
-			var action_key := InputPrompts.label([&"main_attack" if row_idx == 0 else &"sub_attack"])
-			var cap_w := _keycap_width(action_key, 8)
-			UI.keycap(self, action_key, Vector2(226.0 - cap_w, rect.position.y + 3), 8, selected)
+			RmzMenuArt.draw_weapon_icon(self, weapon, Vector2(12, rect.position.y + 1.0), false)
+			var action_key := _trim_to_width(InputPrompts.label([&"main_attack" if row_idx == 0 else &"sub_attack"]), 28.0, 7)
+			var cap_w := _keycap_width(action_key, 7)
+			UI.keycap(self, action_key, Vector2(105.0 - cap_w, rect.position.y + 3.0), 7, selected)
+			var lbl_max := maxf(24.0, 105.0 - cap_w - 33.0)
+			UI.text_shadow(self, _weapon_label(weapon), Vector2(31, rect.position.y + 12.0), 8, UI.GOLD if selected else UI.CYAN_BRIGHT, lbl_max)
 		elif row_idx == 2:
-			if selected:
-				UI.draw_list_cursor(self, Vector2(rect.position.x + 2, rect.position.y + 2), _animation_tick, UI.GREEN_HP)
-				RmzMenuArt.draw_bracket_cursor(self, rect.grow(-1.0), _animation_tick, true)
-			UI.text_shadow(self, "装备方案", Vector2(22, rect.position.y + 9), 8, UI.TEXT if selected else UI.MUTED)
-			UI.text_shadow(self, "◀ 方案 %s ▶" % _active_loadout, Vector2(94, rect.position.y + 9), 8, UI.GOLD if selected else UI.CYAN_BRIGHT)
-			var sw_key := InputPrompts.label([&"switch_loadout"])
+			var badge_col := UI.GOLD if _active_loadout == "A" else UI.CYAN_BRIGHT
+			draw_rect(Rect2(13, rect.position.y + 3.0, 14, 11), UI.OUTLINE)
+			draw_rect(Rect2(14, rect.position.y + 4.0, 12, 9), UI.CYAN_DARK if selected else UI.PANEL_DARK)
+			draw_rect(Rect2(14, rect.position.y + 4.0, 12, 1), badge_col)
+			var lx := 14.0 + roundf((12.0 - UI.width_of(_active_loadout, 7)) * 0.5)
+			UI.text_shadow(self, _active_loadout, Vector2(lx, rect.position.y + 11.0), 7, badge_col)
+			var sw_key := _trim_to_width(InputPrompts.label([&"switch_loadout"]), 28.0, 7)
 			var cap_w := _keycap_width(sw_key, 7)
-			UI.keycap(self, sw_key, Vector2(226.0 - cap_w, rect.position.y + 1), 7, selected)
+			UI.keycap(self, sw_key, Vector2(105.0 - cap_w, rect.position.y + 3.0), 7, selected)
+			var lbl_max := maxf(24.0, 105.0 - cap_w - 33.0)
+			UI.text_shadow(self, "方案 %s" % _active_loadout, Vector2(31, rect.position.y + 12.0), 8, UI.GOLD if selected else badge_col, lbl_max)
+		elif row_idx == 3:
+			var resume_lbl := "继续游戏"
+			var rx := rect.position.x + roundf((rect.size.x - UI.width_of(resume_lbl, 8)) * 0.5)
+			UI.text_shadow(self, resume_lbl, Vector2(rx, rect.position.y + 10.0), 8, UI.GREEN_HP if selected else UI.MUTED)
 		else:
-			if selected:
-				UI.draw_list_cursor(self, Vector2(rect.position.x + 2, rect.position.y + 2), _animation_tick, UI.GREEN_HP)
-				RmzMenuArt.draw_bracket_cursor(self, rect.grow(-1.0), _animation_tick, true)
-			UI.text_shadow(self, "继续游戏", Vector2(22, rect.position.y + 9), 8, UI.GREEN_HP if selected else UI.MUTED)
-			var back_lbl := "返回战场"
-			UI.text_shadow(self, back_lbl, Vector2(226.0 - UI.width_of(back_lbl, 8), rect.position.y + 9), 8, UI.MUTED)
+			var armor_slot: String = ARMOR_SLOTS[row_idx - 4]
+			var chip_id := _armor_chip_for(armor_slot)
+			var info := ArmorCatalog.chip_info(armor_slot, chip_id)
+			var short_badge := String(ArmorCatalog.SLOT_SHORT.get(armor_slot, ""))
+			var chip_name := String(info.get("name", ""))
+			RmzMenuArt.draw_chip_icon(self, armor_slot, chip_id, Vector2(134, rect.position.y + 1.0))
+			draw_rect(Rect2(152, rect.position.y + 3.0, 13, 11), UI.OUTLINE)
+			draw_rect(Rect2(153, rect.position.y + 4.0, 11, 9), UI.CYAN_DARK if selected else UI.PANEL_DARK)
+			draw_rect(Rect2(153, rect.position.y + 4.0, 11, 1), UI.CYAN_BRIGHT if selected else UI.CYAN_MID)
+			var bx := 153.0 + roundf((11.0 - UI.width_of(short_badge, 7)) * 0.5)
+			UI.text_shadow(self, short_badge, Vector2(bx, rect.position.y + 11.0), 7, UI.GOLD if selected else UI.CYAN_BRIGHT)
+			var name_col := UI.GOLD if selected else (UI.CYAN_BRIGHT if chip_id != "none" else UI.TEXT)
+			UI.text_shadow(self, chip_name, Vector2(168, rect.position.y + 12.0), 8, name_col, 59)
+
+	RmzMenuArt.draw_bracket_cursor(self, _equip_row_rect(sel), _animation_tick, true)
 
 
 func _draw_page_supplies() -> void:
@@ -1643,12 +1943,30 @@ func _draw_bottom_bar(active_tab_page: int) -> void:
 	var confirm := InputPrompts.label([&"jump", &"ui_accept"], CLAIMED_BEFORE_CONFIRM)
 	var cancel := InputPrompts.label([&"ui_cancel"])
 	var hint_options: Array[String] = []
+	var hint_col := UI.MUTED
+	var hint_size := 8
+	var hint_y := 143.0
 	match active_tab_page:
 		PAGE_EQUIP:
-			hint_options = [
-				"↑↓ 选择  ←→/确认 调整  %s 返回" % cancel,
-				"%s 确认  %s 返回" % [confirm, cancel],
-			]
+			hint_y = 145.0
+			var sel := _rows[PAGE_EQUIP]
+			if sel in [4, 5, 6]:
+				var armor_slot: String = ARMOR_SLOTS[sel - 4]
+				var chip_id := _armor_chip_for(armor_slot)
+				var info := ArmorCatalog.chip_info(armor_slot, chip_id)
+				var slot_prefix := "头部" if armor_slot == "head" else ("胸部" if armor_slot == "body" else "脚部")
+				var desc := String(info.get("desc", ""))
+				var full_desc := "%s: %s" % [slot_prefix, desc]
+				if UI.width_of(full_desc, 8) > 220.0:
+					hint_size = 7
+				hint_options = [full_desc, desc]
+				hint_col = UI.CYAN_BRIGHT
+			else:
+				hint_options = [
+					"↑↓←→ 选择  %s 确认/配置  %s 返回" % [confirm, cancel],
+					"↑↓←→ 选择  %s 确认  %s 返回" % [confirm, cancel],
+					"%s 确认  %s 返回" % [confirm, cancel],
+				]
 		PAGE_SUPPLIES:
 			hint_options = [
 				"满血拾取溢流存入 P 罐  %s 确认  %s 返回" % [confirm, cancel],
@@ -1675,9 +1993,9 @@ func _draw_bottom_bar(active_tab_page: int) -> void:
 				"←→ 调节 5%%  %s 静音/恢复  %s 返回" % [confirm, cancel],
 				"←→ 调节  %s 静音  %s 返回" % [confirm, cancel],
 			]
-	var hint := UI.fit(hint_options, 220.0, 8)
-	var hx := 120.0 - roundf(UI.width_of(hint, 8) * 0.5)
-	UI.text_shadow(self, hint, Vector2(maxf(10.0, hx), 143), 8, UI.MUTED, 220)
+	var hint := UI.fit(hint_options, 220.0, hint_size)
+	var hx := 120.0 - roundf(UI.width_of(hint, hint_size) * 0.5)
+	UI.text_shadow(self, hint, Vector2(maxf(10.0, hx), hint_y), hint_size, hint_col, 220)
 
 	if not _status_text.is_empty():
 		var toast := Rect2(10, 128, 220, 16)
@@ -1749,6 +2067,74 @@ func _draw_weapon_selector_modal() -> void:
 	var modal_hint := "←→ 切换  %s 确认  %s 取消" % [confirm, cancel]
 	var mhx := 120.0 - roundf(UI.width_of(modal_hint, 8) * 0.5)
 	UI.text_shadow(self, modal_hint, Vector2(maxf(20.0, mhx), 114), 8, UI.MUTED, 200)
+
+
+func _draw_armor_selector_modal() -> void:
+	var expand_t := clampf(float(_armor_selector_expand_tick) / float(SELECTOR_EXPAND_TICKS), 0.0, 1.0)
+	var cur_h := roundf(lerpf(18.0, ARMOR_MODAL_RECT.size.y, expand_t))
+	var center_y := ARMOR_MODAL_RECT.position.y + ARMOR_MODAL_RECT.size.y * 0.5
+	var anim_rect := Rect2(ARMOR_MODAL_RECT.position.x, roundf(center_y - cur_h * 0.5), ARMOR_MODAL_RECT.size.x, cur_h)
+
+	draw_rect(Rect2(Vector2.ZERO, VIEW_SIZE), Color(0, 0, 0, 0.20 + 0.52 * expand_t))
+	var header := "选择" + ArmorCatalog.slot_label(_armor_selector_slot)
+	UI.cyber_panel(self, anim_rect, true, header)
+
+	if cur_h < 68.0:
+		return
+
+	var chips := ArmorCatalog.chips_for_slot(_armor_selector_slot)
+	var equipped_chip := _armor_chip_for(_armor_selector_slot)
+	var selected_rect := Rect2()
+
+	for idx in chips.size():
+		var entry: Dictionary = chips[idx]
+		var chip_id := String(entry.get("id", "none"))
+		var card := _armor_card_rect(idx, chips.size())
+		var selected := chip_id == _armor_selector_chip
+		var is_equipped := chip_id == equipped_chip
+
+		draw_rect(card, UI.OUTLINE)
+		var fill := UI.SELECTED if selected else UI.PANEL_DARK
+		var border := UI.CYAN_BRIGHT if selected else UI.CYAN_DARK
+		draw_rect(Rect2(card.position.x + 1, card.position.y + 1, card.size.x - 2, card.size.y - 2), fill)
+		draw_rect(Rect2(card.position.x + 1, card.position.y + 1, card.size.x - 2, 1), border)
+
+		var icon_x := card.position.x + floorf((card.size.x - 16.0) * 0.5)
+		RmzMenuArt.draw_chip_icon(self, _armor_selector_slot, chip_id, Vector2(icon_x, card.position.y + 4.0))
+
+		if is_equipped:
+			UI.text_shadow(self, "●", Vector2(card.end.x - 7.0, card.position.y + 8.0), 6, UI.GREEN_HP)
+
+		var short_lbl := String(entry.get("short", ""))
+		var sx := card.position.x + roundf((card.size.x - UI.width_of(short_lbl, 7)) * 0.5)
+		UI.text_shadow(self, short_lbl, Vector2(sx, card.position.y + 30.0), 7, UI.GOLD if selected else UI.TEXT)
+
+		if selected:
+			selected_rect = card
+
+	if selected_rect.size.x > 0.0:
+		RmzMenuArt.draw_bracket_cursor(self, selected_rect, _animation_tick, true)
+
+	# Effect detail box (Rect2(20, 88, 200, 26))
+	var detail_rect := Rect2(20, 88, 200, 26)
+	draw_rect(detail_rect, UI.OUTLINE)
+	draw_rect(Rect2(21, 89, 198, 24), UI.PANEL_DARK)
+	draw_rect(Rect2(21, 89, 198, 1), UI.CYAN_DARK)
+
+	var focus_info := ArmorCatalog.chip_info(_armor_selector_slot, _armor_selector_chip)
+	var chip_name := String(focus_info.get("name", ""))
+	var chip_desc := String(focus_info.get("desc", ""))
+	UI.text_shadow(self, chip_name, Vector2(24, 98), 9, UI.GOLD)
+	if _armor_selector_chip == equipped_chip:
+		var eq_lbl := "[当前装备]"
+		UI.text_shadow(self, eq_lbl, Vector2(216.0 - UI.width_of(eq_lbl, 7), 98), 7, UI.GREEN_HP)
+	UI.text_shadow(self, chip_desc, Vector2(24, 110), 8, UI.CYAN_BRIGHT, 192)
+
+	var confirm := InputPrompts.label([&"jump", &"ui_accept"], CLAIMED_BEFORE_CONFIRM)
+	var cancel := InputPrompts.label([&"ui_cancel"])
+	var modal_hint := "←→ 切换  %s 装备  %s 取消" % [confirm, cancel]
+	var mhx := 120.0 - roundf(UI.width_of(modal_hint, 8) * 0.5)
+	UI.text_shadow(self, modal_hint, Vector2(maxf(20.0, mhx), 124), 8, UI.MUTED, 200)
 
 
 func _draw_binding_capture_modal() -> void:

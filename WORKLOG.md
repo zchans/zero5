@@ -462,3 +462,13 @@
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　审核合并 claude/ed05-play-17979882173770。随后按 list 核对队列，ED06 和 ED07 可以领取，试玩结果的格式见 tools/level/PLAYTEST.md。ED09 要等 ED08。
 - 整合　2026-12-23 用户授权直接合入 main，将 15c437c 压缩合并到 af0a831，未经 Codex 审核。合并前再次核验领取仍为 VERIFIED，main 无新提交，内容与已验收的分支一致，只改交接说明。
+
+## 2026-12-23T04:52:28Z | UI02 | Antigravity | 已完成
+- 开始时间　2026-12-23T04:09:12Z
+- 基线　main 56306ec（已快进合并 Claude 的 ED04/ED05 与 ED06 占位，保留 ED05 在 settings_menu.gd 中的 leave 钩子与 player.gd 的 hurt 信号）。
+- 改动　学习 RMZ3 原作 `main_viewport_240x160.png` 的 7 槽位左右双列电路连线排布，将暂停菜单装备页重构为左列（主武器/副武器/装备方案 A·B）与右列（头部/胸部/脚部装甲）双向青色电路连线 + 底部居中「继续游戏」，支持完整二维方向键/手柄/鼠标光标导航。新增头/胸/脚三部位共 16 项装甲芯片目录（头部 5 项、胸部 5 项、脚部 6 项，默认标准装甲 `none` 保证既有物理回放零偏差），在 `GameSettingsStore` 持久化 `[armor]`，在 `FeelPlayer` 与 `SupplyPickup` 接入全部实机效果（速蓄/自动蓄力/站立自动回复/掉落磁吸、耐热/抗水/磁场减伤与稳固半击退、疾风/壁跃/二段跳/涉水/防滑锚甲）。在 `RmzMenuArt` 惰性静态缓存本地 `rmz3_menu/metasprites/chip_icon/` 16 枚 16×16 原作芯片图标并配齐便携包像素回退与电路箭头绘制，在 `InitialMenu` 右侧简报卡同步展示当前头/胸/脚装甲，在 `ArchiveData` 新增手册 `M-04`。
+- 文件　新增 prototype/scripts/runtime/armor_chips.gd 与 .uid；修改 prototype/scripts/game_settings.gd、player.gd、pickup.gd、runtime/rmz_menu_art.gd、runtime/archive_data.gd、settings_menu.gd、initial_menu.gd、tests/menu_ui_upgrade_test.gd、tools/build_playtest_pack.gd（仅 local 包加入 chip_icon）；同步 TASKS.md、ROADMAP.md、HANDOFF.md、prototype/ASSET_INVENTORY.md、prototype/BASE_SYSTEMS.md、prototype/README.md。
+- 验证　Linux Godot 4.7 通过 bash tools/build_playtest.sh check（local 3107 项、portable 156 项及 3 份误打包反例全拒绝）、bash tools/cloud_smoke.sh（30 项，30/60/120/144 FPS 摘要全部不变）、隔离存档 XDG_DATA_HOME 运行 bash tools/run_foundation_tests.sh（56 项通过、0 失败，其中 menu_ui_upgrade_test.gd 98 项断言全过，覆盖二维电路导航、三部位芯片选择器、持久化与实机效果）。另经 Xvfb 截取 6 张新版标题/双列装备页/头胸脚芯片弹窗实拍图逐张检查排版与光标对齐。未测实体显卡、真实手柄、真实声卡听感与 Windows 桌面启动。
+- 遗留　未重建预构建本地/便携构建包与 Windows ZIP；实体显卡、真实手柄及 Windows 实机验收待后续进行。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　`ED06` 已由 Claude 领取、`REF01` 仍在进行中；若需继续编辑器主线可待 `ED06` 合入或并行领取 `ED07`。
