@@ -66,7 +66,7 @@
 | ED18 | P2 | 待领取 | — | 工厂单区迁移试验 | ../tools/level/import_factory.py、scripts/runtime/factory_map.gd、scripts/repair_lab.gd [任务书](tasks/EDITOR.md#ed18) | ED16、ED17、ART01、ART02 | 第 01 区用新数据重放，地形、两个守卫、出口与重试对齐，有明确回退路径 | 中 | — |
 | ED19 | P2 | 待领取 | — | 工厂全程迁移与性能复核 | scripts/runtime/factory_map.gd、scripts/repair_lab.gd、scripts/runtime/factory_passage.gd、tests/repair_lab_test.gd [任务书](tasks/EDITOR.md#ed19) | ED18、PERF01 | 15 区与 14 处连接逐批等价，四档回放、耗时对比、构建隔离及对象覆盖清单通过 | 大 | — |
 | AS00 | P1 | 已完成 | Claude | 14 关核心玩法细化与素材任务书 | ../tasks/ASSETS.md | OPS05 | 每关有玩法起始数值、地图与敌人素材清单、来源规则和验收方法，任务可从队列领取 | 中 | 2026-12-23T20:05:36Z |
-| AS01 | P1 | 待领取 | — | 素材公共规格、敌人骨架与检查工具 | assets/stages/common/ [任务书](tasks/ASSETS.md#as01-先交什么)、../tools/assets/check.py、../tools/assets/preview.py | AS00 | 五种普通敌人和四种小头目骨架齐全，检查工具能拦下尺寸、色数、半透明、脚底和来源错误，预览图可生成 | 大 | — |
+| AS01 | P1 | 进行中 | Codex | 素材公共规格、敌人骨架与检查工具 | assets/stages/common/ [任务书](tasks/ASSETS.md#as01-先交什么)、../tools/assets/check.py、../tools/assets/preview.py | AS00 | 五种普通敌人和四种小头目骨架齐全，检查工具能拦下尺寸、色数、半透明、脚底和来源错误，预览图可生成 | 大 | — |
 | AM01 | P1 | 待领取 | — | 废料峡谷地图与机关素材 | assets/stages/ferric/map/ [任务书](tasks/ASSETS.md#ferric) | AS01 | 教学、组合、考试三张预览图能认出安全处、危险处和机关状态，循环背景无接缝，来源齐全，检查工具通过 | 大 | — |
 | AE01 | P1 | 待领取 | — | 废料峡谷敌人与 Boss 素材 | assets/stages/ferric/actors/ [任务书](tasks/ASSETS.md#ferric) | AS01 | 普通敌人、小头目和 Boss 动作齐全，预告靠姿势可辨，身体框能被站射打到，来源齐全，检查工具通过 | 大 | — |
 | AM02 | P2 | 待领取 | — | 高空气流阵列地图与机关素材 | assets/stages/tempest/map/ [任务书](tasks/ASSETS.md#tempest) | AM01 | 教学、组合、考试三张预览图能认出安全处、危险处和机关状态，循环背景无接缝，来源齐全，检查工具通过 | 大 | — |
