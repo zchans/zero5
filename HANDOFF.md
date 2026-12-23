@@ -29,7 +29,7 @@
 ## 仍需处理
 
 - 关卡编辑器第一版已通过 [ED10 验收](tools/level/ACCEPTANCE.md)，真人手感和难度、普通桌面上的面板摆放、Windows 和 macOS 还没有验证。改了 `levels/outpost.tmj` 或角色手感，要按该记录重录回放。
-- 六处二维门已验证开门末帧按 R 取消切区，普通通道的同帧竞态仍待复现。AI04 高速带顶墙转向时单帧位移可达 0.93 px。
+- 六处二维门已验证开门末帧按 R 取消切区，普通通道和梯井在同一帧重试或阵亡由 `level_passages_test` 用自制关卡覆盖，工厂里没有单独复测。AI04 高速带顶墙转向时单帧位移可达 0.93 px。
 - 调色板 6 与 11 当前采用第 0 帧静态色。`PlttAnimData044` 和 `045` 的循环节奏尚未核实，驱动轮与泄压口使用独立的区域物理帧。
 - ART02 顺带记录的范围外美术项（见 [角色透明边缘核对](prototype/FACTORY_SPRITE_EDGE_AUDIT.md)）：共享预烘焙库 `assets_local/rmz3_classic_enemies/`（`feel_lab.gd`、`ferric_slice.gd` 使用）因构建脚本未去索引 0 黑底留有黑框与躯干缺口；`rmz_classic_enemy.gd:151` 开火仍固定播放 `submotion 0` 而未串联 `1/2`；非工厂的 `foundry_boar.gd` 全局蓝键会误抠机身内部青蓝像素。
 - `prototype/RUNTIME_AND_LAYOUT.md` 第 96 行仍让维护者修改 `ZONES`、`PADS` 和 `PATROLS`，现应改 `prototype/scripts/runtime/factory_zones.gd`。该文件由进行中的 REF01 占用，请在其收尾时更正。
