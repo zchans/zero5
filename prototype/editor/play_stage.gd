@@ -4,9 +4,10 @@ extends "res://scripts/level_stage.gd"
 # as described in tools/level/PLAYTEST.md. Builds leave this folder out.
 #   godot --path prototype res://editor/play_stage.tscn -- --session=DIR --digest=sha256:… [--from=ID] [--replay=FILE] [--runner=PORT]
 # DIR holds level.json and receives record.jsonl. The save data has to be in it too.
-# Nobody else may be left to end the game, so it ends when PORT on this machine closes.
+# The game ends when PORT on this machine closes, see runner_link.gd.
 const Shot := preload("res://scripts/classic_enemy_projectile.gd")
 const View := preload("res://scripts/runtime/route_rules.gd")
+const RunnerLink := preload("res://editor/runner_link.gd")
 const FORMAT := "zero5-playtest"
 const VERSION := 1
 const RESTART_KEY := KEY_F5
@@ -19,8 +20,6 @@ class Step extends Node:
 	func _physics_process(_delta: float) -> void: taken.emit()
 
 var options := {"session": "", "digest": "", "from": "", "replay": "", "runner": ""}
-var runner := StreamPeerTCP.new()
-var _met_runner := false
 var record: FileAccess
 var tick := 0        # number of the tick to be written next
 var guards := {}     # object id -> node, of the current room
@@ -51,15 +50,11 @@ func _ready() -> void:
 	settings.active_loadout_changed.connect(func(_loadout: String) -> void: _rearmed = true)
 	settings.loadout_changed.connect(func(_loadout: String, _main: String, _sub: String) -> void: _rearmed = true)
 	if options.runner:
-		runner.connect_to_host("127.0.0.1", int(options.runner))
-		get_tree().process_frame.connect(_watch_runner)
+		var link := RunnerLink.new(int(options.runner))
+		link.closed.connect(_finish.bind("stopped"))
+		add_child(link)
 	super()
 	settings_menu.leave_hint = "结束试玩"
-
-func _watch_runner() -> void:
-	runner.poll()
-	if runner.get_status() == StreamPeerTCP.STATUS_CONNECTED: _met_runner = true
-	elif _met_runner: _finish("stopped")
 
 func _open() -> bool:
 	if not options.session or not OS.get_user_data_dir().simplify_path().begins_with(options.session.simplify_path() + "/"):

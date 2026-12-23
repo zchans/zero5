@@ -125,6 +125,7 @@ SAMPLES = {
     "demo": game.demo, "lowered": lowered, "blocked": lambda: walled(6, 7, 8),
     "stacked": lambda: stacked("guard-c", "guard-d"), "layers": floors,
     "gap128": lambda: gap(20), "gap192": lambda: gap(24),
+    "rooms": two_rooms,
     "drop160": lambda: bare(40, 20, [(0, 9, 20), (0, 19, 40)], (600, 304)),
 }
 
@@ -150,6 +151,14 @@ def leftovers(temp):
         except OSError:
             pass
     return found
+
+
+def running(pid):
+    """Whether a process still runs; one that nobody has waited for yet does not."""
+    try:
+        return Path("/proc", pid, "stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
+    except OSError:
+        return False
 
 
 def check(map_path, *args, env=(), home=None, stdin=None, patch=""):
@@ -309,7 +318,7 @@ class Rooms(unittest.TestCase):
         self.assertIn("要清空守卫才放行", finding["text"])
 
     def test_a_room_that_nothing_leads_to_is_checked(self):
-        code, result = check(game.save(two_rooms()), "--json")
+        code, result = checked("rooms")
         self.assertEqual({r["id"]: r["guards"] for r in result["rooms"]}, {"intro": 2, "side": 4}, result)
         self.assertEqual([(f["rule"], f["level"], f["room"]) for f in result["findings"]],
                          [("crowd", "fail", "side"), ("note", "note", "side")], result)
@@ -511,20 +520,44 @@ class Editor(unittest.TestCase):
         self.assertFalse(ours.parent.exists())
         self.assertTrue(named.is_file() and elsewhere.is_file())
 
+    def test_killing_check_py_stops_the_engine(self):
+        """In real time the engine watches the guards of two rooms, for 3 s each."""
+        ours, old = self.draft("20260101-120000-002", "rooms"), self.draft("20260101-120000-003")
+        started = game.folder("pid") / "engine"
+        child, _temp = self.start(ours, game.engine_script(
+            'echo $$ >"%s"; shift 3; exec "%s" --headless "$@"' % (started, game.ENGINE)))
+        self.wait_for(started)
+        time.sleep(1)  # until it has connected
+        engine = started.read_text().strip()
+        self.assertTrue(running(engine), "the engine ended too early for this test")
+        child.kill()
+        deadline = time.monotonic() + 3
+        while running(engine):
+            self.assertLess(time.monotonic(), deadline, "the engine is still running")
+            time.sleep(0.05)
+        # What was left is removed by a later check.
+        for path in (ours, old):
+            os.utime(path.parent, (0, 0))
+        self.end(*self.start(self.draft("20260101-120000-004")))
+        self.assertEqual(list(ours.parent.parent.iterdir()), [])
+
+    def wait_for(self, path):
+        deadline = time.monotonic() + 10
+        while not (path.is_file() and path.read_text().strip()):
+            self.assertLess(time.monotonic(), deadline, "the engine did not start")
+            time.sleep(0.02)
+
     def test_closing_standard_input_stops_the_check(self):
         ours = self.draft("20260101-120000-001")
         pid = game.folder("pid") / "engine"
         child, temp = self.start(ours, game.engine_script('echo $$ >"%s"; exec sleep 60' % pid))
-        deadline = time.monotonic() + 10
-        while not (pid.is_file() and pid.read_text().strip()):
-            self.assertLess(time.monotonic(), deadline, "the engine did not start")
-            time.sleep(0.02)
+        self.wait_for(pid)
         child.stdin.close()
         began = time.monotonic()
         code, result = self.end(child, temp)
         self.assertLess(time.monotonic() - began, 8)
         self.assertEqual((code, result["ok"]), (1, False), result)
-        self.assertFalse(Path("/proc", pid.read_text().strip()).exists(), "the engine is still running")
+        self.assertFalse(running(pid.read_text().strip()), "the engine is still running")
         self.assertFalse(ours.parent.exists())
 
 

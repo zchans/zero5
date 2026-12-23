@@ -177,6 +177,11 @@ zero5.push(function (z5) {
     z5.action({ id: "Zero5Check", text: "检查关卡", shortcut: "F7", run: start });
     z5.action({ id: "Zero5CheckPanel", text: "检查面板…", anywhere: true, run: show });
 
-    z5.diagnostics = { start, stop, show, pick, running: () => !!run, last: () => last, status: () => status,
+    const cancel = () => {
+        if (!run) return;
+        stop();
+        say("检查已停止");
+    };
+    z5.diagnostics = { start, stop: cancel, show, pick, running: () => !!run, last: () => last, status: () => status,
         stale: () => stale, chosen: () => chosen };
 });

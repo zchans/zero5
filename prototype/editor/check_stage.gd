@@ -3,11 +3,13 @@ extends "res://scripts/level_stage.gd"
 # Checks the layout of a level for tools/level/check.py. The rules are those of
 # layout_checks.gd, on the running rooms; this file only walks through the rooms and
 # writes down what was found, as described in tools/level/CHECKS.md.
-#   godot --headless --fixed-fps 60 --path prototype res://editor/check_stage.tscn -- --level=FILE --out=FILE [--record=FILE]…
+#   godot --headless --fixed-fps 60 --path prototype res://editor/check_stage.tscn -- --level=FILE --out=FILE [--record=FILE]… [--runner=PORT]
 # Records are those of play_stage.gd. They have to be of the same level.
+# The check is given up when PORT on this machine closes, see runner_link.gd.
 const Checks := preload("res://scripts/runtime/layout_checks.gd")
 const Rules := preload("res://scripts/runtime/route_rules.gd")
 const Zone := preload("res://scripts/runtime/stage_zone.gd")
+const RunnerLink := preload("res://editor/runner_link.gd")
 const VERSION := 1
 const WATCH := 180  # ticks the guards of a room are watched, as in factory_layout_test.gd
 
@@ -21,6 +23,10 @@ func _ready() -> void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--out="): out = argument.trim_prefix("--out=")
 		if argument.begins_with("--record="): record_paths.append(argument.trim_prefix("--record="))
+		if argument.begins_with("--runner="):
+			var link := RunnerLink.new(int(argument.trim_prefix("--runner=")))
+			link.closed.connect(get_tree().quit.bind(1))
+			add_child(link)
 	super()
 	set_physics_process(false)  # no exits, hazards or retries
 	if problems: return _finish()

@@ -161,17 +161,22 @@ var zero5 = zero5 || [];
         return found;
     };
 
-    // Everything that is exported, to see whether a map is as it was.
+    // Everything that the export reads, to see whether a map is as it was. Where a room is
+    // on the canvas does not matter.
     z5.content = function (map) {
         const cells = (room, layer) => {
             const width = Math.ceil(room.property("width") / map.tileWidth), height = Math.ceil(room.property("height") / map.tileHeight);
             let hash = 0;
-            for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) hash = (hash * 31 + layer.cellAt(x, y).tileId + 2) | 0;
+            for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+                const cell = layer.cellAt(x, y);
+                const turned = cell.empty ? 0 : cell.flippedHorizontally + 2 * cell.flippedVertically + 4 * cell.flippedAntiDiagonally;
+                hash = (hash * 31 + 8 * (cell.tileId + 2) + turned) | 0;
+            }
             return hash;
         };
         return JSON.stringify([map.properties(), z5.rooms(map).map(room => [room.name, room.properties(),
-            room.layers.map(layer => [layer.className, layer.isTileLayer ? cells(room, layer) : 0]),
-            z5.objects(room).map(o => [o.name, o.className, o.x, o.y, o.width, o.height, o.properties()])])]);
+            room.layers.map(layer => [layer.className, layer.offset.x, layer.offset.y, layer.isTileLayer ? cells(room, layer) : 0]),
+            z5.objects(room).map(o => [o.name, o.className, o.x, o.y, o.width, o.height, o.rotation, o.shape, o.properties()])])]);
     };
 
     // Shows something in the open map: selects objects, by `ids` or Tiled's own number
@@ -181,12 +186,13 @@ var zero5 = zero5 || [];
     z5.reveal = function (map, { ids = [], tiled_id, room, at, near = [], layer }) {
         const objects = tiled_id ? [].concat(...z5.rooms(map).map(z5.objects)).filter(object => object.id === tiled_id)
             : ids.map(id => z5.find(map, id)).filter(object => object);
-        const place = objects.length ? z5.roomOf(objects[0].layer) : z5.rooms(map).find(r => r.property("id") === room);
+        const place = objects.length ? z5.roomOf(objects[0].layer)
+            : z5.rooms(map).concat(z5.unsized(map)).find(r => r.property("id") === room);
         if (!objects.length && (ids.length || tiled_id || !place)) throw new Error((ids.join("、") || "房间 " + room) + " 已经不在地图里");
         map.selectedObjects = objects;  // first, because it changes the current layer
         map.currentLayer = layer ? layer(place) : objects.length ? objects[0].layer : place;
         const all = at ? [at] : near.concat(objects.map(object => [object.x, object.y]));
-        if (!all.length) all.push([place.property("width") / 2, place.property("height") / 2]);
+        if (!all.length) all.push([(place.property("width") || 0) / 2, (place.property("height") || 0) / 2]);
         const middle = axis => all.reduce((sum, point) => sum + point[axis], 0) / all.length;
         const canvas = tiled.mapEditor.currentMapView;
         if (canvas.scale < 1) canvas.scale = 1;
@@ -215,6 +221,11 @@ var zero5 = zero5 || [];
         }
     }
 
+    // Removes the folder of a program that never ran, so it only holds the copy of the map.
+    function discard(folder) {
+        if (File.directoryEntries(folder, File.AllEntries | File.NoDotAndDotDot).join() === "draft.tmj") File.remove(folder);
+    }
+
     // Runs a program with a copy of the map as it is now, saved or not, and calls
     // done(result) with the JSON that it prints. The map stays as it is. Fields: program,
     // name (for people), folder (of build/, for the copy), map, args(path of that folder).
@@ -230,10 +241,12 @@ var zero5 = zero5 || [];
         const own = process.getEnv("ZERO5_PYTHON");
         const pythons = own ? [[own]] : tiled.platform === "windows" ? [["py", "-3"], ["python"]] : [["python3"], ["python"]];
         const args = ["tools/level/" + spec.program, draft, "--name", spec.map.fileName || "未保存的地图", "--tied", "--json"].concat(spec.args ? spec.args(folder) : []);
-        if (!pythons.some(([program, ...first]) => process.start(program, first.concat(args))))
+        if (!pythons.some(([program, ...first]) => process.start(program, first.concat(args)))) {
+            discard(folder);
             throw new Error("没有找到 Python 3，用环境变量 ZERO5_PYTHON 指明位置后重开 Tiled");
+        }
         const run = {
-            map: spec.map, spec, process, out: "", err: "", stopped: false, since: Date.now(),
+            map: spec.map, spec, folder, process, out: "", err: "", stopped: false, since: Date.now(),
             stop: () => {
                 if (!run.stopped) process.closeWriteChannel();
                 run.stopped = true;
@@ -272,6 +285,7 @@ var zero5 = zero5 || [];
         const silent = !said.length && Date.now() - run.since > PATIENCE;
         if (!run.process.exitCode && !silent) return null;
         if (silent) run.process.kill();
+        discard(run.folder);
         const why = (run.err.trim() || run.out.trim()).split("\n").pop();
         return { ok: false, text: run.spec.name + "没有正常运行", errors: [{ text: why || (silent ? "没有回应，检查 ZERO5_PYTHON" : "代码 " + run.process.exitCode) }] };
     }

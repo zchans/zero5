@@ -45,13 +45,13 @@ class CannotPlay(Exception):
 
 # --- before the game ---------------------------------------------------------------
 
-def tidy():
+def tidy(folder=None, keep=KEEP):
     """Keeps the newest sessions. Only folders with such a name are ever removed, and
     none of a game that may still be running, which has no result yet."""
     yesterday = time.time() - 24 * 3600
-    old = sorted(path for path in SESSIONS.glob("*") if SESSION_NAME.fullmatch(path.name) and path.is_dir()
+    old = sorted(path for path in (folder or SESSIONS).glob("*") if SESSION_NAME.fullmatch(path.name) and path.is_dir()
                  and ((path / "result.json").is_file() or path.stat().st_mtime < yesterday))
-    for path in old[:-KEEP]:
+    for path in old[:max(0, len(old) - keep)]:
         shutil.rmtree(path, ignore_errors=True)
 
 

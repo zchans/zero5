@@ -42,7 +42,8 @@ def records_of(digest):
     return [path for path in found if digest_of(path) == digest][:RECORDS]
 
 
-def check(map_path, base, source, records=None, tied=False):
+def check(map_path, base, source, records=None, tied=False, folder=None):
+    """`folder` is where the temporary files go."""
     result, texts = export.run(map_path, base, source)
     if not texts:
         return result
@@ -51,7 +52,7 @@ def check(map_path, base, source, records=None, tied=False):
             if digest_of(record) != result["digest"]:
                 raise play.CannotPlay("other_level", "%s 不是这份地图的试玩记录" % record)
         records = records or records_of(result["digest"])
-        with tempfile.TemporaryDirectory(prefix="zero5-check-") as folder:
+        with tempfile.TemporaryDirectory(prefix="zero5-check-", dir=folder) as folder:
             folder = Path(folder).resolve()
             export.write(*texts, folder / "level.json")
             answer = folder / "check.json"
@@ -242,11 +243,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     base, source = play.origin(parser, args)
-    result = check(args.map, base, source, args.record, args.tied)
-    tell(result)
     copy = Path(args.map).resolve().parent
-    if args.tied and copy.parent == DRAFTS and play.SESSION_NAME.fullmatch(copy.name):
-        shutil.rmtree(copy, ignore_errors=True)  # made by the editor for this run
+    ours = args.tied and copy.parent == DRAFTS and bool(play.SESSION_NAME.fullmatch(copy.name))  # made by the editor for this run
+    result = check(args.map, base, source, args.record, args.tied, copy if ours else None)
+    tell(result)
+    if ours:
+        play.tidy(DRAFTS, keep=0)
+        shutil.rmtree(copy, ignore_errors=True)
     if args.json:
         print(json.dumps(result, ensure_ascii=False))
     else:
