@@ -69,7 +69,7 @@ zero5.push(function (z5) {
     const command = () => files ? "" : new Process().getEnv("ZERO5_AGENT").trim();
 
     function sharing() {
-        const program = command() && FileInfo.fileName(/^\[?\s*("[^"]*"|\S+)/.exec(command())[1].replace(/"/g, ""));
+        const program = command() && FileInfo.fileName(/^\[?\s*("[^"]*"|'[^']*'|\S+)/.exec(command())[1].replace(/["']/g, ""));
         return (program ? "点按钮就会发给 " + program + "：" : "请求只写成文件，由你交给 AI。里面有：")
             + "房间大小和允许改动的范围，选中的守卫，周边一屏内的对象和地形，房间里用过的编号，你写的要求，检查结果。"
             + "再调时另有上次的回复，试的是哪个方案，和前 3 次受击的原因、前 1 秒的按键与各方位置。"
@@ -153,6 +153,7 @@ zero5.push(function (z5) {
     function compare() {
         if (!last || !last.result.plans) throw new Error("还没有收到方案");
         const { map, result } = last;
+        if (z5.review.holds(map, result.request_id)) return z5.review.show();  // with what is ticked there
         z5.review.open(map, result.selection, result.plans.map(plan => ({ label: plan.label, about: plan.title, proposal: plan.proposal,
             details: "预计　" + plan.expected + (plan.untested ? "\n待试玩　" + plan.untested : "") })), { request: result.request_id, explanation: result.explanation });
     }

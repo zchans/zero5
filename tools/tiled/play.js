@@ -73,6 +73,7 @@ zero5.push(function (z5) {
         if (tiled.openAssets.includes(run.map) && tiled.activeAsset !== run.map) tiled.activeAsset = run.map;
         say((run.name ? run.name + "　" : "") + result.text);
         if (found.length && !panel.visible()) panel.show();
+        if (z5.review) z5.review.refresh();  // its plans can be played with these keys now
     }
 
     // --- showing where something happened ------------------------------------------------

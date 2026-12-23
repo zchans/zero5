@@ -456,6 +456,70 @@ then("adopt_fails", failed);
 """
 
 
+PLAYS = r"""
+var m, other, before, mine;
+const REPLAY = "用上次试玩的按键对照";
+// The widgets of the panel of the plans alone: the panel of the playtest empties `widgets`.
+var plans = {};
+const Shared = Dialog;
+Dialog = function (title) {
+    const dialog = Shared(title);
+    if (title !== "Zero5 方案") return dialog;
+    return new Proxy(dialog, {
+        set(target, key, value) { target[key] = value; return true; },
+        get(target, key) {
+            const value = target[key];
+            if (key === "clear") return () => { plans = {}; value(); };
+            if (typeof key !== "string" || !key.startsWith("add")) return value;
+            return (...args) => { const widget = value(...args); if (widget) plans[args[0]] = widget; return widget; };
+        }
+    });
+};
+Dialog.ManualRows = Shared.ManualRows;
+const choose = name => plans[name].click();
+const button = () => REPLAY in plans ? plans[REPLAY].enabled : null;
+const wait = () => { let since; then("", () => { since = Date.now(); }); until("some time", () => Date.now() - since > 500); };
+then("", () => { m = demo(); compare(m, [[delay], [group("slow", [setting(A, "cooldown", 75, 105)])]]); });
+compared();
+then("", () => choose("原稿"));
+then("", () => {});
+then("never_played", () => ({ button: button(), hint: Object.keys(plans).some(k => k.indexOf("用同一组按键对照") >= 0) }));
+// F9 while the comparison is open.
+then("", () => { keys("walk"); p.start(m); });
+idle();
+wait();
+then("after_playing", () => [button()]);
+then("", () => choose("方案 A"));
+then("", () => {});
+then("", () => { before = snap(m); choose("试玩方案 A"); });
+then("started", () => ({ status: p.status(), same: snap(m) === before }));
+idle();
+then("played", () => {
+    const result = p.last().result, tick = record(result.session).find(line => line.type === "tick");
+    mine = result.hits.map(hit => hit.tick);
+    return { digest: result.digest === v.last().result.plans[0].proposal.digest, guard: Math.round(tick.guards[A][0]),
+        same: snap(m) === before, map: p.last().map === m, active: tiled.activeAsset === m, hits: mine.length };
+});
+then("", () => choose("原稿"));
+then("", () => {});
+then("", () => { before = snap(m); choose(REPLAY); });
+then("replaying", () => ({ button: button(), status: v.status() }));
+compared();
+then("replayed", () => {
+    const result = v.last().result, hits = found => found.hits.map(hit => hit.tick);
+    const lines = Object.keys(plans).filter(k => k.indexOf("同样的按键") === 0).join("\n").split("\n");
+    return { original: hits(result.played), plans: result.plans.map(plan => hits(plan.played)), mine: mine,
+        lines: lines, told: [result.played.text].concat(result.plans.map(plan => plan.played.text)), same: snap(m) === before };
+});
+// The latest playtest is now one of another map.
+then("", () => { other = demo(); keys("idle"); p.start(other); });
+idle();
+then("", () => { tiled.activeAsset = m; v.view(-1); });
+then("", () => {});
+then("other_map", () => [button()]);
+"""
+
+
 class Reviewing(Checking):
     @classmethod
     def setUpClass(cls):
@@ -566,6 +630,35 @@ class Look(Reviewing, unittest.TestCase):
         self.assertEqual((record["boxes"], record["box"], record["accept"]), (["wrong", "delay"], True, False))
         record = self.record("without_problem")
         self.assertEqual((record["box"], record["accept"]), (False, True))
+
+
+class Plays(Reviewing, unittest.TestCase):
+    """Guard A is walked into; plan A moves it 16 px further away, plan B only changes its first shot."""
+    scenario = PLAYS
+
+    def test_a_plan_is_played_and_the_map_stays(self):
+        record = self.record("started")
+        self.assertIn("正在试玩方案 A", record["status"])
+        self.assertTrue(record["same"])
+        record = self.record("played")
+        self.assertGreater(record.pop("hits"), 0)
+        self.assertEqual(record, {"digest": True, "guard": 184, "same": True, "map": True, "active": True})
+
+    def test_the_keys_of_the_last_playtest_are_played_on_all(self):
+        self.assertEqual(self.record("replaying"), {"button": False, "status": "正在用上次试玩的按键跑一遍……"})
+        record = self.record("replayed")
+        # the same keys on the same map hit at the same ticks, those of plan A
+        self.assertEqual(record["plans"][0], record["mine"])
+        self.assertLess(record["original"][0], record["plans"][0][0])
+        self.assertEqual(record["lines"][1:], ["%s　%s" % pair for pair in zip(("原稿", "方案 A", "方案 B"), record["told"])])
+        self.assertTrue(record["same"])
+
+    def test_nothing_to_play_without_a_playtest_of_this_map(self):
+        self.assertEqual(self.record("never_played"), {"button": False, "hint": True})
+        self.assertEqual(self.record("other_map"), [False])
+
+    def test_the_button_is_there_as_soon_as_the_map_was_played(self):
+        self.assertEqual(self.record("after_playing"), [True])
 
 
 class Pages(Reviewing, unittest.TestCase):

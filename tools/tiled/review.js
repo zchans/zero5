@@ -423,5 +423,5 @@ zero5.push(function (z5) {
     z5.action({ id: "Zero5Review", text: "比较 AI 方案…", anywhere: true, run: panel.show });
 
     z5.review = { open, load, compare, view, tick, adopt, discard, show: panel.show, running: () => !!run, last: () => last, status: message,
-        state: () => state, shown: () => shown, tried: (digest, room) => tried[digest] && tried[digest].room === room ? tried[digest] : null, visible: panel.visible, refresh, opened: () => review && review.plans.map(plan => [plan.proposal, plan.wanted]), wanted: index => review && review.plans[index].wanted };
+        state: () => state, shown: () => shown, tried: (digest, room) => tried[digest] && tried[digest].room === room ? tried[digest] : null, visible: panel.visible, refresh, holds: (map, request) => !!review && review.map === map && review.request === request, opened: () => review && review.plans.map(plan => [plan.proposal, plan.wanted]), wanted: index => review && review.plans[index].wanted };
 });
