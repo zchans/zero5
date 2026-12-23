@@ -127,11 +127,15 @@ func _body(center: Vector2) -> Rect2:
 # Also those that no exit leads to: the editor can start at each of them.
 func _spawns() -> void:
 	var space := world.get_world_2d().direct_space_state
+	# The shut door that one comes through is no ground. For a spawn in it see `near` in level_passages.gd.
+	var door := passage.get_children().filter(func(leaf: Node) -> bool: return leaf.position.x == 0)
+	for leaf: StaticBody2D in door: leaf.collision_layer = 0
 	for item: Dictionary in _objects("player_start"):
 		var feet := Vector2(item.at)
 		var body := _body(feet - Vector2(0, 15))
 		var why := "buried" if not Checks.has_room(space, body.grow(-0.1)) else "floor" if not Checks.floor_at(space, feet) else ""
 		if why: _found("spawn", "fail" if why == "buried" else "risk", [item.id], feet, {"why": why, "marks": [_mark("bad", body)]})
+	for leaf: StaticBody2D in door: leaf.collision_layer = 1
 
 # --- guards ---------------------------------------------------------------------
 
