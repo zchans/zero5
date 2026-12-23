@@ -539,3 +539,13 @@
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　按 list 核对队列，ED11、ED13、ED15、ED17 可以领取。
 - 整合　claude/ed10-first-version-179803022927200 的 ec2c7ac 按用户授权直接压缩合入 main，基线 fd9ad38，未经 Codex 审核。
+
+## 2026-12-23T19:53:58Z | AS00 | Claude | 已完成
+- 开始时间　2026-12-23T19:53:22Z
+- 基线　claude/level-design-overview-3tbes5，起点 main 9fad53f。
+- 改动　用户要求把企划各关的核心玩法具体化，并给出找或做素材的任务书。14 关逐关补上机关数值、教学到考试的用法、地图件和敌人清单，统一尺寸、帧数、来源和验收规则。登记 AS01 和 AM01–AM10、AE01–AE10 共 21 项。AS01 与废料峡谷为 P1，其余为 P2。
+- 文件　新增 tasks/ASSETS.md，更新 TASKS.md、ROADMAP.md、README.md 导航、HANDOFF.md 和本日志。
+- 验证　任务表用 tools/agent_task.py 的解析函数读取通过，核对了依赖和可领取顺序，文档内链接与锚点已检查。只改文档，未跑 Godot。
+- 遗留　玩法数值按角色常量推算，没有试玩。候选素材只来自搜索结果，本环境打不开 OpenGameArt、Kenney 和 itch.io，许可未核实。序章取回 Z-Saber 的时间在企划里前后不一，姓名之厅没有小头目，都等人决定。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　合入 main 后领取 AS01，从 tools/assets/check.py 的反例测试和步行兵骨架开始。

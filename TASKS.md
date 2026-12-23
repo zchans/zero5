@@ -65,10 +65,36 @@
 | ED17 | P2 | 待领取 | — | 内容分发隔离与构建检查 | ../tools/build_playtest_pack.gd、../tools/check_playtest_pack.gd、../tools/build_playtest.sh [任务书](tasks/EDITOR.md#ed17) | ED10、QA04 | 工具、草稿和提案不入两包，私有配置不入便携包，误打包反例被拒 | 中 | — |
 | ED18 | P2 | 待领取 | — | 工厂单区迁移试验 | ../tools/level/import_factory.py、scripts/runtime/factory_map.gd、scripts/repair_lab.gd [任务书](tasks/EDITOR.md#ed18) | ED16、ED17、ART01、ART02 | 第 01 区用新数据重放，地形、两个守卫、出口与重试对齐，有明确回退路径 | 中 | — |
 | ED19 | P2 | 待领取 | — | 工厂全程迁移与性能复核 | scripts/runtime/factory_map.gd、scripts/repair_lab.gd、scripts/runtime/factory_passage.gd、tests/repair_lab_test.gd [任务书](tasks/EDITOR.md#ed19) | ED18、PERF01 | 15 区与 14 处连接逐批等价，四档回放、耗时对比、构建隔离及对象覆盖清单通过 | 大 | — |
+| AS00 | P1 | 已完成 | Claude | 14 关核心玩法细化与素材任务书 | ../tasks/ASSETS.md | OPS05 | 每关有玩法起始数值、地图与敌人素材清单、来源规则和验收方法，任务可从队列领取 | 中 | 2026-12-23T19:53:58Z |
+| AS01 | P1 | 待领取 | — | 素材公共规格、敌人骨架与检查工具 | assets/stages/common/ [任务书](tasks/ASSETS.md#as01-先交什么)、../tools/assets/check.py、../tools/assets/preview.py | AS00 | 五种普通敌人和四种小头目骨架齐全，检查工具能拦下尺寸、色数、半透明、脚底和来源错误，预览图可生成 | 大 | — |
+| AM01 | P1 | 待领取 | — | 废料峡谷地图与机关素材 | assets/stages/ferric/map/ [任务书](tasks/ASSETS.md#ferric) | AS01 | 教学、组合、考试三张预览图能认出安全处、危险处和机关状态，循环背景无接缝，来源齐全，检查工具通过 | 大 | — |
+| AE01 | P1 | 待领取 | — | 废料峡谷敌人与 Boss 素材 | assets/stages/ferric/actors/ [任务书](tasks/ASSETS.md#ferric) | AS01 | 普通敌人、小头目和 Boss 动作齐全，预告靠姿势可辨，身体框能被站射打到，来源齐全，检查工具通过 | 大 | — |
+| AM02 | P2 | 待领取 | — | 高空气流阵列地图与机关素材 | assets/stages/tempest/map/ [任务书](tasks/ASSETS.md#tempest) | AM01 | 教学、组合、考试三张预览图能认出安全处、危险处和机关状态，循环背景无接缝，来源齐全，检查工具通过 | 大 | — |
+| AE02 | P2 | 待领取 | — | 高空气流阵列敌人与 Boss 素材 | assets/stages/tempest/actors/ [任务书](tasks/ASSETS.md#tempest) | AE01 | 普通敌人、小头目和 Boss 动作齐全，预告靠姿势可辨，身体框能被站射打到，来源齐全，检查工具通过 | 大 | — |
+| AM03 | P2 | 待领取 | — | 太阳能焚化场地图与机关素材 | assets/stages/cinder/map/ [任务书](tasks/ASSETS.md#cinder) | AM01 | 教学、组合、考试三张预览图能认出安全处、危险处和机关状态，循环背景无接缝，来源齐全，检查工具通过 | 大 | — |
+| AE03 | P2 | 待领取 | — | 太阳能焚化场敌人与 Boss 素材 | assets/stages/cinder/actors/ [任务书](tasks/ASSETS.md#cinder) | AE01 | 普通敌人、小头目和 Boss 动作齐全，预告靠姿势可辨，身体框能被站射打到，来源齐全，检查工具通过 | 大 | — |
+| AM04 | P2 | 待领取 | — | 洪水控制档案库地图与机关素材 | assets/stages/abyss/map/ [任务书](tasks/ASSETS.md#abyss) | AM01 | 教学、组合、考试三张预览图能认出安全处、危险处和机关状态，循环背景无接缝，来源齐全，检查工具通过 | 大 | — |
+| AE04 | P2 | 待领取 | — | 洪水控制档案库敌人与 Boss 素材 | assets/stages/abyss/actors/ [任务书](tasks/ASSETS.md#abyss) | AE01 | 普通敌人、小头目和 Boss 动作齐全，预告靠姿势可辨，身体框能被站射打到，来源齐全，检查工具通过 | 大 | — |
+| AM05 | P2 | 待领取 | — | Neo Arcadia 纪念馆地图与机关素材 | assets/stages/noctis/map/ [任务书](tasks/ASSETS.md#noctis) | AM01 | 教学、组合、考试三张预览图能认出安全处、危险处和机关状态，循环背景无接缝，来源齐全，检查工具通过 | 大 | — |
+| AE05 | P2 | 待领取 | — | Neo Arcadia 纪念馆敌人与 Boss 素材 | assets/stages/noctis/actors/ [任务书](tasks/ASSETS.md#noctis) | AE01 | 普通敌人、小头目和 Boss 动作齐全，预告靠姿势可辨，身体框能被站射打到，来源齐全，检查工具通过 | 大 | — |
+| AM06 | P2 | 待领取 | — | 地下讯号圣堂地图与机关素材 | assets/stages/resonance/map/ [任务书](tasks/ASSETS.md#resonance) | AM01 | 教学、组合、考试三张预览图能认出安全处、危险处和机关状态，循环背景无接缝，来源齐全，检查工具通过 | 大 | — |
+| AE06 | P2 | 待领取 | — | 地下讯号圣堂敌人与 Boss 素材 | assets/stages/resonance/actors/ [任务书](tasks/ASSETS.md#resonance) | AE01 | 普通敌人、小头目和 Boss 动作齐全，预告靠姿势可辨，身体框能被站射打到，来源齐全，检查工具通过 | 大 | — |
+| AM07 | P2 | 待领取 | — | 低温基因库地图与机关素材 | assets/stages/cryos/map/ [任务书](tasks/ASSETS.md#cryos) | AM01 | 教学、组合、考试三张预览图能认出安全处、危险处和机关状态，循环背景无接缝，来源齐全，检查工具通过 | 大 | — |
+| AE07 | P2 | 待领取 | — | 低温基因库敌人与 Boss 素材 | assets/stages/cryos/actors/ [任务书](tasks/ASSETS.md#cryos) | AE01 | 普通敌人、小头目和 Boss 动作齐全，预告靠姿势可辨，身体框能被站射打到，来源齐全，检查工具通过 | 大 | — |
+| AM08 | P2 | 待领取 | — | Area Zero 温室地图与机关素材 | assets/stages/helio/map/ [任务书](tasks/ASSETS.md#helio) | AM01 | 教学、组合、考试三张预览图能认出安全处、危险处和机关状态，循环背景无接缝，来源齐全，检查工具通过 | 大 | — |
+| AE08 | P2 | 待领取 | — | Area Zero 温室敌人与 Boss 素材 | assets/stages/helio/actors/ [任务书](tasks/ASSETS.md#helio) | AE01 | 普通敌人、小头目和 Boss 动作齐全，预告靠姿势可辨，身体框能被站射打到，来源齐全，检查工具通过 | 大 | — |
+| AM09 | P2 | 待领取 | — | 序章与记忆铸造厂地图与机关素材 | assets/stages/prologue/map/、assets/stages/memory/map/ [任务书](tasks/ASSETS.md#prologue) | AM01 | 教学、组合、考试三张预览图能认出安全处、危险处和机关状态，循环背景无接缝，来源齐全，检查工具通过 | 大 | — |
+| AE09 | P2 | 待领取 | — | 序章与记忆铸造厂敌人与 Boss 素材 | assets/stages/prologue/actors/、assets/stages/memory/actors/ [任务书](tasks/ASSETS.md#prologue) | AE01 | 普通敌人、小头目和 Boss 动作齐全，预告靠姿势可辨，身体框能被站射打到，来源齐全，检查工具通过 | 大 | — |
+| AM10 | P2 | 待领取 | — | 最终要塞地图与机关素材 | assets/stages/fortress/map/ [任务书](tasks/ASSETS.md#fortress) | AM02、AM03、AM04、AM05、AM06、AM07、AM08、AM09 | 教学、组合、考试三张预览图能认出安全处、危险处和机关状态，循环背景无接缝，来源齐全，检查工具通过 | 大 | — |
+| AE10 | P2 | 待领取 | — | 最终要塞敌人与 Boss 素材 | assets/stages/fortress/actors/ [任务书](tasks/ASSETS.md#fortress) | AE02、AE03、AE04、AE05、AE06、AE07、AE08、AE09 | 普通敌人、小头目和 Boss 动作齐全，预告靠姿势可辨，身体框能被站射打到，来源齐全，检查工具通过 | 大 | — |
 
 ## 关卡编辑器的领取顺序
 
 [协作方式和各项任务书](tasks/EDITOR.md)给出样例、角色分工、反例和验收命令。EXT01 仍属于游戏基础工作。ED01 等基础玩法验收后才开放，其余任务由上表依赖逐项解锁。未来文件路径用于分配写入范围，按任务书新建。ED00 只交付规划。
+
+## 关卡素材的领取顺序
+
+[素材任务书](tasks/ASSETS.md)写明各关玩法、素材清单和验收方法。AS01 先做，随后是废料峡谷的 AM01 和 AE01，其余各关等这一关经人确认后再开始。AM 与 AE 目录分开，可以并行。
 
 ## 可直接分给其他 AI 的工作
 

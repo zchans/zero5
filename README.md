@@ -1,6 +1,6 @@
 # 《洛克人 Zero 5：重生协议》同人游戏企划
 
-**从这里接手**　[自动领任务](AGENT_QUEUE.md) · [当前交接](HANDOFF.md) · [任务总表](TASKS.md) · [分阶段计划](ROADMAP.md) · [关卡编辑器规划](tasks/EDITOR.md) · [工作日志](WORKLOG.md) · [Agent 规范](AGENTS.md)
+**从这里接手**　[自动领任务](AGENT_QUEUE.md) · [当前交接](HANDOFF.md) · [任务总表](TASKS.md) · [分阶段计划](ROADMAP.md) · [关卡编辑器规划](tasks/EDITOR.md) · [关卡素材任务书](tasks/ASSETS.md) · [工作日志](WORKLOG.md) · [Agent 规范](AGENTS.md)
 
 > **2026-12-15　磁轨熔炉可试玩**　从中文标题选择「磁轨熔炉 / FERRIC」。新任务贯穿八屏，包含三座磁轨、三个检查点、可选水晶、废铁巨兽和任务结算。旧示例与训练场仍在菜单中。详见[试玩与回归说明](prototype/README.md#磁轨熔炉)。
 
