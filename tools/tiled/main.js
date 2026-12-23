@@ -161,6 +161,133 @@ var zero5 = zero5 || [];
         return found;
     };
 
+    // Everything that is exported, to see whether a map is as it was.
+    z5.content = function (map) {
+        const cells = (room, layer) => {
+            const width = Math.ceil(room.property("width") / map.tileWidth), height = Math.ceil(room.property("height") / map.tileHeight);
+            let hash = 0;
+            for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) hash = (hash * 31 + layer.cellAt(x, y).tileId + 2) | 0;
+            return hash;
+        };
+        return JSON.stringify([map.properties(), z5.rooms(map).map(room => [room.name, room.properties(),
+            room.layers.map(layer => [layer.className, layer.isTileLayer ? cells(room, layer) : 0]),
+            z5.objects(room).map(o => [o.name, o.className, o.x, o.y, o.width, o.height, o.properties()])])]);
+    };
+
+    // Shows something in the open map: selects objects, by `ids` or Tiled's own number
+    // because copies share an id, else goes to the `room`. The middle of the view is `at`, a
+    // point of the room, else between the objects and what is `near`. `layer(room)` tells
+    // which layer is the current one afterwards.
+    z5.reveal = function (map, { ids = [], tiled_id, room, at, near = [], layer }) {
+        const objects = tiled_id ? [].concat(...z5.rooms(map).map(z5.objects)).filter(object => object.id === tiled_id)
+            : ids.map(id => z5.find(map, id)).filter(object => object);
+        const place = objects.length ? z5.roomOf(objects[0].layer) : z5.rooms(map).find(r => r.property("id") === room);
+        if (!objects.length && (ids.length || tiled_id || !place)) throw new Error((ids.join("、") || "房间 " + room) + " 已经不在地图里");
+        map.selectedObjects = objects;  // first, because it changes the current layer
+        map.currentLayer = layer ? layer(place) : objects.length ? objects[0].layer : place;
+        const all = at ? [at] : near.concat(objects.map(object => [object.x, object.y]));
+        if (!all.length) all.push([place.property("width") / 2, place.property("height") / 2]);
+        const middle = axis => all.reduce((sum, point) => sum + point[axis], 0) / all.length;
+        const canvas = tiled.mapEditor.currentMapView;
+        if (canvas.scale < 1) canvas.scale = 1;
+        canvas.centerOn(place.offset.x + middle(0), place.offset.y + middle(1));
+    };
+
+    // Rectangles to draw over a room, see diagnostics.js.
+    z5.marks = () => [];
+
+    // --- programs of tools/level ---------------------------------------------------
+
+    const EVERY = 250;       // ms between two looks at the running programs
+    const PATIENCE = 15000;  // ms until one has to have said that it runs
+    const running = [];
+
+    // A new folder in build/<kind>, named like those of play.py, which removes the oldest.
+    function newFolder(kind) {
+        for (let time = new Date(); ; time = new Date(time.getTime() + 1)) {
+            const digits = (value, count) => String(value).padStart(count, "0");
+            const path = z5.path("build/" + kind + "/" + time.getFullYear() + digits(time.getMonth() + 1, 2) + digits(time.getDate(), 2)
+                + "-" + digits(time.getHours(), 2) + digits(time.getMinutes(), 2) + digits(time.getSeconds(), 2)
+                + "-" + digits(time.getMilliseconds(), 3));
+            if (File.exists(path)) continue;
+            File.makePath(path);
+            return path;
+        }
+    }
+
+    // Runs a program with a copy of the map as it is now, saved or not, and calls
+    // done(result) with the JSON that it prints. The map stays as it is. Fields: program,
+    // name (for people), folder (of build/, for the copy), map, args(path of that folder).
+    // The program ends when its input closes, by stop() or because Tiled quits. Until then
+    // it stays in the list: a process that nothing refers to is killed at once.
+    z5.run = function (spec) {
+        const folder = newFolder(spec.folder), draft = folder + "/draft.tmj";
+        const failed = tiled.mapFormat("json").write(spec.map, draft);
+        if (failed) throw new Error("写不了草稿的副本：" + failed);
+        const process = new Process();
+        process.workingDirectory = z5.root;
+        process.codec = "UTF-8";
+        const own = process.getEnv("ZERO5_PYTHON");
+        const pythons = own ? [[own]] : tiled.platform === "windows" ? [["py", "-3"], ["python"]] : [["python3"], ["python"]];
+        const args = ["tools/level/" + spec.program, draft, "--name", spec.map.fileName || "未保存的地图", "--tied", "--json"].concat(spec.args ? spec.args(folder) : []);
+        if (!pythons.some(([program, ...first]) => process.start(program, first.concat(args))))
+            throw new Error("没有找到 Python 3，用环境变量 ZERO5_PYTHON 指明位置后重开 Tiled");
+        const run = {
+            map: spec.map, spec, process, out: "", err: "", stopped: false, since: Date.now(),
+            stop: () => {
+                if (!run.stopped) process.closeWriteChannel();
+                run.stopped = true;
+            }
+        };
+        running.push(run);
+        watch();
+        return run;
+    };
+
+    let timer = null;
+    function watch() {
+        if (!timer) {
+            try {
+                timer = Qt.createQmlObject("import QtQml 2.0; Timer { interval: " + EVERY + "; repeat: true }", tiled.mapEditor);
+                timer.triggered.connect(look);
+            } catch (error) {  // this Tiled comes without timers
+                timer = { start: () => Qt.callLater(function next() {
+                    if (running.length) running[0].process.waitForFinished(20);
+                    look();
+                    if (running.length) Qt.callLater(next);
+                }), stop: () => {} };
+            }
+        }
+        timer.start();
+    }
+
+    // Tiled does not tell when a process has ended. The program says that it has started
+    // and, whatever happens, how it ended; else its exit code or its silence gives it away.
+    function outcome(run) {
+        const said = [];
+        for (const line of run.out.split("\n").slice(0, -1))
+            try { said.push(JSON.parse(line)); } catch (error) { /* not from the program */ }
+        const result = said.find(answer => answer && "ok" in answer);
+        if (result) return result;
+        const silent = !said.length && Date.now() - run.since > PATIENCE;
+        if (!run.process.exitCode && !silent) return null;
+        if (silent) run.process.kill();
+        const why = (run.err.trim() || run.out.trim()).split("\n").pop();
+        return { ok: false, text: run.spec.name + "没有正常运行", errors: [{ text: why || (silent ? "没有回应，检查 ZERO5_PYTHON" : "代码 " + run.process.exitCode) }] };
+    }
+
+    function look() {
+        for (const run of running.slice()) {
+            run.out += run.process.readStdOut();
+            run.err += run.process.readStdErr();
+            const result = outcome(run);
+            if (!result) continue;
+            running.splice(running.indexOf(run), 1);
+            run.spec.done(result);
+        }
+        if (!running.length) timer.stop();
+    }
+
     zero5 = { push: install, api: z5 };
     for (const installer of waiting) install(installer);
 })();

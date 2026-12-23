@@ -1,0 +1,329 @@
+extends RefCounted
+
+# Rules for where guards stand, how many are in view and whether a landing can be
+# seen. The factory's tests and the checks of the level editor both call these.
+# Lengths are px. Geometry is read from the bodies of the running room, so it is
+# the one the game itself collides with.
+const Rules := preload("res://scripts/runtime/route_rules.gd")
+const VIEW := Vector2i(Rules.WIDTH, Rules.HEIGHT)
+const NORMAL := FeelBusterShot.PROFILES[FeelBusterShot.ChargeLevel.NORMAL]
+const KINDS := ["idle", "run"]  # a shot leaves lower while running
+# Where the player stops to shoot, from the guard. A guard that walks further than
+# most needs more room.
+const STAND := Vector2i(56, 96)
+const COMMON_PATROL := 12
+# What has to be in view of a landing: the ground, and air for the sprite below the HUD.
+const HUD := 16
+const HEADROOM := 30
+const SURFACE := 2
+# Fully visible frames before contact when a landing starts out of view. Falling
+# at 7 px a frame with the player as high as the sprite allows leaves 14.
+const DESCENT_LEAD := 14
+
+# --- how many guards are in view --------------------------------------------------
+
+# The guards of one room, watched for some time.
+class Crowd:
+	var bounds: Rect2i
+	var most := {"count": 0, "at": Vector2i.ZERO, "tick": 0, "boxes": []}
+	var seen: Array[Rect2] = []  # all that each guard covered so far
+	var ticks := 0
+
+	func _init(area: Rect2i) -> void: bounds = area
+
+	func watch(boxes: Array[Rect2]) -> void:
+		for i in boxes.size():
+			if i == seen.size(): seen.append(boxes[i])
+			else: seen[i] = seen[i].merge(boxes[i])
+		var now := peak(bounds, boxes)
+		if now.count > most.count: most = {"count": now.count, "at": now.at, "tick": ticks, "boxes": boxes.duplicate()}
+		ticks += 1
+
+	# If every guard could be anywhere on its patrol at the same time.
+	func potential(patrols: Array[Rect2]) -> Dictionary:
+		var sweeps := []
+		for i in patrols.size(): sweeps.append(patrols[i].merge(seen[i]) if i < seen.size() else patrols[i])
+		return peak(bounds, sweeps).merged({"boxes": sweeps})
+
+	# Pass one box per guard. Distinct guards with identical boxes still count.
+	static func peak(bounds: Rect2i, boxes: Array) -> Dictionary:
+		var best := {"count": 0, "at": bounds.position}
+		# Integer camera origins giving positive-area overlap, including the last
+		# allowed origin. Merely touching a box edge does not count.
+		var origins := Rect2i(bounds.position, bounds.size - VIEW + Vector2i.ONE)
+		if not origins.has_area(): return best
+		var ranges: Array[Rect2i] = []
+		var starts := {}
+		for box: Rect2 in boxes:
+			if not box.has_area(): continue
+			var first := Vector2i(box.position.floor()) - VIEW + Vector2i.ONE
+			var stop := Vector2i(box.end.ceil())
+			var span := origins.intersection(Rect2i(first, stop - first))
+			if span.has_area():
+				ranges.append(span)
+				starts[span.position.x] = true
+		# Counts only increase where a guard enters. At each such X, sweep the
+		# vertical spans of active guards, combining tied arrivals and departures.
+		var xs := starts.keys()
+		xs.sort()
+		for x: int in xs:
+			var events := {}
+			for span in ranges:
+				if x < span.position.x or x >= span.end.x: continue
+				events[span.position.y] = events.get(span.position.y, 0) + 1
+				events[span.end.y] = events.get(span.end.y, 0) - 1
+			var ys := events.keys()
+			ys.sort()
+			var count := 0
+			for y: int in ys:
+				count += events[y]
+				if count > best.count:
+					best = {"count": count, "at": Vector2i(x, y)}
+		return best
+
+# --- whether a guard can be shot --------------------------------------------------
+
+# How much of a normal shot at this height meets the box.
+static func overlap(box: Rect2, y: float) -> float:
+	var half: float = NORMAL.collision.y / 2
+	return maxf(0, minf(y + half, box.end.y) - maxf(y - half, box.position.y))
+
+static func floor_at(space: PhysicsDirectSpaceState2D, feet: Vector2) -> bool:
+	var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(feet - Vector2.DOWN, feet + Vector2.DOWN, 1))
+	return not hit.is_empty() and absf(hit.position.y - feet.y) < 0.1 and hit.normal.y < 0
+
+static func is_clear(space: PhysicsDirectSpaceState2D, rect: Rect2) -> bool:
+	var query := PhysicsShapeQueryParameters2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = rect.size
+	query.shape = shape
+	query.transform = Transform2D(0, rect.get_center())
+	query.collision_mask = 1
+	return space.intersect_shape(query, 1).is_empty()
+
+# Centres of a player who stands on firm ground with headroom, on one side of the
+# guard: level ground first, then nearby ledges. The guard's height never moves the
+# player, so a misplaced guard is not met halfway.
+static func stands(space: PhysicsDirectSpaceState2D, size: Vector2, feet: Vector2, radius: float, side: int) -> Array[Vector2]:
+	var found: Array[Vector2] = []
+	var more := maxi(0, ceili(radius) - COMMON_PATROL)
+	for dy in range(0, ceili(size.y) + 1):
+		for sign_y: int in ([-1, 1] if dy else [1]):
+			for distance in range(STAND.y + more, STAND.x + more - 1, -1):
+				var at := feet + Vector2(side * distance, sign_y * dy)
+				var half := Vector2(size.x / 2, 0)
+				if not floor_at(space, at - half) or not floor_at(space, at + half): continue
+				var center := at - Vector2(0, size.y / 2)
+				if is_clear(space, Rect2(center - size / 2, size).grow(-0.1)): found.append(center)
+	return found
+
+# The way of a normal shot from the muzzle to the near side of the target.
+static func lane(muzzle: Vector2, target: Rect2, side: int) -> Rect2:
+	var way := Rect2(muzzle - NORMAL.collision / 2, NORMAL.collision)
+	if side < 0:
+		way.end.x = target.position.x
+	else:
+		way.size.x = way.end.x - target.end.x
+		way.position.x = target.end.x
+	return way
+
+# Checks one guard along its whole patrol. `feet` is its foot point, `box` its body
+# there and `side` where the player comes from. In the result, `stand` is the centre
+# of the shooting player or INF, `overlap` the least per kind of shot, and `failed`
+# holds what is wrong, each with the guard's x: "floor", "buried", "idle" and "run".
+static func patrol(space: PhysicsDirectSpaceState2D, player: FeelPlayer, feet: Vector2, box: Rect2, radius: float, side := -1) -> Dictionary:
+	var result := {"stand": Vector2.INF, "overlap": {}, "failed": {}, "samples": 0}
+	var reach := ceili(radius)
+	for i in range(0, 2 * reach + 1):
+		var dx := (i + 1) / 2 * (1 if i % 2 else -1)  # the foot point first
+		result.samples += 1
+		var x := feet.x + dx
+		if not floor_at(space, Vector2(x, feet.y)): result.failed.get_or_add("floor", {"x": x})
+		if not is_clear(space, Rect2(box.position + Vector2(dx, 0), box.size).grow(-0.1)): result.failed.get_or_add("buried", {"x": x})
+	var first := {}
+	for stand in stands(space, player._body_shape.size, feet, radius, side):
+		var shots := _shots(space, player, stand, box, reach, side)
+		if first.is_empty() or shots.failed.is_empty(): first = shots
+		if shots.failed.is_empty(): break
+	result.stand = first.get("stand", Vector2.INF)
+	result.overlap = first.get("overlap", {})
+	result.failed.merge(first.get("failed", {}))
+	return result
+
+static func _shots(space: PhysicsDirectSpaceState2D, player: FeelPlayer, stand: Vector2, box: Rect2, reach: int, side: int) -> Dictionary:
+	var result := {"stand": stand, "overlap": {}, "failed": {}}
+	for kind: String in KINDS:
+		var muzzle := stand + player.buster_muzzle_local_position(kind, -side)
+		result.overlap[kind] = overlap(box, muzzle.y)
+		if result.overlap[kind] < Rules.MIN_OVERLAP:
+			result.failed[kind] = {"why": "miss", "x": box.get_center().x, "muzzle": muzzle}
+			continue
+		# From the near end of the patrol to the far one, as long as the guard is in view.
+		for i in range(-reach, reach + 1):
+			var target := Rect2(box.position + Vector2(-side * i, 0), box.size)
+			if absf(target.get_center().x - stand.x) > Rules.WIDTH / 2: break
+			var way := lane(muzzle, target, side)
+			if way.size.x <= 0 or not is_clear(space, way):
+				result.failed[kind] = {"why": "blocked", "x": target.get_center().x, "muzzle": muzzle, "lane": way}
+				break
+	return result
+
+# --- whether a landing can be seen --------------------------------------------------
+
+# One byte per px of the room: 1 where there is ground at this height, 2 where
+# something stands in the way of a body on it.
+static func _row(world: Node2D, width: int, y: float) -> PackedByteArray:
+	var cells := PackedByteArray()
+	cells.resize(width)
+	for body in world.get_children():
+		if not body is StaticBody2D or not (body.collision_layer & 1): continue
+		for col in body.get_children():
+			if not col is CollisionShape2D or col.disabled: continue
+			var rect: Rect2 = col.global_transform * col.shape.get_rect()
+			var floor_piece := is_equal_approx(rect.position.y, y)
+			if not floor_piece and (col.one_way_collision or rect.end.y <= y-HEADROOM or rect.position.y >= y):
+				continue
+			for i in range(maxi(0, floori(rect.position.x)), mini(width, ceili(rect.end.x))):
+				cells[i] |= 1 if floor_piece else 2
+	return cells
+
+static func _run(cells: PackedByteArray, i: int) -> Vector2i:
+	var left := i
+	var right := i+1
+	while left > 0 and cells[left-1] == 1: left -= 1
+	while right < cells.size() and cells[right] == 1: right += 1
+	return Vector2i(left, right)
+
+# The exposed ground at the actual contact height, from x to x. Contiguous floor
+# pieces form one surface. A wall rising out of a long solid row splits it.
+static func support(world: Node2D, width: int, y: float, x: float, half: float) -> Vector2i:
+	var cells := _row(world, width, y)
+	# The center can still hang outside the ledge at first contact.
+	for i in range(maxi(0, floori(x-half)), mini(width, ceili(x+half))):
+		if cells[i] == 1: return _run(cells, i)
+	return Vector2i.ZERO
+
+# What the view lacks of a landing on `span`, reached from `depart`. Ground that is
+# too narrow for a whole landing lacks the rest, given as `narrow`, in every view.
+static func measure(view: Vector2i, span: Vector2i, depart: int, land: Vector2i) -> Dictionary:
+	var start := span.x
+	var width := mini(span.y - span.x, Rules.LANDING)
+	if depart >= span.y:
+		start = span.y - width
+	elif depart >= span.x:
+		# For vertical drops, jumps through pads or continuous floors, keep
+		# the local touchdown in view instead of a remote end of the floor.
+		start = clampi(land.x - width/2, span.x, span.y-width)
+	var visible := maxi(0, mini(view.x+VIEW.x, start+width) - maxi(view.x, start))
+	return {
+		"start": start, "missing_x": Rules.LANDING - visible, "narrow": Rules.LANDING - width,
+		"above": maxi(0, view.y + HUD - (land.y - HEADROOM)),
+		"below": maxi(0, land.y + SURFACE - (view.y + VIEW.y)),
+	}
+
+static func hidden(measured: Dictionary) -> int:
+	return measured.missing_x - measured.narrow + measured.above + measured.below
+
+# Consecutive fully visible physics frames before contact. -1 means the landing is
+# still clipped on the frame of the contact itself, the last of `views`.
+static func lead(views: Array[Vector2i], span: Vector2i, depart: int, land: Vector2i) -> int:
+	var count := -1
+	for i in range(views.size()-1, -1, -1):
+		if hidden(measure(views[i], span, depart, land)): break
+		count += 1
+	return count
+
+# --- where the player can get to --------------------------------------------------
+
+# Horizontal speeds of a jump: straight up, half pressed, running and dashing.
+const SPEEDS := [0.0, 60.0, -60.0, FeelTuning.RUN_SPEED, -FeelTuning.RUN_SPEED, FeelTuning.DASH_SPEED, -FeelTuning.DASH_SPEED]
+const TAKE_OFF := 16  # px between two places that are tried on the same ground
+const PAD_DEPTH := 9  # clear of a one-way step that is dropped through
+
+# All ground of a room: {"y", "from", "to"} and whether it is `open` from below.
+static func surfaces(world: Node2D, width: int) -> Array[Dictionary]:
+	var heights := {}  # y -> whether all pieces are one-way
+	for body in world.get_children():
+		if not body is StaticBody2D or not (body.collision_layer & 1): continue
+		for col in body.get_children():
+			if not col is CollisionShape2D or col.disabled: continue
+			var y: float = (col.global_transform * col.shape.get_rect()).position.y
+			heights[y] = col.one_way_collision and heights.get(y, true)
+	var found: Array[Dictionary] = []
+	for y: float in heights:
+		var cells := _row(world, width, y)
+		var i := 0
+		while i < width:
+			if cells[i] == 1:
+				var span := _run(cells, i)
+				found.append({"y": y, "from": span.x, "to": span.y, "open": heights[y]})
+				i = span.y
+			else: i += 1
+	return found
+
+# Where a body with this speed comes down, as its centre, or INF if it leaves the room.
+static func flight(player: FeelPlayer, at: Vector2, speed: Vector2, bottom: float) -> Vector2:
+	var hit := KinematicCollision2D.new()
+	while at.y < bottom:
+		var step := speed / FeelTuning.PHYSICS_FPS
+		speed.y = minf(speed.y + FeelTuning.GRAVITY / FeelTuning.PHYSICS_FPS, FeelTuning.MAX_FALL_SPEED)
+		if step.x and player.test_move(Transform2D(0, at), Vector2(step.x, 0), hit): step.x = hit.get_travel().x
+		at.x += step.x
+		if player.test_move(Transform2D(0, at), Vector2(0, step.y), hit):
+			at.y += hit.get_travel().y
+			if step.y > 0: return at
+			speed.y = 0
+		else: at.y += step.y
+	return Vector2.INF
+
+# Follows running, jumping and dashing from ground to ground, without climbing walls.
+# `view_of` gives the view's corner for a standing player's centre. The result holds
+# the ground that was reached, each with the way there that shows most of the landing:
+# {"ground", "from" and "to" (feet), "gap" (px across to the ground), "missing" (see
+# measure)}. The first has no way.
+static func ways(world: Node2D, size: Vector2i, player: FeelPlayer, start: Vector2, view_of: Callable) -> Array[Dictionary]:
+	var ground := surfaces(world, size.x)
+	var space := player.get_world_2d().direct_space_state
+	var body := player._body_shape.size
+	var foot := Vector2(0, body.y / 2)
+	var under := func(feet: Vector2) -> int:
+		for i in ground.size():
+			if absf(ground[i].y - feet.y) < 1 and feet.x + body.x / 2 > ground[i].from and feet.x - body.x / 2 < ground[i].to: return i
+		return -1
+	var first := flight(player, start, Vector2.ZERO, size.y)
+	var reached := {}  # index of the ground -> way
+	var waiting: Array[int] = []
+	if first.is_finite() and under.call(first + foot) >= 0:
+		waiting.append(under.call(first + foot))
+		reached[waiting[0]] = {"ground": ground[waiting[0]]}
+	while waiting:
+		var here: int = waiting.pop_front()
+		var level: Dictionary = ground[here]
+		var tries := []  # [where the feet leave, centre, speed]
+		var places := range(level.from, level.to, TAKE_OFF)
+		places.append(level.to)
+		for x: int in places:
+			var center := Vector2(x, level.y) - foot
+			if not is_clear(space, Rect2(center - body / 2, body).grow(-0.1)): continue
+			for speed: float in SPEEDS: tries.append([x, center, Vector2(speed, FeelTuning.JUMP_VELOCITY)])
+			if level.open: tries.append([x, center + Vector2(0, PAD_DEPTH), Vector2.ZERO])
+		for speed: float in SPEEDS:
+			if speed: tries.append([level.to if speed > 0 else level.from, Vector2((level.to if speed > 0 else level.from) + signf(speed) * (body.x / 2 + 0.1), level.y) - foot, Vector2(speed, 0)])
+		for attempt: Array in tries:
+			var land := flight(player, attempt[1], attempt[2], size.y)
+			if not land.is_finite(): continue
+			var there: int = under.call(land + foot)
+			if there < 0 or there == here: continue
+			var way := {"ground": ground[there], "from": Vector2(attempt[0], level.y), "to": Vector2(land.x, ground[there].y).round()}
+			way.gap = maxi(0, maxi(ground[there].from - attempt[0], attempt[0] - ground[there].to))
+			way.missing = measure(view_of.call(way.from - foot), Vector2i(ground[there].from, ground[there].to), attempt[0], Vector2i(way.to))
+			if not reached.has(there): waiting.append(there)
+			elif not reached[there].has("missing") or not _better(way, reached[there]): continue
+			reached[there] = way
+	var found: Array[Dictionary] = []
+	found.assign(reached.values())
+	return found
+
+static func _better(way: Dictionary, than: Dictionary) -> bool:
+	var less := hidden(way.missing) - hidden(than.missing)
+	return less < 0 or less == 0 and [way.gap, absf(way.to.x - way.from.x)] < [than.gap, absf(than.to.x - than.from.x)]

@@ -1,13 +1,11 @@
 // Plays the map as it is in the editor, saved or not, and shows what happened.
 //
-// The map is only read: a copy goes to a folder in build/play, tools/level/play.py
-// starts the game with it, and the editor stays usable meanwhile. So the file, the
-// selection and the undo steps are the same afterwards.
+// The map is only read: tools/level/play.py starts the game with a copy, and the
+// editor stays usable meanwhile. So the file, the selection and the undo steps are the
+// same afterwards.
 var zero5 = zero5 || [];
 
 zero5.push(function (z5) {
-    const EVERY = 250;       // ms between two looks at the running game
-    const PATIENCE = 15000;  // ms until play.py has to have said that it runs
     const FOLLOW = "";       // entrance: where the selection is
     let runs = [];           // also those that were told to stop and have not ended yet
     let newest = null;
@@ -47,92 +45,22 @@ zero5.push(function (z5) {
 
     // --- the game -------------------------------------------------------------------
 
-    // The same names as in play.py, which removes the oldest.
-    function newFolder() {
-        for (let time = new Date(); ; time = new Date(time.getTime() + 1)) {
-            const digits = (value, count) => String(value).padStart(count, "0");
-            const path = z5.path("build/play/" + time.getFullYear() + digits(time.getMonth() + 1, 2) + digits(time.getDate(), 2)
-                + "-" + digits(time.getHours(), 2) + digits(time.getMinutes(), 2) + digits(time.getSeconds(), 2)
-                + "-" + digits(time.getMilliseconds(), 3));
-            if (File.exists(path)) continue;
-            File.makePath(path);
-            return path;
-        }
-    }
-
     function start(map) {
         const from = entrance(map);
-        const folder = newFolder(), draft = folder + "/draft.tmj";
-        const failed = tiled.mapFormat("json").write(map, draft);
-        if (failed) throw new Error("写不了草稿的副本：" + failed);
-        const name = map.fileName || "未保存的地图";
-        const process = new Process();
-        process.workingDirectory = z5.root;
-        process.codec = "UTF-8";
-        const own = process.getEnv("ZERO5_PYTHON");
-        const pythons = own ? [[own]] : tiled.platform === "windows" ? [["py", "-3"], ["python"]] : [["python3"], ["python"]];
-        const args = ["tools/level/play.py", draft, "--name", name, "--session", folder, "--tied", "--json"].concat(from ? ["--from", from] : []);
-        if (!pythons.some(([program, ...first]) => process.start(program, first.concat(args))))
-            throw new Error("没有找到 Python 3，用环境变量 ZERO5_PYTHON 指明位置后重开 Tiled");
-        stop();
-        newest = { map, process, out: "", err: "", stopped: false, since: Date.now() };
-        runs.push(newest);
-        say("正在试玩，从 " + (from || "关卡起点") + " 出发");
-        watch();
-    }
-
-    // The game ends when the input of play.py closes, or play.py itself is gone. Until
-    // then the run stays in the list: a process that nothing refers to is killed at once.
-    function stop() {
-        for (const run of runs) {
-            if (!run.stopped) run.process.closeWriteChannel();
-            run.stopped = true;
-        }
-    }
-
-    let timer = null;
-    function watch() {
-        if (!timer) {
-            try {
-                timer = Qt.createQmlObject("import QtQml 2.0; Timer { interval: " + EVERY + "; repeat: true }", tiled.mapEditor);
-                timer.triggered.connect(look);
-            } catch (error) {  // this Tiled comes without timers
-                timer = { start: () => Qt.callLater(function next() {
-                    if (runs.length) runs[0].process.waitForFinished(20);
-                    look();
-                    if (runs.length) Qt.callLater(next);
-                }), stop: () => {} };
+        const run = z5.run({
+            program: "play.py", name: "试玩程序", folder: "play", map: map,
+            args: folder => ["--session", folder].concat(from ? ["--from", from] : []),
+            done: result => {
+                runs.splice(runs.indexOf(run), 1);
+                finish(run, result);
             }
-        }
-        timer.start();
+        });
+        stop();
+        runs.push(newest = run);
+        say("正在试玩，从 " + (from || "关卡起点") + " 出发");
     }
 
-    // Tiled does not tell when a process has ended. play.py says that it has started and,
-    // whatever happens, how it ended; else its exit code or its silence gives it away.
-    function outcome(run) {
-        const said = [];
-        for (const line of run.out.split("\n").slice(0, -1))
-            try { said.push(JSON.parse(line)); } catch (error) { /* not from play.py */ }
-        const result = said.find(answer => answer && "ok" in answer);
-        if (result) return result;
-        const silent = !said.length && Date.now() - run.since > PATIENCE;
-        if (!run.process.exitCode && !silent) return null;
-        if (silent) run.process.kill();
-        const why = (run.err.trim() || run.out.trim()).split("\n").pop();
-        return { ok: false, text: "试玩程序没有正常运行", errors: [{ text: why || (silent ? "没有回应，检查 ZERO5_PYTHON" : "代码 " + run.process.exitCode) }] };
-    }
-
-    function look() {
-        for (const run of runs.slice()) {
-            run.out += run.process.readStdOut();
-            run.err += run.process.readStdErr();
-            const result = outcome(run);
-            if (!result) continue;
-            runs.splice(runs.indexOf(run), 1);
-            finish(run, result);
-        }
-        if (!runs.length) timer.stop();
-    }
+    const stop = () => runs.forEach(run => run.stop());
 
     function finish(run, result) {
         tiled.log("Zero5 " + result.text + (result.digest ? "，" + result.digest : "") + (result.session ? "，" + result.session : ""));
@@ -150,24 +78,11 @@ zero5.push(function (z5) {
     function locate(moment) {
         const map = last.map;
         if (!tiled.openAssets.includes(map)) throw new Error("试玩的地图已经关闭");
-        tiled.activeAsset = map;
         const id = moment.by || moment.object;
-        // Copies share an id, so an error counts on Tiled's own number.
-        const object = moment.tiled_id ? [].concat(...z5.rooms(map).map(z5.objects)).find(o => o.id === moment.tiled_id)
-            : id ? z5.find(map, id) : null;
-        const room = object ? z5.roomOf(object.layer) : z5.rooms(map).find(r => r.property("id") === moment.room);
         if (!id && !moment.room) throw new Error("这一条没有对应的位置");
-        if (!object && (id || !room)) throw new Error((id || "房间 " + moment.room) + " 已经不在地图里");
-        map.currentLayer = object ? object.layer : room;
-        map.selectedObjects = object ? [object] : [];
+        tiled.activeAsset = map;
         // Between the player and what hit it; the two are never far apart.
-        const points = moment.player ? [{ x: moment.player[0], y: moment.player[1] }] : [];
-        if (object) points.push({ x: object.x, y: object.y });
-        if (!points.length) points.push({ x: room.property("width") / 2, y: room.property("height") / 2 });
-        const middle = key => points.reduce((sum, point) => sum + point[key], 0) / points.length;
-        const canvas = tiled.mapEditor.currentMapView;
-        if (canvas.scale < 1) canvas.scale = 1;
-        canvas.centerOn(room.offset.x + middle("x"), room.offset.y + middle("y"));
+        z5.reveal(map, { ids: id ? [id] : [], tiled_id: moment.tiled_id, room: moment.room, near: moment.player ? [moment.player] : [] });
     }
 
     // --- panel --------------------------------------------------------------------------

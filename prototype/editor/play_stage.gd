@@ -104,13 +104,8 @@ static func _at(point: Vector2) -> Array:
 	return [snappedf(point.x, 0.01), snappedf(point.y, 0.01)]
 
 func _settings() -> Dictionary:
-	return {"assist_jump": settings.assist_jump, "active_loadout": settings.active_loadout, "loadouts": settings.loadouts}
-
-# Ids of the objects of one kind in the current room, in the order of the file.
-func _ids(kind: String) -> Array:
-	var id := route.zone(zone).id
-	var room: Dictionary = loaded.level.rooms.filter(func(r: Dictionary) -> bool: return r.id == id)[0]
-	return room.objects.filter(func(o: Dictionary) -> bool: return o.kind == kind).map(func(o: Dictionary) -> String: return o.id)
+	return {"assist_jump": settings.assist_jump, "active_loadout": settings.active_loadout, "loadouts": settings.loadouts,
+		"armor_chips": settings.armor_chips}
 
 # --- one tick -------------------------------------------------------------------
 
@@ -139,6 +134,8 @@ func _after() -> void:
 	if inputs.direction_edge: line.direction_edge = inputs.direction_edge
 	line.merge({"player": _at(player.position + FEET), "hp": player.hp, "state": player.state,
 		"camera": _at(camera.get_screen_center_position() - Vector2(View.WIDTH, View.HEIGHT) / 2), "guards": {}})
+	if player.ladder: line.on = "ladder"
+	elif player.is_on_floor(): line.on = "floor"
 	for id: String in guards:
 		var guard: Variant = guards[id]
 		if is_instance_valid(guard) and not guard.dead: line.guards[id] = _at(guard.position) + [guard.state]
@@ -261,6 +258,7 @@ func _use(chosen: Dictionary) -> void:
 	for loadout: String in chosen.loadouts:
 		for slot: String in chosen.loadouts[loadout]: settings.set_loadout_weapon(loadout, slot, chosen.loadouts[loadout][slot])
 	settings.set_active_loadout(chosen.active_loadout)
+	for slot: String in chosen.get("armor_chips", {}): settings.set_armor_chip(slot, chosen.armor_chips[slot])
 
 # The menu stops the game between two ticks, so what was done in it comes before the
 # next one. A room that is entered again is then complete when that tick begins.

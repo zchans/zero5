@@ -418,7 +418,8 @@ zero5.push(function (z5) {
         const W = Math.min(width, 1280), H = Math.min(height, 960);
         const from = (size, all, at) => clamp(Math.round((at - size / 2) / CELL) * CELL, 0, all - size);
         const left = from(W, width, view.x || 0), top = from(H, height, view.y || 0);
-        const picture = JSON.stringify([room.id, left, top, W, H, ghost, signature(map)]);
+        const marks = z5.marks(map, room);
+        const picture = JSON.stringify([room.id, left, top, W, H, ghost, signature(map), marks]);
         if (picture === view.shown) return;
         view.shown = picture;
         const pixels = new Uint32Array(W * H);
@@ -449,6 +450,10 @@ zero5.push(function (z5) {
         for (const object of z5.objects(room)) {
             const kind = z5.kind(object);
             if (kind) mark(kind, object, object.width, kind.preview.range ? z5.value(object, kind.preview.range) : 0, chosen.includes(object.id));
+        }
+        for (const [x, y, w, h, color, strength] of marks) {
+            fill(x, y, w, h, (strength * 0x1000000 + color) >>> 0);
+            frame(Math.round(x), Math.round(y), Math.round(w), Math.round(h), (0xff000000 + color) >>> 0);
         }
         if (ghost && ghost.cells) {
             const area = ghost.cells.map(cell => cell * CELL);
@@ -491,7 +496,7 @@ zero5.push(function (z5) {
         drag = null;
         say(painting() ? "拖出要" + (mode === PAINT ? "擦掉" : "画上") + "的范围，右键结束"
             : mode ? "点一下摆放" + kinds()[mode].label + "，右键取消。按住 Shift 不吸附" : "点选或拖动对象");
-        if (tiled.mapEditor.selectedTool !== tool) tiled.trigger("Zero5Author");
+        if (!inHand()) tiled.trigger("Zero5Author");
         refresh();
     }
 
@@ -588,6 +593,18 @@ zero5.push(function (z5) {
                 clamp(object.y + dy, 0, room.property("height") - Math.max(1, object.height))];
         });
         moveAll(map, "微调", moves);
+    }
+
+    // Shows changed marks without a move of the mouse.
+    function redraw() {
+        const map = tiled.activeAsset, room = map && map.isTileMap && currentRoom(map);
+        if (room && inHand()) draw(map, room, null);
+    }
+
+    // By name, because Tiled hands out another object for the same tool every time.
+    function inHand() {
+        const used = tiled.mapEditor.selectedTool;
+        return !!used && used.name === tool.name;
     }
 
     const tool = tiled.registerTool("Zero5Author", {
@@ -959,5 +976,5 @@ zero5.push(function (z5) {
 
     // For later tools and the tests.
     z5.author = { settings, tool, setMode, place, move, duplicate, remove, toGround, repair, faults, problems, addRoom, newLevel,
-        paint, ground, snap, nudge, show, press, hover, release, message: () => message, mode: () => mode };
+        paint, ground, snap, nudge, show, redraw, press, hover, release, message: () => message, mode: () => mode };
 });
