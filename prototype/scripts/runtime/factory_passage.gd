@@ -20,6 +20,7 @@ const LIGHT := Color("70eed4")
 const AMBER := Color("ffc461")
 const RED := Color("ff775c")
 const DIGITS := [0x7b6f,0x2492,0x73e7,0x73cf,0x5bc9,0x79cf,0x79ef,0x7249,0x7bef,0x7bcf]
+const FLAG := 0
 
 var index: int
 var spawn: Vector2
@@ -27,6 +28,8 @@ var goal: Vector2
 var width: int
 var incoming := -1
 var outgoing := -1
+# The exit of the last zone ends the stage, so it shows a flag, not a number.
+var last := false
 var opening := 0
 var locked := false
 var arrival := 0
@@ -133,11 +136,12 @@ func _draw() -> void:
 			Kind.SHUTTER, Kind.LOCK, Kind.BOSS: _seam_door(true)
 			_: _hall(spawn, -1, incoming, index+1, true)
 	if outgoing < 0: return
+	var number := FLAG if last else index+2
 	match outgoing:
-		Kind.LADDER: _hatch(Vector2(goal.x,20), -1, index+2)
-		Kind.DROP: _hatch(goal, 1, index+2)
+		Kind.LADDER: _hatch(Vector2(goal.x,20), -1, number)
+		Kind.DROP: _hatch(goal, 1, number)
 		Kind.SHUTTER, Kind.LOCK, Kind.BOSS: if show_exit: _seam_door(false)
-		_: _hall(goal, -1 if outgoing == Kind.BEND else 1, outgoing, index+2, false)
+		_: _hall(goal, -1 if outgoing == Kind.BEND else 1, outgoing, number, false)
 
 # The door is the original object: its pivot sits on the seam at the floor
 # line, so the two halves fill the 32 px wall column of both maps.
@@ -171,7 +175,11 @@ func _box(x: int, y: int, w: int, h: int, color: Color) -> void:
 
 func _sign(x: int, y: int, number: int, color: Color) -> void:
 	_box(x-8,y-2,16,9,DARK)
-	for digit in [number / 10, number % 10]:
+	if number == FLAG:
+		_box(x-3,y-1,1,7,color)
+		for i in 5: _box(x-2,y-1+i,5-2*absi(i-2),1,color)
+		return
+	for digit in [number / 10 % 10, number % 10]:
 		for i in 15:
 			if DIGITS[digit] & (1 << (14-i)):
 				_box(x-4+i%3, y+i/3, 1, 1, color)

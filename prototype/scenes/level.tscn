@@ -1,0 +1,18 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/level_stage.gd" id="1_level"]
+
+[node name="Level" type="Node2D"]
+script = ExtResource("1_level")
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(120, 80)
+enabled = true
+position_smoothing_enabled = false
+limit_left = 0
+limit_top = 0
+limit_right = 720
+limit_bottom = 480
+
+[node name="Interface" type="CanvasLayer" parent="."]
+layer = 10

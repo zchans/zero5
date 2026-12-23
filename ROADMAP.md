@@ -81,7 +81,7 @@ tools/godot-4.7/Godot_v4.7-stable_linux.x86_64 --headless --fixed-fps 60 --path 
 | 阶段 | Agent 工作 | 能演示的结果 |
 | --- | --- | --- |
 | 数据 | [ED01](tasks/EDITOR.md#ed01) 已完成，对象与坐标见[类型表说明](tools/level/README.md)，[ED02](tasks/EDITOR.md#ed02) 已完成，用法和格式见[导出说明](tools/level/EXPORT.md) | 同一张图重复导出一致，错误能定位到对象 |
-| 人工布局 | [ED03](tasks/EDITOR.md#ed03) 运行加载、[ED04](tasks/EDITOR.md#ed04) 地图编辑可并行。[ED05](tasks/EDITOR.md#ed05) 接试玩，[ED06](tasks/EDITOR.md#ed06) 接画面检查 | 亲手移动平台与守卫，立即看到站射、同屏密度和落点问题，从入口试跑 |
+| 人工布局 | [ED03](tasks/EDITOR.md#ed03) 已完成，见[试玩说明](tools/level/PLAY.md)。下一步 [ED04](tasks/EDITOR.md#ed04) 地图编辑。[ED05](tasks/EDITOR.md#ed05) 接试玩，[ED06](tasks/EDITOR.md#ed06) 接画面检查 | 亲手移动平台与守卫，立即看到站射、同屏密度和落点问题，从入口试跑 |
 | AI 提案 | [ED07](tasks/EDITOR.md#ed07) 可在 ED02 后并行做选区和权限。[ED08](tasks/EDITOR.md#ed08) 做差异与撤销，[ED09](tasks/EDITOR.md#ed09) 接语言委托和回放 | AI 根据受击帧再调一次，人挑选改动。锁定内容、过期提案和冲突可验证 |
 | 首版验收 | [ED10](tasks/EDITOR.md#ed10) 独立复走两屏样例 | 不改脚本，完成布局、AI 调怪、两案试玩、撤销、重开和通关 |
 
