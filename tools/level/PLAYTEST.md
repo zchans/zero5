@@ -68,6 +68,6 @@ python3 tools/level/play.py levels/demo.tmj --replay build/play/<目录>/record.
 - 结果里的 `hits`、`deaths` 和 `errors` 都带 `text`，可以直接显示。
 - 记录也是[关卡检查](CHECKS.md)的实测依据。
 - 编辑器脚本用 `zero5.api.play` 的 `start(map)`、`stop()`、`locate(moment)` 和 `last()`，见 [play.js](../tiled/play.js)。
-- 对比两个方案时，把候选地图写成副本，用同一份 `record.jsonl` 各跑一次 `--replay`，再比较两份新记录。
+- 对比两个方案时用[比较程序](REVIEW.md#命令行)的 `--replay`，它让同一组按键在原稿和各方案上各跑一遍。
 - 新的伤害来源要在 [play_stage.gd](../../prototype/editor/play_stage.gd) 的 `_on_hurt` 里补上怎样找到对象，否则 `by` 为空，`cause` 是代码里的原名。
 - `prototype/editor/` 不进试玩包。

@@ -45,10 +45,11 @@ zero5.push(function (z5) {
 
     // --- the game -------------------------------------------------------------------
 
-    function start(map) {
+    // `draft` is a file to play instead of the map, such as a plan for it.
+    function start(map, draft = "") {
         const from = entrance(map);
         const run = z5.run({
-            program: "play.py", name: "试玩程序", folder: "play", map: map,
+            program: "play.py", name: "试玩程序", folder: "play", map, draft,
             args: folder => ["--session", folder].concat(from ? ["--from", from] : []),
             done: result => {
                 runs.splice(runs.indexOf(run), 1);
@@ -57,7 +58,7 @@ zero5.push(function (z5) {
         });
         stop();
         runs.push(newest = run);
-        say("正在试玩，从 " + (from || "关卡起点") + " 出发");
+        say("正在试玩" + (draft ? "方案" : "") + "，从 " + (from || "关卡起点") + " 出发");
     }
 
     const stop = () => runs.forEach(run => run.stop());
@@ -70,7 +71,7 @@ zero5.push(function (z5) {
         last = { map: run.map, result, moments, index: 0 };
         if (tiled.openAssets.includes(run.map) && tiled.activeAsset !== run.map) tiled.activeAsset = run.map;
         say(result.text);
-        if (found.length && !panel) show();
+        if (found.length && !panel.visible()) panel.show();
     }
 
     // --- showing where something happened ------------------------------------------------
@@ -87,8 +88,9 @@ zero5.push(function (z5) {
 
     // --- panel --------------------------------------------------------------------------
 
-    let panel = null, waiting = false, shown = "";
-    let corner = Qt.rect(376, 440, 380, 240);  // right of the level panel
+    const panel = z5.panel({ title: "Zero5 试玩", at: [376, 440], width: 380, build, failed: say });  // right of the level panel
+    const { refresh } = panel;
+    let shown = "";
     const active = () => tiled.activeAsset && tiled.activeAsset.isTileMap ? tiled.activeAsset : null;
     const choices = map => [{ id: FOLLOW, text: "跟随选区" }].concat(map ? starts(map) : []);
 
@@ -97,39 +99,15 @@ zero5.push(function (z5) {
         refresh();
     }
 
-    // Not at once: building removes the widget whose signal is being handled.
-    function refresh() {
-        if (waiting || !panel) return;
-        waiting = true;
-        Qt.callLater(() => {
-            waiting = false;
-            build();
-        });
-    }
-
-    // Shows a mistake in the panel instead of in a box that has to be closed.
-    const attempt = run => () => {
-        try { run(); } catch (error) { say(error.message); }
-    };
-
-    function build() {
-        if (!panel) return;
+    function build({ dialog, button, label, row }) {
         const map = active(), entries = choices(map);
         shown = JSON.stringify(entries);
-        panel.clear();
-        panel.newRowMode = Dialog.ManualRows;
-        const button = (text, run) => {
-            const made = panel.addButton(text);
-            made.autoDefault = false;  // else Enter in any field presses it
-            made.clicked.connect(attempt(run));
-            return made;
-        };
-        const combo = (label, texts, index, pick) => {
-            if (label) panel.addLabel(label);
-            const made = panel.addComboBox("", texts);
+        const combo = (name, texts, index, pick) => {
+            if (name) dialog.addLabel(name);
+            const made = dialog.addComboBox("", texts);
             made.currentIndex = Math.max(0, index);
             made.currentIndexChanged.connect(() => pick(made.currentIndex));
-            panel.addNewRow();
+            row();
         };
         combo("入口", entries.map(entry => entry.text), entries.findIndex(entry => entry.id === chosen), index => { chosen = entries[index].id; });
         button("从这里试玩", () => {
@@ -138,48 +116,29 @@ zero5.push(function (z5) {
         });
         const playing = runs.some(run => !run.stopped);
         if (playing) button("结束试玩", stop);
-        panel.addNewRow();
-        panel.addLabel(status || "在游戏里按 F5 从入口重来，F10 返回编辑器").wordWrap = true;
-        panel.addNewRow();
+        row();
+        label(status || "在游戏里按 F5 从入口重来，F10 返回编辑器");
         if (last && last.moments.length && !playing) {
             // The box cuts long texts, so the chosen one is repeated below it.
             combo("", last.moments.map((moment, i) => (i + 1) + "/" + last.moments.length + "  " + moment.text), last.index, index => {
                 last.index = index;
                 choose();
             });
-            const whole = panel.addLabel("");
-            whole.wordWrap = true;
-            panel.addNewRow();
+            const whole = label("");
             const find = button("在地图上定位", () => locate(last.moments[last.index]));
             const choose = () => {
                 const moment = last.moments[last.index];
-                whole.text = moment.text;
+                whole.text = z5.plain(moment.text);
                 find.enabled = !!(moment.by || moment.object || moment.room);
             };
             choose();
         }
     }
 
-    function show() {
-        if (!panel) {
-            panel = new Dialog("Zero5 试玩");
-            panel.minimumWidth = 380;
-            panel.geometry = corner;
-            panel.finished.connect(() => {  // Tiled deletes a dialog that is closed
-                const { x, y, width, height } = panel.geometry;
-                corner = Qt.rect(x, y, width, height);
-                panel = null;
-            });
-        }
-        panel.show();
-        panel.raise();
-        build();
-    }
-
     let watched = null;
     // Later, because Tiled takes a deleted object out of the selection before it goes. An
     // undo is only noticed when the map is as saved again, or with the next selection.
-    const changed = () => Qt.callLater(() => { if (panel && JSON.stringify(choices(active())) !== shown) refresh(); });
+    const changed = () => Qt.callLater(() => { if (panel.visible() && JSON.stringify(choices(active())) !== shown) refresh(); });
     function follow() {
         try {
             if (watched) for (const signal of ["selectedObjectsChanged", "modifiedChanged"]) watched[signal].disconnect(changed);
@@ -192,8 +151,8 @@ zero5.push(function (z5) {
     follow();
 
     z5.action({ id: "Zero5Play", text: "从这里试玩", shortcut: "F9", menus: ["Map", "MapView.Objects"], run: start });
-    z5.action({ id: "Zero5PlayPanel", text: "试玩面板…", anywhere: true, run: show });
+    z5.action({ id: "Zero5PlayPanel", text: "试玩面板…", anywhere: true, run: panel.show });
 
-    z5.play = { starts, entrance, start, stop, locate, show, choose: id => { chosen = id; refresh(); },
+    z5.play = { starts, entrance, start, stop, locate, show: panel.show, choose: id => { chosen = id; refresh(); },
         running: () => runs.length, last: () => last, status: () => status };
 });

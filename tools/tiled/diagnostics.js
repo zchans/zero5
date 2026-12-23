@@ -29,7 +29,7 @@ zero5.push(function (z5) {
             finish(map, content, result);
         } });
         say("正在检查……");
-        show();
+        panel.show();
     }
 
     function stop() {
@@ -122,88 +122,39 @@ zero5.push(function (z5) {
 
     // --- panel --------------------------------------------------------------------------
 
-    let panel = null, waiting = false;
-    const LOWEST = 200;  // it grows with what is in it
-    let corner = Qt.rect(396, 420, 400, LOWEST);  // next to the level panel; the edges of the playtest panel stay visible
+    const panel = z5.panel({ title: "Zero5 检查", at: [396, 420], width: 400, build, failed: say });  // next to the level panel; the edges of the playtest panel stay visible
+    const { refresh } = panel;
 
     function say(text) {
         status = text;
         refresh();
     }
 
-    // Not at once: building removes the widget whose signal is being handled.
-    function refresh() {
-        if (waiting || !panel) return;
-        waiting = true;
-        Qt.callLater(() => {
-            waiting = false;
-            build();
-        });
-    }
-
-    function build() {
-        if (!panel) return;
-        panel.clear();
-        panel.newRowMode = Dialog.ManualRows;
-        const button = (text, act) => {
-            const made = panel.addButton(text);
-            made.autoDefault = false;  // else Enter in any field presses it
-            made.clicked.connect(() => {
-                try { act(); } catch (error) { say(error.message); }
-            });
-            return made;
-        };
-        const label = text => {
-            panel.addLabel(text).wordWrap = true;
-            panel.addNewRow();
-        };
+    function build({ dialog, button, label, row }) {
         button("检查关卡", () => {
             const map = tiled.activeAsset;
             if (!map || !map.isTileMap) throw new Error("先打开一张地图");
             start(map);
         });
-        panel.addNewRow();
+        row();
         const listed = last && !run;
         label((listed && stale ? "地图改过了，按 F7 重新检查。上次的结果：" : "") + (status || "检查守卫的位置、同屏人数和落点，不改地图"));
-        if (!listed) return fit();
+        if (!listed) return;
         if (tiled.activeAsset !== last.map) label("以下是 " + (FileInfo.fileName(last.map.fileName) || "未保存的地图") + " 的结果");
         const pages = Math.ceil(last.entries.length / PAGE);
         for (let i = page * PAGE; i < Math.min(last.entries.length, (page + 1) * PAGE); i++) {
             const { level, title } = last.entries[i];
             button((i === chosen ? "▶ " : "") + LEVELS[level] + "　" + (title.length > LONGEST ? title.slice(0, LONGEST - 1) + "…" : title), () => pick(i));
-            panel.addNewRow();
+            row();
         }
         if (pages > 1) {
             const turn = by => () => { page += by; refresh(); };
-            button("上一页", turn(-1)).enabled = page > 0;
-            button("下一页", turn(1)).enabled = page < pages - 1;
-            panel.addLabel((page + 1) + " / " + pages);
-            panel.addNewRow();
+            button("上一页", turn(-1), page > 0);
+            button("下一页", turn(1), page < pages - 1);
+            dialog.addLabel((page + 1) + " / " + pages);
+            row();
         }
         if (chosen >= 0) label(last.entries[chosen].text);
-        fit();
-    }
-
-    // A dialog only grows by itself.
-    function fit() {
-        const { x, y, width } = panel.geometry;
-        panel.geometry = Qt.rect(x, y, width, LOWEST);
-    }
-
-    function show() {
-        if (!panel) {
-            panel = new Dialog("Zero5 检查");
-            panel.minimumWidth = 400;
-            panel.geometry = corner;
-            panel.finished.connect(() => {  // Tiled deletes a dialog that is closed
-                const { x, y, width, height } = panel.geometry;
-                corner = Qt.rect(x, y, width, height);
-                panel = null;
-            });
-        }
-        panel.show();
-        panel.raise();
-        build();
     }
 
     tiled.activeAssetChanged.connect(() => {
@@ -213,13 +164,13 @@ zero5.push(function (z5) {
     tiled.assetAboutToBeClosed.connect(forget);
 
     z5.action({ id: "Zero5Check", text: "检查关卡", shortcut: "F7", run: start });
-    z5.action({ id: "Zero5CheckPanel", text: "检查面板…", anywhere: true, run: show });
+    z5.action({ id: "Zero5CheckPanel", text: "检查面板…", anywhere: true, run: panel.show });
 
     const cancel = () => {
         if (!run) return;
         stop();
         say("检查已停止");
     };
-    z5.diagnostics = { start, stop: cancel, show, pick, running: () => !!run, last: () => last, status: () => status,
+    z5.diagnostics = { start, stop: cancel, show: panel.show, pick, running: () => !!run, last: () => last, status: () => status,
         stale: () => stale, chosen: () => chosen };
 });

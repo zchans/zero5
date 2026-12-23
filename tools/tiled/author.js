@@ -14,7 +14,7 @@ zero5.push(function (z5) {
     const UNITS = { px: " px", tick: " 帧" };
     const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
     const KEYS = { left: 16777234, up: 16777235, right: 16777236, down: 16777237, escape: 16777216 };
-    const SHIFT = 33554432;
+    const SHIFT = 33554432, CTRL = 67108864;
 
     const settings = { step: STEPS[0][0], ground: true };
     let mode = "";            // the kind to place next, or empty to select and move
@@ -571,6 +571,11 @@ zero5.push(function (z5) {
             return refresh();
         }
         const object = objectAt(room, x, y);
+        if (modifiers & CTRL) {  // one more, or one less
+            const others = map.selectedObjects.filter(other => !object || other.id !== object.id);
+            if (object) select(map, room, others.length < map.selectedObjects.length ? others : others.concat(object));
+            return refresh();
+        }
         select(map, room, object ? [object] : []);
         if (object) {
             say(name(object) + "　" + object.x + ", " + object.y);

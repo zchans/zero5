@@ -14,27 +14,29 @@ zero5.push(function (z5) {
     const LEVELS = { fail: "不合规则", risk: "风险", note: "提示" };
 
     let run = null;
-    let review = null;       // { map, selection, plans: [{ label, about, proposal, wanted }] }
+    let review = null;       // { map, selection, plans: [{ label, about, details, proposal, wanted }], request, explanation }
     let last = null;         // { content, result } of the newest comparison
     let shown = -1;          // the plan on the canvas, or -1 for the map as it is
     let page = 0;
     let status = "";
     let adopted = null;      // { content, text } right after a plan was put into the map
+    let tried = {};          // digest of a compared level -> { request, label, groups }
     let state = "", looked = 0;  // of the map: "same" as it was compared, "adopted" or "changed"
 
     // --- comparing --------------------------------------------------------------------
 
     // `selection` and the proposals are those of tools/level/PROPOSALS.md. `about` tells a
-    // person which plan it is. `wanted` are the groups that are ticked, null until it is known
-    // which ones there are.
-    function open(map, selection, plans) {
+    // person which plan it is, `details` what to know about it. If they answer a request, it has
+    // a number and there is an explanation. `wanted` are the groups that are ticked, null until
+    // it is known which ones there are.
+    function open(map, selection, plans, { request = "", explanation = "" } = {}) {
         cancel();
-        review = { map, selection, plans: plans.map(({ label, about, proposal }) => ({ label, about, proposal, wanted: null })) };
+        review = { map, selection, request, explanation, plans: plans.map(plan => Object.assign({ about: "", details: "" }, plan, { wanted: null })) };
         last = null;
         shown = -1;
         page = 0;
         adopted = null;
-        show();
+        panel.show();
         compare();
     }
 
@@ -44,7 +46,7 @@ zero5.push(function (z5) {
     const contentOf = map => z5.content(map) + JSON.stringify(z5.rooms(map).map(room => room.layers.map(z5.locked)));
 
     // done(result, run) is called if nothing newer was started and the map is still open.
-    function start(plans, text, done) {
+    function start(plans, text, done, more = []) {
         cancel();
         const { map, selection } = review;
         const content = contentOf(map);
@@ -55,7 +57,7 @@ zero5.push(function (z5) {
                 file.write(JSON.stringify({ schema_version: 1, selection, plans: plans.map(plan =>
                     Object.assign({ label: plan.label, proposal: plan.proposal }, listOf(plan))) }));
                 file.commit();
-                return ["--request", folder + "/request.json", "-o", folder];
+                return ["--request", folder + "/request.json", "-o", folder].concat(more);
             },
             done: result => {
                 if (run !== mine) return;  // a newer one took its place
@@ -67,15 +69,18 @@ zero5.push(function (z5) {
         say(text);
     }
 
-    function compare() {
+    // With the record of a playtest, its keys are also played on the map and on every plan.
+    function compare(record = "") {
         if (!review) throw new Error("先载入方案");
-        start(review.plans, "正在比较……", (result, content) => {
+        start(review.plans, record ? "正在用上次试玩的按键跑一遍……" : "正在比较……", (result, content) => {
             last = { content, result };
             say("");
             if (!result.ok) return;
             review.plans.forEach((plan, i) => {
                 const groups = result.plans[i].proposal.groups || [];
                 if (!plan.wanted && groups.length) plan.wanted = groups.map(group => group.id);
+                const { digest, changes } = result.plans[i].proposal;
+                if (digest && changes.length) tried[digest] = { request: review.request, label: plan.label, groups: plan.wanted };
             });
             watch(true);
             if (!review.seen) {
@@ -87,7 +92,13 @@ zero5.push(function (z5) {
                 }
             }
             redraw();
-        });
+        }, record ? ["--replay", record] : []);
+    }
+
+    // The latest playtest of this map or of one of its plans.
+    function played() {
+        const latest = z5.play.last();
+        return latest && review && latest.map === review.map && latest.result.record || "";
     }
 
     function cancel() {
@@ -303,23 +314,12 @@ zero5.push(function (z5) {
 
     // --- panel ------------------------------------------------------------------------------
 
-    let panel = null, waiting = false;
-    const LOWEST = 40;  // it is as high as what is in it
-    let corner = Qt.rect(16, 60, 420, LOWEST);  // over the docks on the left, so that the canvas stays free
+    const panel = z5.panel({ title: "Zero5 方案", at: [16, 60], width: 420, build, failed: say });  // over the docks, so that the canvas stays free
+    const { refresh } = panel;
 
     function say(text) {
         status = text;
         refresh();
-    }
-
-    // Not at once: building removes the widget whose signal is being handled.
-    function refresh() {
-        if (waiting || !panel) return;
-        waiting = true;
-        Qt.callLater(() => {
-            waiting = false;
-            build();
-        });
     }
 
     const short = text => text.length > LONGEST ? text.slice(0, LONGEST - 1) + "…" : text;
@@ -328,69 +328,67 @@ zero5.push(function (z5) {
 
     const message = () => status || (last ? last.result.text : "选一份选区和一到两份提案，先比较再决定，不改地图");
 
-    function build() {
-        if (!panel) return;
+    function build(ui) {
+        const { dialog, button, label, row } = ui;
         updateState();
-        panel.clear();
-        panel.newRowMode = Dialog.ManualRows;
-        const attempt = act => () => { try { act(); } catch (error) { say(error.message); } };
-        const button = (text, act, enabled = true) => {
-            const made = panel.addButton(text);
-            made.autoDefault = false;  // else Enter in any field presses it
-            made.enabled = enabled;
-            made.clicked.connect(attempt(act));
-            return made;
-        };
-        const label = text => {
-            panel.addLabel(z5.plain(text)).wordWrap = true;
-            panel.addNewRow();
-        };
         button("载入方案…", choose);
-        button("重新比较", compare, !!review && !(run && run.adopting));
+        button("重新比较", () => compare(), !!review && !(run && run.adopting));
         button("放弃方案", () => { if (z5.ask("放弃这些方案？地图不受影响")) discard(); }, !!review);
-        panel.addNewRow();
+        button("AI 助手…", z5.assistant.show);
+        row();
         const { result } = last || {};
         const here = !!review && tiled.activeAsset === review.map;
         if (result && result.ok) {  // above all text, so that they stay in place
             button((shown < 0 ? "▶ " : "") + "原稿", () => view(-1));
             result.plans.forEach((plan, i) => button((i === shown ? "▶ " : "") + "方案 " + plan.label, () => view(i)));
-            panel.addNewRow();
+            row();
         }
         if (state === "adopted") label(adopted.text + (review.map.modified ? "，地图还没有保存" : ""));
-        if (status || state !== "adopted") label(message());
-        if (!result) return fit();
+        if (status || state !== "adopted") label(message() + (!status && here && shown >= 0 && result && result.ok ? "。鼠标移到画布上，会画出改动前后的位置" : ""));
+        if (!result) return;
         if (!here) label("以下是 " + (FileInfo.fileName(review.map.fileName) || "未保存的地图") + " 的方案，点上面的按钮回到那张地图");
         if (!result.ok) {
             label(list(result.errors.map(error => error.text)));
-            return fit();
+            return;
         }
         if (state === "changed" && !run) label("地图在比较之后改过，重新比较或撤销后才能采纳");
-        if (shown >= 0) describe(result.plans[shown], here && !(run && run.adopting), button, label);
+        if (shown >= 0) describe(result.plans[shown], here && !(run && run.adopting), ui);
         else {
+            if (review.explanation) {
+                const words = dialog.addTextEdit("");
+                words.readOnly = true;
+                words.plainText = review.explanation;
+                row();
+            }
             const about = i => review.plans[i].about ? "（" + review.plans[i].about + "）" : "";
             result.plans.forEach((plan, i) => label("方案 " + plan.label + about(i) + "　" + conclusion(plan)));
+            if (result.played) label(["同样的按键跑一遍", "原稿　" + result.played.text].concat(
+                result.plans.filter(plan => plan.played).map(plan => "方案 " + plan.label + "　" + plan.played.text)).join("\n"));
+            else label("用同一组按键对照：先按 F9 试玩原稿，或试玩一个方案，再点下面的按钮");
+            button("用上次试玩的按键对照", () => compare(played()), here && !run && !!played());
+            row();
             if (result.findings.length) label("原稿的提醒\n" + list(result.findings.map(finding => LEVELS[finding.level] + "　" + finding.title)));
         }
-        fit();
     }
 
     const conclusion = plan => ({ adopted: "采纳之前：", changed: "地图改过之前：" }[state] || "") + plan.text;
 
     // `free` unless nothing can be ticked or accepted now.
-    function describe(plan, free, button, label) {
-        const { proposal } = plan, { wanted: ticked, about } = review.plans[shown], wanted = ticked || [];
+    function describe(plan, free, { dialog, button, label, row }) {
+        const { proposal } = plan, { wanted: ticked, about, details } = review.plans[shown], wanted = ticked || [];
         const groups = (proposal.groups || []).filter(group => !group.ok).concat((proposal.groups || []).filter(group => group.ok));
-        if (about) label(about);
+        if (about) label([about].concat(details || []).join("\n"));
         label(conclusion(plan));
+        if (plan.played) label("同样的按键跑一遍　" + plan.played.text);
         const inGroups = [].concat(...groups.map(group => group.errors.map(error => error.text)));
         const general = proposal.errors.map(error => error.text).filter(text => !inGroups.includes(text));
         if (general.length) label(list(general));
         for (const group of groups.slice(page * PAGE, (page + 1) * PAGE)) {
-            const box = panel.addCheckBox(group.id, wanted.includes(group.id));
+            const box = dialog.addCheckBox(group.id, wanted.includes(group.id));
             const index = shown;
             box.enabled = (group.ok || box.checked) && free;
             box.toggled.connect(on => { try { tick(index, group.id, on); } catch (error) { say(error.message); } });
-            panel.addNewRow();
+            row();
             label("理由：" + group.reason);  // the words of the AI, apart from what was measured
             const facts = (group.ok ? group.changes : group.errors).map(line => "· " + line.text);
             label(list((group.needs.length ? ["要和 " + group.needs.join("、") + " 一起用"] : []).concat(facts)));
@@ -400,8 +398,8 @@ zero5.push(function (z5) {
             const turn = by => () => { page += by; refresh(); };
             button("上一页", turn(-1), page > 0);
             button("下一页", turn(1), page < pages - 1);
-            panel.addLabel((page + 1) + " / " + pages);
-            panel.addNewRow();
+            dialog.addLabel((page + 1) + " / " + pages);
+            row();
         }
         const lines = [];
         for (const [found, word] of [[plan.new, "多出"], [plan.eased, "减轻"], [plan.gone, "消除"]])
@@ -409,33 +407,9 @@ zero5.push(function (z5) {
                 lines.push(word + "　" + LEVELS[finding.level] + "　" + (word === "多出" && finding.level === "fail" ? finding.text : finding.title));
         if (lines.length) label(list(lines));
         const index = shown;
+        button("试玩方案 " + plan.label, () => z5.play.start(review.map, plan.map), !!plan.map && free && !run && state === "same");
         button("采纳方案 " + plan.label, () => adopt(index), plan.ok && free && !run && state === "same");
-        panel.addNewRow();
-    }
-
-    // A dialog only grows by itself. Later, when the widgets from before are gone.
-    function fit() {
-        Qt.callLater(() => {
-            if (!panel) return;
-            const { x, y, width } = panel.geometry;
-            panel.geometry = Qt.rect(x, y, width, LOWEST);
-        });
-    }
-
-    function show() {
-        if (!panel) {
-            panel = new Dialog("Zero5 方案");
-            panel.minimumWidth = 420;
-            panel.geometry = corner;
-            panel.finished.connect(() => {  // Tiled deletes a dialog that is closed
-                const { x, y, width, height } = panel.geometry;
-                corner = Qt.rect(x, y, width, height);
-                panel = null;
-            });
-        }
-        panel.show();
-        panel.raise();
-        build();
+        row();
     }
 
     tiled.activeAssetChanged.connect(() => {
@@ -444,8 +418,8 @@ zero5.push(function (z5) {
     });
     tiled.assetAboutToBeClosed.connect(forget);
 
-    z5.action({ id: "Zero5Review", text: "比较 AI 方案…", anywhere: true, run: show });
+    z5.action({ id: "Zero5Review", text: "比较 AI 方案…", anywhere: true, run: panel.show });
 
-    z5.review = { open, load, compare, view, tick, adopt, discard, show, running: () => !!run, last: () => last, status: message,
-        state: () => state, shown: () => shown, wanted: index => review && review.plans[index].wanted };
+    z5.review = { open, load, compare, view, tick, adopt, discard, show: panel.show, running: () => !!run, last: () => last, status: message,
+        state: () => state, shown: () => shown, tried: digest => tried[digest], opened: () => review && review.plans.map(plan => plan.proposal), wanted: index => review && review.plans[index].wanted };
 });

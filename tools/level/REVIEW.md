@@ -1,6 +1,6 @@
 # 比较方案，挑着采纳
 
-AI 给出一到两份[提案](PROPOSALS.md)后，在 Tiled 里对着地图比较，只采纳想要的几组。采纳前地图完全不变，采纳算一步操作，撤销一次就全部恢复。
+AI 给出一到两份[提案](PROPOSALS.md)后，在 Tiled 里对着地图比较，先试玩再只采纳想要的几组。采纳前地图完全不变，采纳算一步操作，撤销一次就全部恢复。方案可以从 [AI 助手](ASSISTANT.md)直接过来，也可以从文件载入。
 
 ## 操作
 
@@ -10,6 +10,8 @@ AI 给出一到两份[提案](PROPOSALS.md)后，在 Tiled 里对着地图比较
 4. 每组改动前有一个勾，去掉不想要的，会自动重新比较。必须一起用的组会跟着勾上或去掉。有问题的组排在前面，超过 4 组时翻页。
 5. 点「采纳方案 A」。程序先按地图此刻的样子把选中的组复查一遍，通过才一次改完。
 6. 觉得不好就撤销一步。确定了再保存，采纳不会自动存盘。
+
+**先试玩**　「试玩方案 A」按勾选的组打开游戏，地图不变，操作和[试玩草稿](PLAYTEST.md)一样。试玩过原稿或某个方案后，原稿页的「用上次试玩的按键对照」会用你刚才的按键在原稿和每个方案上各跑一遍，列出各自第几帧受击、有没有通关。按键不会随局面调整，方案改变了走位后，结果只供参考。
 
 「放弃方案」关掉全部方案，地图不变。只是关掉面板或按 Esc 时方案还在，从菜单再打开就能接着看。切到别的地图时不能勾选和采纳，点「方案 A」会回到方案所在的地图。
 
@@ -37,6 +39,7 @@ AI 给出一到两份[提案](PROPOSALS.md)后，在 Tiled 里对着地图比较
 ```bash
 python3 tools/level/compare.py levels/demo.tmj --request request.json                 # 显示比较结果
 python3 tools/level/compare.py levels/demo.tmj --request request.json -o build/out --json
+python3 tools/level/compare.py levels/demo.tmj --request request.json --replay record.jsonl  # 同一组按键各跑一遍
 ```
 
 `request.json` 写成下面这样。不写 `groups` 就是全部组。
@@ -57,6 +60,7 @@ python3 tools/level/compare.py levels/demo.tmj --request request.json -o build/o
 | 结果的字段 | 内容 |
 | --- | --- |
 | `ok`、`text` | 有没有比较成，和给人看的一句话。没比较成时另有 `errors` |
+| `played` | 用了 `--replay` 时才有，原稿的结果在最外层，每个方案的在各自里面，写着同样的按键跑一遍后的受击、死亡和通关 |
 | `digest`、`findings` | 原稿的摘要和[检查结果](CHECKS.md#给后续任务) |
 | `plans` | 每个方案的 `label`、`ok` 能否采纳、`text`、`proposal` [提案检查的结果](PROPOSALS.md#结果)。提案合格、也选了改动时还有 `findings`，以及和原稿相比 `new` 多出的、`eased` 减轻的、`gone` 消除的检查结果。用了 `-o` 时有 `map` 候选地图的位置 |
 
@@ -70,7 +74,7 @@ python3 tools/level/compare.py levels/demo.tmj --request request.json -o build/o
   z5.review.open(map, selection, [{ label: "A", about: "后移守卫", proposal: a }, { label: "B", proposal: b }]);
   ```
 
-  `about` 是给人认方案的一句话，可以不写。从文件载入时是文件名。
+  `about` 是给人认方案的一句话，可以不写，从文件载入时是文件名。`details` 是另外几行说明。最后还可以给 `{ request, explanation }`，即 AI 请求的编号和说明，再调时用来认出试的是哪个方案。
 
 - `z5.apply(map, changes, candidate, text)` 把提案检查结果里的 `changes` 一次改进地图，见 [apply.js](../tiled/apply.js)。先在副本上试做，和候选地图不一样就抛出错误，打开的地图和撤销记录都不动。
 - 每次比较在 `build/review/` 里留一个目录，保留最近 20 个。采纳过的另有 `adopted.json`，写着时间、选区编号、提案的 `base_revision`、采纳的组、改动和采纳后的摘要。

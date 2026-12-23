@@ -503,8 +503,8 @@ class Look(Reviewing, unittest.TestCase):
 
     def test_buttons_stay_above_the_words(self):
         for name, marked in ("first", "方案 A"), ("second", "方案 B"), ("original", "原稿"):
-            buttons = ["载入方案…", "重新比较", "放弃方案"] + [("▶ " if t == marked else "") + t for t in ("原稿", "方案 A", "方案 B")]
-            self.assertEqual(self.record(name)["texts"][:6], buttons, name)
+            buttons = ["载入方案…", "重新比较", "放弃方案", "AI 助手…"] + [("▶ " if t == marked else "") + t for t in ("原稿", "方案 A", "方案 B")]
+            self.assertEqual(self.record(name)["texts"][:7], buttons, name)
 
     def test_labels(self):
         words = "\n".join(self.record("first")["texts"])

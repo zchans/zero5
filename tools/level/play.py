@@ -55,11 +55,12 @@ def tidy(folder=None, keep=KEEP):
         shutil.rmtree(path, ignore_errors=True)
 
 
-def new_session():
+def new_session(folder=None):
     """A folder named after the time."""
-    SESSIONS.mkdir(parents=True, exist_ok=True)
+    folder = folder or SESSIONS
+    folder.mkdir(parents=True, exist_ok=True)
     while True:
-        path = SESSIONS / datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:19]
+        path = folder / datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:19]
         try:
             path.mkdir()
             return path
