@@ -1,6 +1,6 @@
 # 关卡类型表与坐标约定
 
-地图用 [Tiled](https://www.mapeditor.org/) 编辑，存为 `levels/*.tmj`。地图里能放什么、每个属性的默认值和范围，都登记在 [catalog.json](catalog.json)。样例是 [levels/demo.tmj](../../levels/demo.tmj)，图块为原创灰盒。[levels/outpost.tmj](../../levels/outpost.tmj) 是验收时在 Tiled 里搭出来的，经过见[首版验收记录](ACCEPTANCE.md)。动手搭关卡见[在 Tiled 里搭关卡](../tiled/README.md)，本文讲格式。检查和导出的命令见[导出说明](EXPORT.md)，在游戏里打开见[试玩说明](PLAY.md)，让 AI 提修改方案见 [AI 助手](ASSISTANT.md)，比较和采纳见[方案说明](REVIEW.md)，提案的格式见[提案说明](PROPOSALS.md)。
+地图用 [Tiled](https://www.mapeditor.org/) 编辑，存为 `levels/*.tmj`。地图里能放什么、每个属性的默认值和范围，都登记在 [catalog.json](catalog.json)。样例是 [levels/demo.tmj](../../levels/demo.tmj)，图块为原创灰盒。[levels/outpost.tmj](../../levels/outpost.tmj) 是验收时在 Tiled 里搭出来的，经过见[首版验收记录](ACCEPTANCE.md)。[levels/junction.tmj](../../levels/junction.tmj) 有三个房间，用来示范[连接](CONNECTIONS.md)。动手搭关卡见[在 Tiled 里搭关卡](../tiled/README.md)，本文讲格式。检查和导出的命令见[导出说明](EXPORT.md)，在游戏里打开见[试玩说明](PLAY.md)，让 AI 提修改方案见 [AI 助手](ASSISTANT.md)，比较和采纳见[方案说明](REVIEW.md)，提案的格式见[提案说明](PROPOSALS.md)。
 
 请用 Tiled 1.12.2。旧版 1.8.2 保存时会丢掉图层的 `class`，地图随即失效，其他版本没有试过。
 
@@ -42,6 +42,7 @@ python3 -B -m unittest discover -s tools/tests -p 'test_level_*.py'
 | `preview` | 画布上的颜色、轮廓，以及用哪个属性画范围 |
 | `runtime` | 对应的游戏组件和坐标偏移 |
 | `cell` | 该地形在[分区定义](../../prototype/FACTORY_ZONES.md)里的字符 |
+| `tileset` | 可选。画这种地形的图块集，第一次画时加进地图 |
 | `assets` | `local` 表示要用本地素材 |
 
 ## 增加类型
@@ -51,14 +52,14 @@ python3 -B -m unittest discover -s tools/tests -p 'test_level_*.py'
 ```json
 {
   "catalog": 1, "module": "hazards", "owner": "ED13",
-  "terrain": {"spikes": {"label": "尖刺", "edit": "any", "cell": "^", "runtime": "prototype/scripts/runtime/factory_map.gd"}},
+  "terrain": {"spikes": {"label": "尖刺", "edit": "any", "cell": "^", "tileset": "levels/spikes.tsj", "runtime": "prototype/scripts/runtime/factory_map.gd"}},
   "extend": {"guard": {"facing": {"label": "朝向", "type": "string", "values": ["left", "right"], "default": "left", "edit": "any"}}}
 }
 ```
 
 模块可以新增单位、图层、地形、模板和类型，也可以用 `extend` 给已有类型、`room` 或 `level` 加带默认值的属性。重名、覆盖已有内容或没有默认值都会报错，并指出文件和条目。文件名的先后不影响结果。
 
-新地形的图块放在模块自己的图块集里。路径等新形状、列表等新属性类型目前没有，由第一个需要的任务加到 `catalog.py` 并补测试。
+新地形的图块放在模块自己的图块集里，不要加进 `greybox.png`，那张图变大会让嵌有图块集的旧地图失效。路径等新形状、列表等新属性类型目前没有，由第一个需要的任务加到 `catalog.py` 并补测试。
 
 ## 版本
 
