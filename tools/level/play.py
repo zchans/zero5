@@ -293,9 +293,9 @@ def main(argv=None):
     tell(result)
     if "session" in result:
         (Path(result["session"]) / "result.json").write_text(json.dumps(result, ensure_ascii=False) + "\n", encoding="utf-8")
-    elif args.session and SESSION_NAME.fullmatch(args.session.name) and args.session.resolve().parent == SESSIONS \
-            and not (args.session / "record.jsonl").exists():
-        shutil.rmtree(args.session, ignore_errors=True)  # nothing was played
+    elif args.session and args.session.resolve().parent == SESSIONS and args.session.is_dir() \
+            and os.listdir(args.session) == ["draft.tmj"]:
+        shutil.rmtree(args.session, ignore_errors=True)  # made by the editor, and nothing was played
     tidy()
     if args.json:
         print(json.dumps(result, ensure_ascii=False))

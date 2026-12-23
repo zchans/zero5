@@ -271,7 +271,8 @@ func _take_orders() -> void:
 			_restart_asked = true
 			continue
 		_use(order.settings)
-		if order.get("rearmed"): player.cancel_weapon_state_for_equipment_change()
+		_rearmed = order.get("rearmed", false)
+		if _rearmed: player.cancel_weapon_state_for_equipment_change()
 		_menu_retry = order.retry
 		if order.retry: player.respawn()
 		_close_settings_menu()
