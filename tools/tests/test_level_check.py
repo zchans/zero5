@@ -226,6 +226,7 @@ class Samples(unittest.TestCase):
         self.assertEqual({kind: value["why"] for kind, value in finding["failed"].items()},
                          {"idle": "blocked", "run": "blocked"})
         self.assertIn("被地形挡住", finding["title"])
+        self.assertIn(["bad", 128, 116, 16, 8], finding["marks"])  # the wall
         shots = [mark[1:] for mark in finding["marks"] if mark[0] == "shot"]
         self.assertTrue(shots, finding["marks"])
         for x, _y, width, _height in shots:  # across the column at x 128 to 144
@@ -237,7 +238,7 @@ class Samples(unittest.TestCase):
         self.assertEqual((code, finding["count"], finding["locked"], finding["ticks"]), (1, 3, False, 180))
         self.assertEqual(sorted(finding["objects"]), ["intro.guard-a", "intro.guard-c", "intro.guard-d"])
         self.assertTrue(0 <= finding["tick"] < 180, finding)
-        self.assertIn("从第 %d 帧起" % finding["tick"], finding["lines"][0])
+        self.assertIn("第 %d 帧时" % finding["tick"], finding["lines"][0])
         for name in ("守卫 A guard-a", "守卫 A guard-c", "守卫 A guard-d"):  # copies share a name
             self.assertIn(name, finding["text"])
         self.assertEqual(sorted(mark[0] for mark in finding["marks"]), ["bad"] * 3 + ["view"])
@@ -256,7 +257,7 @@ class Samples(unittest.TestCase):
                 finding = only(self, result, "blind", "risk")
                 self.assertEqual((code, result["ok"], result["verdict"], finding["played"]), (0, True, "pending", {}))
                 self.assertGreater(finding["missing"][key], 0)
-                self.assertIn("%s缺 %d px" % (label, finding["missing"][key]), finding["text"])
+                self.assertIn("%s差 %d px" % (label, finding["missing"][key]), finding["text"])
                 self.assertIn(more, finding["text"])
                 self.assertTrue(finding["lines"][-1].startswith("待实测　"), finding["lines"])
                 self.assertTrue(result["text"].endswith("1 处待实测"), result["text"])
@@ -307,6 +308,12 @@ class Rooms(unittest.TestCase):
                 game.find(room_of(data), "start")["y"] = y
                 finding = only(self, check(game.save(data), "--json")[1], "spawn", level)
                 self.assertEqual((finding["title"], finding["objects"]), (title, ["intro.start"]))
+
+    def test_guard_beyond_the_side_of_the_room(self):
+        data = game.demo()
+        game.find(room_of(data), "guard-b")["x"] = 479
+        finding = only(self, check(game.save(data), "--json")[1], "guard", "fail")
+        self.assertEqual(finding["title"], "守卫 B：身体超出房间边缘")
 
     def test_guards_of_a_locked_gate_are_a_note(self):
         data = stacked("guard-c", "guard-d")

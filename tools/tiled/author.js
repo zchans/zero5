@@ -453,7 +453,8 @@ zero5.push(function (z5) {
         }
         for (const [x, y, w, h, color, strength] of marks) {
             fill(x, y, w, h, (strength * 0x1000000 + color) >>> 0);
-            frame(Math.round(x), Math.round(y), Math.round(w), Math.round(h), (0xff000000 + color) >>> 0);
+            for (const wide of [0, 1])  // two px, to be seen beside the pins
+                frame(Math.round(x) - wide, Math.round(y) - wide, Math.round(w) + 2 * wide, Math.round(h) + 2 * wide, (0xff000000 + color) >>> 0);
         }
         if (ghost && ghost.cells) {
             const area = ghost.cells.map(cell => cell * CELL);

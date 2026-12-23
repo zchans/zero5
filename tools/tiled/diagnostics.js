@@ -4,9 +4,10 @@
 var zero5 = zero5 || [];
 
 zero5.push(function (z5) {
-    const PAGE = 8;       // findings that are listed at once
+    const PAGE = 5;       // findings that are listed at once
     const LONGEST = 30;   // letters on a button; the whole text stands below the list
-    const EVERY = 500;    // ms between two looks at whether the map is as it was checked
+    const EVERY = 800;    // ms between two looks at whether the map is as it was checked
+    const STALE = 0xb0b0b0;
     const LEVELS = { error: "错误", fail: "不合规则", risk: "风险", note: "提示" };
     const COLORS = { fail: 0xff4a4a, risk: 0xffa928, note: 0x7fb8ff };
     const ROLES = { view: 0xffffff, patrol: 0xffa928, player: 0x4de0ff, shot: 0xfff04d };  // "bad" has that of the level
@@ -38,21 +39,51 @@ zero5.push(function (z5) {
 
     function finish(map, content, result) {
         tiled.log("Zero5 " + result.text + (result.digest ? "，" + result.digest : ""));
-        const errors = (result.errors || []).map(error => Object.assign({ level: "error", title: error.text }, error));
+        if (!tiled.openAssets.includes(map)) return say("检查的地图已经关闭");
+        const errors = (result.errors || []).map(error => {
+            const who = [error.name, error.object && error.object.split(".")[1]].filter(part => part).join(" ") || error.room;
+            return Object.assign({ level: "error", title: (who ? who + "：" : "") + (error.message || error.text) }, error);
+        });
         last = { map, content, result, entries: errors.concat(result.findings || []) };
         chosen = -1;
         page = 0;
         compare();
+        watch(true);
         say(result.text);
         redraw();
     }
 
+    let timer = null;
+    function watch(on) {
+        try {
+            timer = timer || z5.repeat(EVERY, look);
+            if (on) timer.start(); else timer.stop();
+        } catch (error) { /* without timers it is seen when the mouse moves */ }
+    }
+
     // Whether the map was changed since. Undoing the change makes the findings fit again.
     function compare() {
-        looked = Date.now();
         const was = stale;
-        stale = !!last && tiled.openAssets.includes(last.map) && z5.content(last.map) !== last.content;
+        stale = !!last && z5.content(last.map) !== last.content;
+        looked = Date.now();
         return stale !== was;
+    }
+
+    // Tiled does not tell about every change, and never about undo.
+    function look() {
+        if (!last || Date.now() - looked < EVERY || !compare()) return;
+        refresh();
+        redraw();
+    }
+
+    // The results go with the map.
+    function forget(asset) {
+        if (!last || asset !== last.map) return;
+        last = null;
+        chosen = -1;
+        compare();
+        watch(false);
+        say("");
     }
 
     // --- on the canvas ----------------------------------------------------------------
@@ -60,13 +91,13 @@ zero5.push(function (z5) {
     // [x, y, width, height, color, how strong it is filled], drawn by the tool of author.js.
     z5.marks = function (map, room) {
         if (!last || last.map !== map) return [];
-        if (Date.now() - looked > EVERY && compare()) refresh();
+        look();
         const found = [];
         last.entries.forEach((entry, index) => {
             if (entry.room !== room.property("id")) return;
             for (const [role, x, y, w, h] of entry.marks || []) {
                 if (role !== "bad" && index !== chosen) continue;
-                found.push([x, y, w, h, ROLES[role] || COLORS[entry.level], role === "view" ? 0 : index === chosen ? 90 : 40]);
+                found.push([x, y, w, h, stale ? STALE : ROLES[role] || COLORS[entry.level], role === "view" ? 0 : index === chosen ? 90 : 40]);
             }
         });
         return found;
@@ -79,7 +110,6 @@ zero5.push(function (z5) {
         chosen = index;
         page = Math.floor(index / PAGE);
         refresh();
-        if (!tiled.openAssets.includes(last.map)) throw new Error("检查的地图已经关闭");
         const ids = entry.objects || (entry.object ? [entry.object] : []);
         if (!ids.length && !entry.room && !entry.tiled_id) return;  // about the whole map
         tiled.activeAsset = last.map;
@@ -93,7 +123,8 @@ zero5.push(function (z5) {
     // --- panel --------------------------------------------------------------------------
 
     let panel = null, waiting = false;
-    let corner = Qt.rect(376, 440, 400, 260);  // where the playtest panel is, next to the level panel
+    const LOWEST = 200;  // it grows with what is in it
+    let corner = Qt.rect(396, 420, 400, LOWEST);  // next to the level panel; the edges of the playtest panel stay visible
 
     function say(text) {
         status = text;
@@ -132,9 +163,9 @@ zero5.push(function (z5) {
             start(map);
         });
         panel.addNewRow();
-        label(status || "检查守卫的位置、同屏人数和落点，不改地图");
-        if (!last || run) return;
-        if (stale) label("地图改过了，下面是改之前的结果，按 F7 重新检查");
+        const listed = last && !run;
+        label((listed && stale ? "地图改过了，按 F7 重新检查。上次的结果：" : "") + (status || "检查守卫的位置、同屏人数和落点，不改地图"));
+        if (!listed) return fit();
         if (tiled.activeAsset !== last.map) label("以下是 " + (FileInfo.fileName(last.map.fileName) || "未保存的地图") + " 的结果");
         const pages = Math.ceil(last.entries.length / PAGE);
         for (let i = page * PAGE; i < Math.min(last.entries.length, (page + 1) * PAGE); i++) {
@@ -149,7 +180,14 @@ zero5.push(function (z5) {
             panel.addLabel((page + 1) + " / " + pages);
             panel.addNewRow();
         }
-        if (chosen >= 0) label([last.entries[chosen].title].concat(last.entries[chosen].lines || []).join("\n"));
+        if (chosen >= 0) label(last.entries[chosen].text);
+        fit();
+    }
+
+    // A dialog only grows by itself.
+    function fit() {
+        const { x, y, width } = panel.geometry;
+        panel.geometry = Qt.rect(x, y, width, LOWEST);
     }
 
     function show() {
@@ -164,15 +202,15 @@ zero5.push(function (z5) {
             });
         }
         panel.show();
+        panel.raise();
         build();
     }
 
-    // Tiled does not tell about every change, see tools/tiled/README.md. The others are
-    // noticed when the mouse is over the canvas, by z5.marks.
     tiled.activeAssetChanged.connect(() => {
         compare();
         refresh();
     });
+    tiled.assetAboutToBeClosed.connect(forget);
 
     z5.action({ id: "Zero5Check", text: "检查关卡", shortcut: "F7", run: start });
     z5.action({ id: "Zero5CheckPanel", text: "检查面板…", anywhere: true, run: show });

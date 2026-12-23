@@ -127,7 +127,12 @@ func _guards(here: Zone, index: int) -> void:
 		for kind: String in result.failed:
 			failed[kind] = {"x": result.failed[kind].x}
 			if result.failed[kind].has("why"): failed[kind].why = result.failed[kind].why
-			if result.failed[kind].has("lane"): marks.append(_mark("shot", result.failed[kind].lane))
+			# Beyond the sides of the room is solid ground that the editor does not show.
+			if kind == "buried": failed[kind].outside = result.failed[kind].x - box.size.x / 2 < 0 \
+				or result.failed[kind].x + box.size.x / 2 > map.size.x
+			if result.failed[kind].has("lane"):
+				marks.append(_mark("shot", result.failed[kind].lane))
+				if result.failed[kind].wall.has_area(): marks.append(_mark("bad", result.failed[kind].wall))
 			elif result.failed[kind].has("muzzle"): marks.append(_mark("shot", Checks.lane(result.failed[kind].muzzle, box, side)))
 		if not result.stand.is_finite(): failed.stand = {"x": guard.origin.x}
 		else: marks.append(_mark("player", _body(result.stand)))

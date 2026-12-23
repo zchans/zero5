@@ -172,6 +172,7 @@ zero5.push(function (z5) {
             });
         }
         panel.show();
+        panel.raise();
         build();
     }
 

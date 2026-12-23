@@ -164,9 +164,20 @@ static func _shots(space: PhysicsDirectSpaceState2D, player: FeelPlayer, stand: 
 			if absf(target.get_center().x - stand.x) > Rules.WIDTH / 2: break
 			var way := lane(muzzle, target, side)
 			if way.size.x <= 0 or not is_clear(space, way):
-				result.failed[kind] = {"why": "blocked", "x": target.get_center().x, "muzzle": muzzle, "lane": way}
+				result.failed[kind] = {"why": "blocked", "x": target.get_center().x, "muzzle": muzzle, "lane": way,
+					"wall": _wall(space, way, side)}
 				break
 	return result
+
+# The part of the lane that the first terrain on it takes up, at most one tile long.
+static func _wall(space: PhysicsDirectSpaceState2D, way: Rect2, side: int) -> Rect2:
+	var hit := Rect2()
+	for i in maxi(0, floori(way.size.x)):
+		var slice := Rect2(way.position.x + i if side < 0 else way.end.x - i - 1, way.position.y, 1, way.size.y)
+		if not is_clear(space, slice.grow(-0.1)): hit = hit.merge(slice) if hit.has_area() else slice
+		elif hit.has_area(): break
+		if hit.size.x >= 16: break
+	return hit
 
 # --- whether a landing can be seen --------------------------------------------------
 

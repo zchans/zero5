@@ -77,7 +77,7 @@ zero5.push(function (z5) {
 - 一个文件出错只在控制台报告，不影响其他文件。
 - `z5.registry()` 是合并好模块的类型表，`z5.rooms`、`z5.objects`、`z5.find`、`z5.value`、`z5.setValue` 读写地图，坐标都从房间左上角算起。
 - `z5.run({ program, name, folder, map, args, done })` 用草稿的副本运行 `tools/level` 里的一个程序，结束后把它输出的 JSON 交给 `done`。编辑器不会卡住，关掉 Tiled 时程序一起结束。程序要支持 `--tied`，做法见 [play.py](../level/play.py) 的 `origin` 和 `run_game`。
-- `z5.reveal(map, { ids, room, at })` 选中对象并把画面移过去。`z5.content(map)` 是会导出的全部内容，前后比较就知道地图改过没有，撤销不会通知脚本，只能这样发现。
+- `z5.reveal(map, { ids, room, at })` 选中对象并把画面移过去。`z5.content(map)` 是会导出的全部内容，前后比较就知道地图改过没有，撤销不会通知脚本，只能这样发现。`z5.repeat(毫秒, 函数)` 是定时器。
 - 要在画布上加标记，换掉 `z5.marks(map, room)`，并在里面调用原来的那个。
 - 每次读 `mapEditor.selectedTool` 得到的都是新对象，要比较 `name`。先选中对象再设当前图层，反过来会被换掉。
 - 脚本能改动锁定的图层，改之前要先问 `z5.locked(layer)`。

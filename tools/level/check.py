@@ -72,11 +72,12 @@ def check(map_path, base, source, records=None, tied=False, folder=None):
         for finding in found["findings"]:
             if finding.get("played"):
                 finding["played"]["record"] = str(records[finding["played"]["record"]])
-        order = list(LEVELS)
-        result.update(rooms=found["rooms"], records=[str(path) for path in records],
-                      findings=sorted(found["findings"], key=lambda finding: order.index(finding["level"])))
+        level = json.loads(texts[0])
+        describe(found["findings"], level)
+        rooms, levels = [room["id"] for room in level["rooms"]] + [""], list(LEVELS)
+        found["findings"].sort(key=lambda finding: (levels.index(finding["level"]), rooms.index(finding["room"]), finding.get("at", [0])[0]))
+        result.update(rooms=found["rooms"], records=[str(path) for path in records], findings=found["findings"])
         result["ok"] = not any(finding["level"] == "fail" for finding in result["findings"])
-        describe(result["findings"], json.loads(texts[0]))
     except play.CannotPlay as error:
         result["ok"] = False
         result.setdefault("errors", error.errors)
@@ -123,7 +124,10 @@ def about_guard(finding, _names, _rooms):
             titles.append(title)
             x = round(failed[key]["x"])
             parts.append(here if x == round(at[0]) else there % x)
-    add("buried", "身体埋进地形", "站在脚点上时身体和地形重叠", "巡逻到 x=%d 时身体撞进地形")
+    if failed.get("buried", {}).get("outside"):
+        add("buried", "身体超出房间边缘", "站在脚点上时身体有一部分在房间外", "巡逻到 x=%d 时身体有一部分在房间外")
+    else:
+        add("buried", "身体埋进地形", "站在脚点上时身体和地形重叠", "巡逻到 x=%d 时身体撞进地形")
     add("floor", "脚下没有地面", "脚点下面没有地面", "巡逻到 x=%d 时脚下没有地面")
     side = "左" if finding["side"] < 0 else "右"
     if "stand" in failed:
@@ -138,7 +142,7 @@ def about_guard(finding, _names, _rooms):
         if why == "miss":
             parts.append("%s，子弹高度对不上，只重叠 %d px，至少要 4 px" % (shots, min(finding["overlap"][kind] for kind in kinds)))
         else:
-            parts.append("%s，子弹打到 x=%d 处的守卫之前被地形挡住" % (shots, round(failed[kinds[0]]["x"])))
+            parts.append("%s，子弹到不了 x=%d 处的守卫，中间有地形" % (shots, round(failed[kinds[0]]["x"])))
     lines = [("估算", "。".join(parts))]
     if finding["played"]:
         lines.append(("实测", "试玩%s时被击破" % when(finding["played"])))
@@ -153,12 +157,12 @@ def about_spawn(finding, _names, _rooms):
 
 def about_crowd(finding, names, _rooms):
     who = "、".join(names[item] for item in finding["objects"])
-    view = "画面左上角在 %s 时能同时看到 %d 名守卫：%s" % (spot(finding["marks"][0][1:3]), finding["count"], who)
+    view = "左上角在 %s 的一屏里有 %d 名守卫：%s" % (spot(finding["marks"][0][1:3]), finding["count"], who)
     seconds = finding["ticks"] / play.TICKS
     if "tick" in finding:
-        lines = [("模拟", "%s。看他们巡逻 %.0f 秒，从第 %d 帧起如此，最多允许 2 名" % (view, seconds, finding["tick"]))]
+        lines = [("模拟", "%s，最多允许 2 名。观察守卫巡逻 %.0f 秒，第 %d 帧时走到这样的位置" % (view, seconds, finding["tick"]))]
     else:
-        lines = [("估算", "%s。只在巡逻范围恰好凑到一起时发生，看他们巡逻 %.0f 秒没有遇到，最多允许 2 名" % (view, seconds))]
+        lines = [("估算", "%s，最多允许 2 名。只在巡逻恰好凑到一起时发生，观察守卫巡逻 %.0f 秒没有遇到" % (view, seconds))]
     if finding["locked"]:
         lines.append(("说明", "这个房间要清空守卫才放行，人数单独列出，不算不合规则"))
     lines.append(("实测", "试玩%s画面里有 %d 名，是最多的一刻" % (when(finding["played"]), finding["played"]["count"]))
@@ -167,7 +171,7 @@ def about_crowd(finding, names, _rooms):
 
 
 def cut(missing):
-    return "、".join("%s缺 %d px" % (label, missing[key]) for key, label in (("x", "横向"), ("above", "上方"), ("below", "下方")) if missing[key])
+    return "、".join("%s差 %d px" % (label, missing[key]) for key, label in (("x", "横向"), ("above", "上方"), ("below", "下方")) if missing[key])
 
 
 def about_blind(finding, _names, _rooms):
@@ -175,7 +179,7 @@ def about_blind(finding, _names, _rooms):
     drop = round(end[1] - start[1])
     way = "，".join(["从 %s 到 %s" % (spot(start), spot(end))] + ["缺口宽 %d px" % finding["gap"]] * bool(finding["gap"])
                    + ["落差 %d px" % drop] * (drop > 0) + ["升高 %d px" % -drop] * (drop < 0))
-    lines = [("估算", "%s。离地前看，落点%s。没有别的走法能先看到它" % (way, cut(finding["missing"])))]
+    lines = [("估算", "%s。离地时镜头里看不全落点，%s。没有别的走法能先看到它" % (way, cut(finding["missing"])))]
     if not played:
         lines.append(("待实测", "试玩时走一次这里再检查，会显示实际帧数"))
     else:
@@ -184,7 +188,7 @@ def about_blind(finding, _names, _rooms):
             "落地时仍看不全" if played["lead"] < 0 else "落地前 %d 帧才看全落点" % played["lead"]
         rule = "起跳时就要看见" if played["jump"] else "至少要 14 帧"
         lines.append(("实测", "%s，%s%s" % (moves, sight, "，" + rule if any(played["missing"].values()) else "")))
-    return "看不见落点", lines
+    return "看不见 %s 的落点" % spot(end), lines
 
 
 def about_exit(finding, _names, _rooms):

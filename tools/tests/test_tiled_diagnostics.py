@@ -32,6 +32,13 @@ const checked = () => { until("check done", () => !d.running()); until("its proc
 const drafts = () => File.exists(z.path("build/check"))
     ? File.directoryEntries(z.path("build/check"), File.Dirs | File.NoDotAndDotDot) : [];
 const findings = () => Object.keys(widgets).filter(key => /^(▶ )?(错误|不合规则|风险|提示)　/.test(key));
+// Finding number i, whichever of two pages it is on.
+const PAGE = 5;
+const turnTo = i => {
+    const at = Object.keys(widgets).find(key => /^\d \/ \d$/.test(key));
+    if (at && parseInt(at) - 1 !== Math.floor(i / PAGE)) press(i < PAGE ? "上一页" : "下一页");
+};
+const shownAt = i => findings()[i % PAGE];
 const paint = (room, cells) => {
     const edit = z.layer(room, "terrain").edit();
     for (const [column, row] of cells) edit.setTile(column, row, room.map.tilesets[0].tile(5));
@@ -52,8 +59,9 @@ function clickOn(name, find) {
         m.selectedObjects = [];
         const view = tiled.mapEditor.currentMapView;
         view.scale = 0.5; view.centerOn(3000, 2000);
-        press(findings()[i]);
+        turnTo(i);
     });
+    then("", () => press(shownAt(i)));
     then(name, () => {
         const e = entry(i), view = tiled.mapEditor.currentMapView, room = z.rooms(m).find(r => r.property("id") === e.room);
         const wanted = e.objects.map(id => obj(m, id));
@@ -65,7 +73,7 @@ function clickOn(name, find) {
             layer: m.currentLayer === z.layer(room, "terrain"), scale: view.scale,
             centre: [view.center.x, view.center.y], wanted: [room.offset.x + mean(0), room.offset.y + mean(1)],
             marks: z.rooms(m).map(r => z.marks(m, r)), entries: d.last().entries,
-            text: [e.title].concat(e.lines || []).join("\n") in widgets, arrow: findings()[i].startsWith("▶ "),
+            text: e.text in widgets, arrow: shownAt(i).startsWith("▶ "),
             drawn: tile.image ? [tile.image.pixel(Math.round(x), Math.round(y)) >>> 0, (0xff000000 + color) >>> 0] : null };
     });
 }
@@ -100,6 +108,9 @@ then("listed", () => {
     m.undo(); out.undone = content(m) !== changed; m.redo(); out.redone = content(m) === changed;
     return out;
 });
+then("", () => { dialogs[0].geometry = Qt.rect(396, 420, 400, 900); d.show(); });  // it shrinks to what is in it
+then("", () => {});
+then("height", () => [dialogs[0].geometry.height]);
 clickOn("in_first_room", e => e.room === "intro" && e.objects.length === 1);
 clickOn("several", e => e.objects.length > 1);
 clickOn("offset_room", e => e.room === "b" && e.objects.length === 1);
@@ -109,7 +120,7 @@ then("other_map_marks", () => [z.marks(demo(), z.rooms(tiled.activeAsset)[0]), b
 // --- what makes the findings stale ---
 const wait = () => { let since; then("", () => { since = Date.now(); }); until("some time", () => Date.now() - since > 600); };
 const look = () => { tiled.activeAsset = other; tiled.activeAsset = m; };
-const said = () => "地图改过了，下面是改之前的结果，按 F7 重新检查" in widgets;
+const said = () => Object.keys(widgets).some(k => k.startsWith("地图改过了，按 F7 重新检查"));
 then("", () => { other = demo(); tiled.activeAsset = m; });
 // The first one as a person notices it: the mouse over the canvas.
 wait();
@@ -154,6 +165,7 @@ then("", () => { press(findings()[0]); });
 then("back", () => [tiled.activeAsset === m]);
 
 // --- closing the panel, deleted objects, a closed map ---
+then("", () => { d.pick(0); });
 then("", () => { seen = findings(); dialogs[0].geometry = Qt.rect(33, 44, 420, 300); dialogs[0].close(); });
 then("", () => { d.pick(0); });  // without a panel
 then("", () => { tiled.trigger("Zero5CheckPanel"); });
@@ -163,34 +175,38 @@ then("", () => {
     was = d.last().entries.findIndex(e => e.room === "b" && e.objects.length === 1);
     m.macro("remove", () => z.layer(b, "objects").removeObject(obj(m, "b.g")));
     select(m, "intro.guard-a");
+    turnTo(was);
 });
-then("", () => press(findings()[was]));
+then("", () => press(shownAt(was)));
 then("deleted", () => ({ status: d.status(), selected: ids(m), label: d.status() in widgets }));
 then("", () => tiled.close(m));
-then("", () => press(findings()[0]));
-then("closed", () => ({ status: d.status(), label: d.status() in widgets, open: tiled.openAssets.includes(d.last().map),
-    listed: findings().length === d.last().entries.length }));
+then("closed", () => [d.last(), d.status(), findings()]);
+
+// Without the mouse: undo is noticed by itself.
+then("", () => { m = demo(); wall(m); tiled.trigger("Zero5Check"); });
+checked();
+then("", () => { m.undo(); });
+until("it is noticed", () => said());
+then("by_itself", () => [d.stale(), said(), z.marks(m, z.rooms(m)[0]).every(mark => mark[4] === 0xb0b0b0)]);
+then("", () => tiled.close(m));
 
 // --- a map with nothing to report, and one that is closed while it is checked ---
 then("", () => { m = demo(); tiled.trigger("Zero5Check"); });
 checked();
 then("clean", () => ({ status: d.status(), entries: d.last().entries.length, buttons: findings(),
     label: d.status() in widgets }));
-then("", () => { m = demo(); wall(m); tiled.trigger("Zero5Check"); tiled.close(m); });
+then("", () => { tiled.close(m); m = demo(); wall(m); tiled.trigger("Zero5Check"); tiled.close(m); });
 checked();
-then("closed_while_running", () => ({ entries: d.last().entries.length > 0, stale: d.stale(),
-    listed: findings().length > 0, drafts: drafts() }));
-then("", () => press(findings()[0]));
-then("closed_then_clicked", () => d.status());
+then("closed_while_running", () => [d.last(), d.status(), findings(), drafts()]);
 """
 
-# Export errors need no engine, so this is quick: 10 guards outside the room, two with one id.
+# Export errors need no engine, so this is quick: 9 guards outside the room, two with one id.
 ERRORS = r"""
 var m, before;
 then("", () => {
     m = demo();
     const room = z.rooms(m)[0];
-    for (let i = 0; i < 9; i++) add(m, room, "guard", i < 2 ? "twin" : "g" + i, 5000 + 16 * i, 144);
+    for (let i = 0; i < 9; i++) add(m, room, "guard", i < 2 ? "twin" : "g" + i, 5000 + 16 * i, 144).name = "n" + i;
     m.macro("start", () => m.setProperty("start", "intro.nothing"));
     before = state(m);
     tiled.trigger("Zero5Check");
@@ -336,9 +352,9 @@ class Panel(Checking, unittest.TestCase):
     def test_panel_lists_level_and_title(self):
         record = self.record("listed")
         short = lambda title: title if len(title) <= 30 else title[:29] + "…"
-        self.assertEqual(record["buttons"], [LEVELS[level] + "　" + short(title) for level, title in record["entries"]])
+        self.assertEqual(record["buttons"], [LEVELS[level] + "　" + short(title) for level, title in record["entries"][:5]])
         titles = " ".join(title for _, title in record["entries"])
-        for part in ("子弹被地形挡住", "守卫", "脚下没有地面", "看不见落点"):
+        for part in ("子弹被地形挡住", "守卫", "脚下没有地面", "看不见 (336, 144) 的落点"):
             self.assertIn(part, titles)
 
     def check_click(self, name, selected):
@@ -357,6 +373,10 @@ class Panel(Checking, unittest.TestCase):
         self.check_click("several", 2)
         self.assertEqual(self.check_click("offset_room", 1)["room"], "b")
         self.assertEqual(self.check_click("no_object", 0)["selected"], [])
+
+    def test_panel_is_as_high_as_what_is_in_it(self):
+        height, = self.record("height")
+        self.assertTrue(200 <= height < 420, height)
 
     def expected_marks(self, entries, chosen, room):
         found = []
@@ -386,6 +406,7 @@ class Panel(Checking, unittest.TestCase):
     def test_changes_make_the_findings_stale_until_undone(self):
         self.assertEqual(self.record("moved_by_mouse"), [True, True])
         self.assertEqual(self.record("moved_back"), [False, False])
+        self.assertEqual(self.record("by_itself"), [True, True, True])
         for name in ("position", "property", "cell", "name", "start", "rotated", "flipped", "layer_moved"):
             self.assertEqual(self.record("changed_" + name), [True, True], name)
             self.assertEqual(self.record("undone_" + name), [False, False], name)
@@ -401,8 +422,7 @@ class Panel(Checking, unittest.TestCase):
     def test_deleted_object_and_closed_map_say_so(self):
         record = self.record("deleted")
         self.assertEqual(record, {"status": "b.g 已经不在地图里", "selected": ["intro.guard-a"], "label": True})
-        self.assertEqual(self.record("closed"), {
-            "status": "检查的地图已经关闭", "label": True, "open": False, "listed": True})
+        self.assertEqual(self.record("closed"), [None, "", []])
 
     def test_no_findings(self):
         record = self.record("clean")
@@ -410,9 +430,7 @@ class Panel(Checking, unittest.TestCase):
         self.assertEqual(record, {"entries": 0, "buttons": [], "label": True})
 
     def test_map_closed_while_it_is_checked(self):
-        self.assertEqual(self.record("closed_while_running"), {
-            "entries": True, "stale": False, "listed": True, "drafts": []})
-        self.assertEqual(self.record("closed_then_clicked"), "检查的地图已经关闭")
+        self.assertEqual(self.record("closed_while_running"), [None, "检查的地图已经关闭", [], []])
 
 
 class Errors(Checking, unittest.TestCase):
@@ -421,15 +439,15 @@ class Errors(Checking, unittest.TestCase):
     def test_errors_are_listed_in_pages(self):
         record = self.record("first_page")
         total = record.pop("total")
-        self.assertTrue(8 < total <= 16, total)
+        self.assertTrue(10 < total <= 15, total)
         self.assertEqual(record.pop("status"), "没有检查，%d 处错误" % total)
-        self.assertEqual(record, {"buttons": 8, "previous": False, "next": True, "label": ["1 / 2"], "arrows": 0,
+        self.assertEqual(record, {"buttons": 5, "previous": False, "next": True, "label": ["1 / 3"], "arrows": 0,
                                   "same": True, "levels": ["error"], "drafts": []})
-        second = {"buttons": total - 8, "previous": True, "next": False, "label": ["2 / 2"], "arrows": 0}
+        second = {"buttons": 5, "previous": True, "next": True, "label": ["2 / 3"], "arrows": 0}
         self.assertEqual(self.record("second_page"), second)
-        self.assertEqual(self.record("picked_on_second"), dict(second, arrows=1, chosen=8))
+        self.assertEqual(self.record("picked_on_second"), dict(second, arrows=1, chosen=5))
         self.assertEqual(self.record("back_again"), {
-            "buttons": 8, "previous": False, "next": True, "label": ["1 / 2"], "arrows": 0})
+            "buttons": 5, "previous": False, "next": True, "label": ["1 / 3"], "arrows": 0})
 
     def test_click_selects_by_the_number_of_tiled(self):
         record = self.record("by_number")

@@ -257,19 +257,23 @@ var zero5 = zero5 || [];
         return run;
     };
 
+    // Calls something again and again, after start() and until stop().
+    z5.repeat = function (interval, call) {
+        const timer = Qt.createQmlObject("import QtQml 2.0; Timer { interval: " + interval + "; repeat: true }", tiled.mapEditor);
+        timer.triggered.connect(call);
+        return timer;
+    };
+
     let timer = null;
     function watch() {
-        if (!timer) {
-            try {
-                timer = Qt.createQmlObject("import QtQml 2.0; Timer { interval: " + EVERY + "; repeat: true }", tiled.mapEditor);
-                timer.triggered.connect(look);
-            } catch (error) {  // this Tiled comes without timers
-                timer = { start: () => Qt.callLater(function next() {
-                    if (running.length) running[0].process.waitForFinished(20);
-                    look();
-                    if (running.length) Qt.callLater(next);
-                }), stop: () => {} };
-            }
+        try {
+            timer = timer || z5.repeat(EVERY, look);
+        } catch (error) {  // this Tiled comes without timers
+            timer = { start: () => Qt.callLater(function next() {
+                if (running.length) running[0].process.waitForFinished(20);
+                look();
+                if (running.length) Qt.callLater(next);
+            }), stop: () => {} };
         }
         timer.start();
     }
