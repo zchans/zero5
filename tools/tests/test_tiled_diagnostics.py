@@ -82,7 +82,8 @@ then("unsaved", () => {
     m = demo();
     wall(m);
     const room = z.rooms(m)[0];
-    for (const id of ["guard-c", "guard-d"]) add(m, room, "guard", id, 168, 144);
+    // two more on the screen of guard A, left of the wall; short patrols keep them apart
+    for (const [id, x] of [["guard-c", 72], ["guard-d", 104]]) add(m, room, "guard", id, x, 144).setProperty("patrol", 4);
     b = a.addRoom(m, { id: "b", name: "b", width: 640, height: 160 });
     const floor = [];
     for (let c = 0; c < 40; c++) if (c < 12 || c >= 20) floor.push([c, 9]);
@@ -354,7 +355,7 @@ class Panel(Checking, unittest.TestCase):
         short = lambda title: title if len(title) <= 30 else title[:29] + "…"
         self.assertEqual(record["buttons"], [LEVELS[level] + "　" + short(title) for level, title in record["entries"][:5]])
         titles = " ".join(title for _, title in record["entries"])
-        for part in ("子弹被地形挡住", "守卫", "脚下没有地面", "看不见 (320, 144) 的落点"):
+        for part in ("子弹被挡住", "守卫", "脚下没有地面", "看不见 (320, 144) 的落点"):
             self.assertIn(part, titles)
 
     def check_click(self, name, selected):
@@ -480,7 +481,7 @@ class Again(Checking, unittest.TestCase):
         self.assertEqual(self.record("both"), [True, 1])
         record = self.record("beside_playtest")
         self.assertEqual(record["playing"], 1)
-        self.assertIn("子弹被地形挡住", record["entries"][0][1])
+        self.assertIn("子弹被挡住", record["entries"][0][1])
         self.assertEqual(self.record("playtest_after"), {"ending": "stopped", "check": len(record["entries"])})
 
 
@@ -518,7 +519,7 @@ class Failures(Checking, unittest.TestCase):
         self.check("engine", "没有检查，1 处错误", "代码 3")
 
     def test_the_next_check_works(self):
-        self.assertIn("子弹被地形挡住", self.record("recovers")["entries"][0][1])
+        self.assertIn("子弹被挡住", self.record("recovers")["entries"][0][1])
 
     def test_failed_starts_leave_no_copy(self):
         self.assertEqual(self.record("leftovers"), [])
@@ -534,7 +535,7 @@ class WithoutTimers(Checking, unittest.TestCase):
 
     def test_a_check_still_ends(self):
         record = self.record("finished")
-        self.assertIn("子弹被地形挡住", record["entries"][0][1])
+        self.assertIn("子弹被挡住", record["entries"][0][1])
         self.assertEqual((record["refused"], record["drafts"]), (True, []))
 
 

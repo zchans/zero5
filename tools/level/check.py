@@ -11,6 +11,7 @@ as evidence; without --record, those in build/play are looked through.
 """
 import argparse
 import json
+import math
 from pathlib import Path
 import shutil
 import signal
@@ -28,6 +29,7 @@ LIMIT = 120      # seconds
 RECORDS = 5      # the newest that are looked at
 RECORD_VERSION = 2  # of play_stage.gd; earlier ones do not tell when the player stood
 LEVELS = {"fail": "不合规则", "risk": "风险", "note": "提示"}
+BODY = (30, 18)  # height and width of the player
 SHOTS = {"idle": "站射", "run": "跑射"}
 
 
@@ -111,17 +113,11 @@ def when(played):
     return "试玩 %s 第 %d 帧" % (Path(played["record"]).parent.name, played["tick"])
 
 
-def called(names):
-    """What people call each thing. Copies often share a name, then the id tells them apart."""
-    shared = [name for name in names.values() if list(names.values()).count(name) > 1]
-    return {key: key if not name else "%s %s" % (name, key.split(".")[-1]) if name in shared else name for key, name in names.items()}
-
-
 def describe(findings, level):
     """Adds a `title` and the `lines` of the explanation. Each line starts with where it
     comes from: the geometry, a simulated patrol or a playtest."""
-    names = called({item["id"]: item["name"] for room in level["rooms"] for item in room["objects"]})
-    rooms = called({room["id"]: room["name"] for room in level["rooms"]})
+    names = play.names_of(level)
+    rooms = play.called({room["id"]: room["name"] for room in level["rooms"]})
     for finding in findings:
         title, lines = globals()["about_" + finding["rule"]](finding, names, rooms)
         subject = "、".join(names[item] for item in finding["objects"]) if len(finding["objects"]) == 1 else rooms.get(finding.get("room"), "")
@@ -147,8 +143,8 @@ def about_guard(finding, _names, _rooms):
     side = "左" if finding["side"] < 0 else "右"
     if "stand" in failed:
         titles.append("没有射击位置")
-        parts.append("玩家从%s边过来，附近没有能站稳开枪的地方" % side)
-    for why, title in (("miss", "站着打不到"), ("blocked", "子弹被地形挡住")):
+        parts.append("玩家从%s边过来，离守卫约 %d 到 %d px 的地方都站不稳，要有高度差不超过 %d px、宽 %d px 的平地" % ((side, failed["stand"]["near"], failed["stand"]["far"]) + BODY))
+    for why, title in (("miss", "站着打不到"), ("blocked", "子弹被挡住")):
         kinds = [kind for kind in SHOTS if failed.get(kind, {}).get("why") == why]
         if not kinds:
             continue
@@ -157,7 +153,7 @@ def about_guard(finding, _names, _rooms):
         if why == "miss":
             parts.append("%s，子弹高度对不上，只重叠 %d px，至少要 4 px" % (shots, min(finding["overlap"][kind] for kind in kinds)))
         else:
-            parts.append("%s，子弹到不了 x=%d 处的守卫，中间有地形" % (shots, round(failed[kinds[0]]["x"])))
+            parts.append("%s，子弹到不了 x=%d 处的守卫，中间有地形或踏板" % (shots, round(failed[kinds[0]]["x"])))
     lines = [("估算", "。".join(parts))]
     if finding["played"]:
         lines.append(("实测", "%s时被击破" % when(finding["played"])))
@@ -168,6 +164,13 @@ def about_spawn(finding, _names, _rooms):
     if finding["why"] == "buried":
         return "身体埋进地形", [("估算", "出生点 %s 处身体和地形重叠" % spot(finding["at"]))]
     return "脚下没有地面", [("估算", "出生点 %s 悬空，开局会先落下" % spot(finding["at"]))]
+
+
+def about_close(finding, names, _rooms):
+    pairs = ["%s 和 %s 的巡逻范围连身体重叠 %d px" % (names[one], names[other], math.ceil(common)) for one, other, common in finding["pairs"]]
+    return "%s 会叠在一起" % "、".join(names[item] for item in finding["objects"]), [
+        ("估算", "%s。走到同一处时看起来只有一名，子弹却一样多。%s，或缩小巡逻半径" % (
+            "，".join(pairs), "至少再拉开 %d px" % math.ceil(finding["pairs"][0][2]) if len(pairs) == 1 else "每一对都要再拉开这么多"))]
 
 
 def about_crowd(finding, names, _rooms):

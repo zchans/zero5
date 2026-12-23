@@ -69,7 +69,7 @@ zero5.push(function (z5) {
         if (run !== newest) return;  // a newer one took its place
         const found = (result.errors || []).concat(result.hits || [], result.deaths || []);
         const moments = found.concat((result.notes || []).map(text => ({ text })));
-        last = { map: run.map, result, moments, index: 0 };
+        last = { map: run.map, name: run.name, result, moments, index: 0 };
         if (tiled.openAssets.includes(run.map) && tiled.activeAsset !== run.map) tiled.activeAsset = run.map;
         say((run.name ? run.name + "　" : "") + result.text);
         if (found.length && !panel.visible()) panel.show();
@@ -128,6 +128,10 @@ zero5.push(function (z5) {
             });
             const whole = label("");
             const find = button("在地图上定位", () => locate(last.moments[last.index]));
+            if (last.name) {
+                row();
+                label("试的是" + last.name + "，定位到的是它现在在地图里的位置");
+            }
             const choose = () => {
                 const moment = last.moments[last.index];
                 whole.text = z5.plain(moment.text);

@@ -51,9 +51,10 @@ demo.json：intro.guard-a：这个版本的游戏还没有类型 turret
 G="tools/godot-4.7/Godot_v4.7-stable_linux.x86_64 --headless --fixed-fps 60 --path prototype --script"
 $G res://tests/level_loader_test.gd    # 样例逐项核对、类型表、各类错误和 400 份随机改坏的文件
 $G res://tests/level_play_test.gd      # 真实按键通关、死亡重试、改一处地图后只变一处
+$G res://tests/editor_demo_test.gd     # 设计者在 Tiled 里搭的前哨，按那一局的按键逐帧重走到出口
 ```
 
-通关测试从 `levels/demo.tmj` 现场导出，需要 `python3`。
+两个通关测试从 `levels/` 的地图现场导出，需要 `python3`。前哨的按键存在 [editor_demo.json](../../prototype/tests/fixtures/editor_demo.json)，改了 `levels/outpost.tmj` 或角色手感后要重新打一局，换法见[首版验收记录](ACCEPTANCE.md#更换样例的回放)。
 
 ## 从代码里打开
 

@@ -78,7 +78,7 @@ def request(map_path, *plans, chosen=None):
 
 
 # In the demo without guard B: each of these leaves two guards, both together put three on a screen.
-THIRD = [group("c", add(C, [196, 144])), group("d", add(D, [128, 144]))]
+THIRD = [group("c", add(C, [84, 144])), group("d", add(D, [126, 144]))]  # apart from guard A and each other
 SHIFT = [group("shift", move(A, [168, 144], [184, 144]), patrol(A, 12, 8))]
 FEWER = [group("fewer", remove(B, [432, 80]))]
 
@@ -189,8 +189,8 @@ class Plans(Case):
         return game.save(data), selection(*["intro.guard-" + name for name, _ in guards])
 
     def test_another_crowded_screen_is_new(self):
-        source, chosen = self.row(("a", 150), ("c", 180), ("d", 210))
-        far = [group("far", *[add("intro.guard-" + name, [x, 144]) for name, x in zip("efg", (630, 660, 690))])]
+        source, chosen = self.row(("a", 150), ("c", 195), ("d", 240))
+        far = [group("far", *[add("intro.guard-" + name, [x, 144]) for name, x in zip("efg", (630, 675, 720))])]
         result = self.result(source, request(source, far, chosen=chosen), code=1)
         self.assertEqual(self.names(result["findings"]), [("crowd", "fail", [A, C, D])])
         plan, = result["plans"]
@@ -199,9 +199,9 @@ class Plans(Case):
                          (False, [("crowd", "fail", there)], [], []))
 
     def test_a_crowd_with_fewer_guards_is_eased(self):
-        source, chosen = self.row(("a", 150), ("c", 180), ("d", 210), ("e", 240))
-        three = [group("three", remove("intro.guard-e", [240, 144]))]
-        two = [group("two", remove("intro.guard-e", [240, 144]), remove(D, [210, 144]))]
+        source, chosen = self.row(("a", 150), ("c", 195), ("d", 240), ("e", 285))
+        three = [group("three", remove("intro.guard-e", [285, 144]))]
+        two = [group("two", remove("intro.guard-e", [285, 144]), remove(D, [240, 144]))]
         result = self.result(source, request(source, three, two, chosen=chosen))
         first, second = result["plans"]
         self.assertEqual((first["ok"], first["new"], self.names(first["eased"]), first["gone"]),
@@ -213,19 +213,43 @@ class Plans(Case):
     def test_a_crowd_that_was_a_risk_and_is_seen_now_is_new(self):
         data = layout.spread()
         source = game.save(data)
-        closer = [group("closer", move(B, [490, 144], [400, 144]))]
+        # short patrols, so that they can come close without standing in each other
+        closer = [group("closer", *[patrol(name, 90, 12) for name in (A, B, C)],
+                        move(C, [348, 144], [200, 144]), move(B, [546, 144], [250, 144]))]
         result = self.result(source, request(source, closer, chosen=selection(A, B, C)), code=1)
         self.assertEqual(self.names(result["findings"]), [("crowd", "risk", [A, B, C])])
         plan, = result["plans"]
         self.assertEqual((plan["ok"], self.names(plan["new"]), plan["gone"]), (False, [("crowd", "fail", [A, B, C])], []))
 
+    def meeting(self, start, *ends):
+        """Guards a, c, d at `start`, one plan for each of `ends`; {label: (new, eased, gone)}
+        of what is told about guards in each other."""
+        names = "acd"[:len(start)]
+        source, chosen = self.row(*zip(names, start))
+        plans = [[group("to", *[move("intro.guard-" + n, [a, 144], [b, 144]) for n, a, b in zip(names, start, end) if a != b])]
+                 for end in ends]
+        result = self.result(source, request(source, *plans, chosen=chosen))
+        return [tuple(len([f for f in plan[key] if f["rule"] == "close"]) for key in ("new", "eased", "gone"))
+                for plan in result["plans"]]
+
+    def test_guards_deeper_in_each_other_are_new_and_less_so_eased(self):
+        # 42 px apart is where they start to meet
+        self.assertEqual(self.meeting([200, 241], [200, 208]), [(1, 0, 0)])  # 1 px to 34 px
+        self.assertEqual(self.meeting([200, 208], [200, 230], [200, 250]), [(0, 1, 0), (0, 0, 1)])
+
+    def test_other_pairs_of_the_same_guards_are_new(self):
+        # first a meets c and c meets d; then d stands between them, so that a meets d and no
+        # longer c, which is told as new and as gone; in the other plan c and d leave each other
+        self.assertEqual(self.meeting([200, 230, 260], [200, 260, 230], [200, 230, 290]),
+                         [(1, 0, 1), (0, 1, 0)])
+
     def test_a_guard_with_one_more_or_one_less_fault(self):
         def at(x):
-            data = game.demo()
+            data = layout.walled(6, 7, 8)
             game.find(data["layers"][0], "guard-a")["x"] = x
             return game.save(data)
-        # under the pad, a guard at x 200 only walks into it; at 240 it stands in it and cannot be shot
-        for start, end, worse in (200, 240, True), (240, 200, False):
+        # behind the wall a guard at x 168 cannot be shot; at 160 it walks into the wall as well
+        for start, end, worse in (168, 160, True), (160, 168, False):
             with self.subTest(worse=worse):
                 source = at(start)
                 wanted = request(source, [group("to", move(A, [start, 144], [end, 144]))])

@@ -113,7 +113,7 @@ func _spawns() -> void:
 	for item: Dictionary in _objects("player_start"):
 		var feet := Vector2(item.at)
 		var body := _body(feet - Vector2(0, 15))
-		var why := "buried" if not Checks.is_clear(space, body.grow(-0.1)) else "floor" if not Checks.floor_at(space, feet) else ""
+		var why := "buried" if not Checks.has_room(space, body.grow(-0.1)) else "floor" if not Checks.floor_at(space, feet) else ""
 		if why: _found("spawn", "fail" if why == "buried" else "risk", [item.id], feet, {"why": why, "marks": [_mark("bad", body)]})
 
 # --- guards ---------------------------------------------------------------------
@@ -147,11 +147,13 @@ func _guards(here: Zone, index: int) -> void:
 				marks.append(_mark("shot", result.failed[kind].lane))
 				if result.failed[kind].wall.has_area(): marks.append(_mark("bad", result.failed[kind].wall))
 			elif result.failed[kind].has("muzzle"): marks.append(_mark("shot", Checks.lane(result.failed[kind].muzzle, box, side)))
-		if not result.stand.is_finite(): failed.stand = {"x": guard.origin.x}
+		var away := Checks.reach(guard.patrol_distance)
+		if not result.stand.is_finite(): failed.stand = {"x": guard.origin.x, "near": away.x, "far": away.y}
 		else: marks.append(_mark("player", _body(result.stand)))
 		_found("guard", "fail", [ids[i]], guard.origin, {"failed": failed, "side": side, "overlap": result.overlap,
 			"stand": _point(result.stand + Vector2(0, 15)) if result.stand.is_finite() else null, "marks": marks,
 			"played": _defeats(ids[i])})
+	_close(ids, patrols)
 	var crowd := Checks.Crowd.new(Rect2i(Vector2i.ZERO, map.size))
 	for tick in WATCH:
 		if not guards.all(is_instance_valid): break
@@ -178,6 +180,26 @@ func _guards(here: Zone, index: int) -> void:
 			"marks": [_view(screen.at)] + screen.who.map(func(i: int) -> Array: return _mark("bad", boxes[i]))}
 		if screen.has("tick"): more.tick = screen.tick
 		_found("crowd", level, who, Rect2(screen.at, Checks.VIEW).get_center(), more)
+
+# Guards that can stand in each other look like one, and shoot like two. Those that
+# are joined by others are one finding.
+func _close(ids: Array, patrols: Array[Rect2]) -> void:
+	var group := range(ids.size())
+	var pairs := []
+	for i in ids.size():
+		for j in range(i + 1, ids.size()):
+			if not patrols[i].intersection(patrols[j]).has_area(): continue
+			pairs.append([i, j])
+			var old: int = group[j]
+			group = group.map(func(of: int) -> int: return group[i] if of == old else of)
+	for first: int in ids.size():
+		var who := range(ids.size()).filter(func(i: int) -> bool: return group[i] == group[first])
+		if who.size() < 2 or who[0] != first: continue
+		var here := pairs.filter(func(pair: Array) -> bool: return pair[0] in who)
+		var common := here.map(func(pair: Array) -> Rect2: return patrols[pair[0]].intersection(patrols[pair[1]]))
+		_found("close", "risk", who.map(func(i: int) -> String: return ids[i]), common[0].get_center(), {
+			"pairs": range(here.size()).map(func(k: int) -> Array: return [ids[here[k][0]], ids[here[k][1]], common[k].size.x]),
+			"marks": who.map(func(i: int) -> Array: return _mark("patrol", patrols[i])) + common.map(func(rect: Rect2) -> Array: return _mark("bad", rect))})
 
 static func _guard_body(guard: RmzClassicEnemy) -> Rect2:
 	var shape := guard._body_collision

@@ -464,9 +464,11 @@ class _Reader:
             else:
                 fine = spec["ref"] in target or None in target
             if not fine:
-                self.error("bad-reference", "%s %s 要填某个%s的完整编号，写成“房间.对象”，现在的“%s”不存在或不是%s。" % (
-                    spec["label"], name, self.registry["kinds"][spec["ref"]]["label"], value,
-                    self.registry["kinds"][spec["ref"]]["label"]), here, **where, property=name, value=value)
+                kind = self.registry["kinds"][spec["ref"]]["label"]
+                none = not any(spec["ref"] in kinds for kinds in self.known.values())
+                self.error("bad-reference", "%s %s 指向的“%s”不能用，地图里还没有%s，先摆一个。" % (spec["label"], name, value, kind) if none else
+                           "%s %s 要填某个%s的完整编号，写成“房间.对象”，现在的“%s”不存在或不是%s。" % (spec["label"], name, kind, value, kind),
+                           here, **where, property=name, value=value)
         if self.errors:
             return None
         rooms.sort(key=lambda room: room[0]["id"])

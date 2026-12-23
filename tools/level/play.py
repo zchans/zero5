@@ -9,6 +9,7 @@ Every run gets a folder of its own with the exported level, the save data, the
 record of what happened and the result. PLAYTEST.md describes them.
 """
 import argparse
+import collections
 import datetime
 import json
 import os
@@ -214,6 +215,9 @@ def play(map_path, base, source, entrance="", session=None, replay=None, headles
         result.update(entrance=entrance, session=str(session), record=str(session / "record.jsonl"))
         lines = read_record(session / "record.jsonl")
         result.update(summary(lines))
+        names = names_of(level)
+        for line in result["hits"] + result["deaths"]:
+            line["name"] = names.get(line["by"], "")
         first, last = (lines[0], lines[-1]) if lines else ({}, {})
         if first.get("type") != "start":
             # Without a record the reasons are only on the console.
@@ -236,9 +240,23 @@ def play(map_path, base, source, entrance="", session=None, replay=None, headles
     return result
 
 
+def called(names):
+    """What people call each thing. Copies often share a name, then the id tells them apart,
+    with the room if there are such in several rooms."""
+    texts = {key: name or key for key, name in names.items()}
+    for more in (lambda key: key.split(".")[-1], lambda key: key):
+        shared = {text for text, count in collections.Counter(texts.values()).items() if count > 1}
+        texts = {key: "%s %s" % (names[key], more(key)) if text in shared and names[key] else text for key, text in texts.items()}
+    return texts
+
+
+def names_of(level):
+    return called({item["id"]: item["name"] for room in level["rooms"] for item in room["objects"]})
+
+
 def cause(line):
     text = CAUSES.get(line["cause"], line["cause"])
-    return text % (line["by"] or "不明对象") if "%s" in text else text
+    return text % (line.get("name") or line["by"] or "不明对象") if "%s" in text else text
 
 
 def tell(result):

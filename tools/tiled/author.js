@@ -18,7 +18,7 @@ zero5.push(function (z5) {
 
     const settings = { step: STEPS[0][0], ground: true };
     let mode = "";            // the kind to place next, or empty to select and move
-    let message = "";
+    let message = "";         // or a function, for what can change while it is shown
 
     const kinds = () => z5.registry().kinds;
     const name = object => object.name || (z5.kind(object) || { label: "对象" }).label;
@@ -32,9 +32,12 @@ zero5.push(function (z5) {
 
     function say(text) {
         message = text;
-        if (tool) tool.statusInfo = text;
+        if (tool) tool.statusInfo = words();
         return false;
     }
+
+    const words = () => typeof message === "function" ? message() : message;
+    const spot = object => () => object.layer ? name(object) + "　" + object.x + ", " + object.y : "";
 
     // Whether the layer may be changed; says so if not.
     function open(layer) {
@@ -170,7 +173,7 @@ zero5.push(function (z5) {
     function move(map, object, x, y) {
         if (!open(object.layer)) return false;
         moveAll(map, "移动" + name(object), [[object, x, y]]);
-        say(name(object) + "　" + x + ", " + y);
+        say(spot(object));
         return true;
     }
 
@@ -560,7 +563,12 @@ zero5.push(function (z5) {
     function press(map, button, x, y, modifiers) {
         const room = roomAt(map, x, y);
         if (button !== 1) return setMode("");
-        if (!room) return say("点在房间里面");
+        if (!room) {
+            if (mode) return say("点在房间里面");
+            if (modifiers & CTRL) return;  // missed one while choosing several
+            map.selectedObjects = [];
+            return setMode("");
+        }
         x -= room.offset.x;
         y -= room.offset.y;
         if (painting()) {
@@ -585,7 +593,7 @@ zero5.push(function (z5) {
         }
         select(map, room, object ? [object] : []);
         if (object) {
-            say(name(object) + "　" + object.x + ", " + object.y);
+            say(spot(object));
             if (open(object.layer)) drag = { object, room, x, y, moved: false };
         }
     }
@@ -606,6 +614,7 @@ zero5.push(function (z5) {
                 clamp(object.y + dy, 0, room.property("height") - Math.max(1, object.height))];
         });
         moveAll(map, "微调", moves);
+        if (moves.length === 1) say(spot(moves[0][0]));
     }
 
     // Shows changed marks without a move of the mouse.
@@ -647,14 +656,15 @@ zero5.push(function (z5) {
             if (room) draw(this.map, room, null);
             refresh();
         },
-        updateStatusInfo() { this.statusInfo = message; },
+        updateStatusInfo() { this.statusInfo = words(); },
         updateEnabledState() { this.enabled = !!this.map && z5.rooms(this.map).length > 0; }
     });
 
     // --- the panel -----------------------------------------------------------------------
 
     let panel = null;
-    let corner = Qt.rect(8, 100, 360, 300);  // over the docks on the left, not over the map
+    const WIDTH = 360;
+    let corner = Qt.rect(8, 100, WIDTH, 300);  // over the docks on the left, not over the map
     let waiting = false;
     let watched = null;
 
@@ -682,8 +692,10 @@ zero5.push(function (z5) {
             const target = id && z5.find(map, id);
             if (id && !(target && target.className === "player_start")) found.push(where + " 指向的 " + id + " 不存在");
         };
-        if (!map.property("start")) found.push("还没有关卡起点，摆一个出生点");
-        missing(map.property("start"), "关卡起点");
+        if (!z5.rooms(map).some(room => z5.objects(room).some(object => object.className === "player_start")))
+            found.push("还没有出生点，摆一个就会成为关卡起点");
+        else if (!map.property("start")) found.push("还没有选关卡起点");
+        else missing(map.property("start"), "关卡起点");
         for (const room of z5.rooms(map))
             for (const object of z5.objects(room)) {
                 const kind = z5.kind(object);
@@ -782,7 +794,9 @@ zero5.push(function (z5) {
             const shown = currentRoom(map);
             if (shown && !mode && !drag && tiled.mapEditor.selectedTool === tool) draw(map, shown, null);
         }
+        if (tool) tool.statusInfo = words();
         if (!panel) return;
+        z5.shrink(() => panel);
         panel.clear();
         panel.newRowMode = Dialog.ManualRows;
         const room = map && currentRoom(map);
@@ -812,15 +826,15 @@ zero5.push(function (z5) {
             if (wrong.length > 4) line("另有 " + (wrong.length - 4) + " 处");
             if (faults(map).count) buttons(["修复编号和坐标", act(repair)]);
         }
-        if (message) {
+        if (words()) {
             panel.addSeparator();
-            line(message);
+            line(words());
         }
     }
 
-    function line(words) {
+    function line(text) {
         panel.addNewRow();
-        panel.addLabel(words).wordWrap = true;
+        z5.wrap(panel.addLabel(text), WIDTH);
     }
 
     function selection(map) {
@@ -893,7 +907,7 @@ zero5.push(function (z5) {
     function show(map) {
         if (!panel) {
             panel = new Dialog("Zero5 关卡面板");
-            panel.minimumWidth = 360;
+            panel.minimumWidth = WIDTH;
             panel.geometry = corner;
             panel.finished.connect(() => {  // Tiled deletes a dialog that is closed
                 const { x, y, width, height } = panel.geometry;
@@ -989,5 +1003,5 @@ zero5.push(function (z5) {
 
     // For later tools and the tests.
     z5.author = { settings, tool, setMode, place, move, duplicate, remove, toGround, repair, faults, problems, addRoom, newLevel,
-        paint, ground, snap, nudge, show, redraw, press, hover, release, message: () => message, mode: () => mode };
+        paint, ground, snap, nudge, show, redraw, press, hover, release, message: words, mode: () => mode };
 });

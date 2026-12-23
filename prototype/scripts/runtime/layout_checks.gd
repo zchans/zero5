@@ -118,29 +118,41 @@ static func floor_at(space: PhysicsDirectSpaceState2D, feet: Vector2) -> bool:
 	var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(feet - Vector2.DOWN, feet + Vector2.DOWN, 1))
 	return not hit.is_empty() and absf(hit.position.y - feet.y) < 0.1 and hit.normal.y < 0
 
+# Nothing in it, not even a one-way step: those stop a shot from any side.
 static func is_clear(space: PhysicsDirectSpaceState2D, rect: Rect2) -> bool:
+	return _touched(space, rect, 1).is_empty()
+
+# Nothing in it that keeps a body out. One can stand and walk in front of a one-way step.
+static func has_room(space: PhysicsDirectSpaceState2D, rect: Rect2) -> bool:
+	return _touched(space, rect, 64).all(func(hit: Dictionary) -> bool: return hit.collider.is_in_group("one_way_platform"))
+
+static func _touched(space: PhysicsDirectSpaceState2D, rect: Rect2, most: int) -> Array[Dictionary]:
 	var query := PhysicsShapeQueryParameters2D.new()
 	var shape := RectangleShape2D.new()
 	shape.size = rect.size
 	query.shape = shape
 	query.transform = Transform2D(0, rect.get_center())
 	query.collision_mask = 1
-	return space.intersect_shape(query, 1).is_empty()
+	return space.intersect_shape(query, most)
+
+# How far from the guard a player is looked for: one that patrols far is met further away.
+static func reach(radius: float) -> Vector2i:
+	return STAND + Vector2i.ONE * maxi(0, ceili(radius) - COMMON_PATROL)
 
 # Centres of a player who stands on firm ground with headroom, on one side of the
 # guard: level ground first, then nearby ledges. The guard's height never moves the
 # player, so a misplaced guard is not met halfway.
 static func stands(space: PhysicsDirectSpaceState2D, size: Vector2, feet: Vector2, radius: float, side: int) -> Array[Vector2]:
 	var found: Array[Vector2] = []
-	var more := maxi(0, ceili(radius) - COMMON_PATROL)
+	var away := reach(radius)
 	for dy in range(0, ceili(size.y) + 1):
 		for sign_y: int in ([-1, 1] if dy else [1]):
-			for distance in range(STAND.y + more, STAND.x + more - 1, -1):
+			for distance in range(away.y, away.x - 1, -1):
 				var at := feet + Vector2(side * distance, sign_y * dy)
 				var half := Vector2(size.x / 2, 0)
 				if not floor_at(space, at - half) or not floor_at(space, at + half): continue
 				var center := at - Vector2(0, size.y / 2)
-				if is_clear(space, Rect2(center - size / 2, size).grow(-0.1)): found.append(center)
+				if has_room(space, Rect2(center - size / 2, size).grow(-0.1)): found.append(center)
 	return found
 
 # The way of a normal shot from the muzzle to the near side of the target.
@@ -166,7 +178,7 @@ static func patrol(space: PhysicsDirectSpaceState2D, player: FeelPlayer, feet: V
 		result.samples += 1
 		var x := feet.x + dx
 		if not floor_at(space, Vector2(x, feet.y)): result.failed.get_or_add("floor", {"x": x})
-		if not is_clear(space, Rect2(box.position + Vector2(dx, 0), box.size).grow(-0.1)): result.failed.get_or_add("buried", {"x": x})
+		if not has_room(space, Rect2(box.position + Vector2(dx, 0), box.size).grow(-0.1)): result.failed.get_or_add("buried", {"x": x})
 	var first := {}
 	for stand in stands(space, player._body_shape.size, feet, 0.0 if strict else radius, side):
 		var shots := _shots(space, player, stand, box, reach, side, strict)
@@ -376,7 +388,7 @@ static func _tries(space: PhysicsDirectSpaceState2D, body: Vector2, level: Dicti
 	places.append_array([level.to, level.from - floori(half.x), level.to + floori(half.x)])
 	for x: int in places:
 		var center := Vector2(x, level.y - half.y)
-		if not is_clear(space, Rect2(center - half, body).grow(-0.1)): continue
+		if not has_room(space, Rect2(center - half, body).grow(-0.1)): continue
 		for speed: float in SPEEDS: tries.append([x, center, Vector2(speed, FeelTuning.JUMP_VELOCITY)])
 		if not level.solid.any(func(piece: Vector2) -> bool: return x + half.x > piece.x and x - half.x < piece.y):
 			tries.append([x, center + Vector2(0, PAD_DEPTH), Vector2.ZERO])
@@ -384,7 +396,7 @@ static func _tries(space: PhysicsDirectSpaceState2D, body: Vector2, level: Dicti
 		if not speed: continue
 		var edge: int = level.to if speed > 0 else level.from
 		var center := Vector2(edge + signf(speed) * (half.x + 0.1), level.y - half.y)
-		if is_clear(space, Rect2(center - half, body).grow(-0.1)): tries.append([edge, center, Vector2(speed, 0)])
+		if has_room(space, Rect2(center - half, body).grow(-0.1)): tries.append([edge, center, Vector2(speed, 0)])
 	return tries
 
 static func _better(way: Dictionary, than: Dictionary) -> bool:
