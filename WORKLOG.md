@@ -527,3 +527,14 @@
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　按 list 核对队列，ED10 可以领取，要由没有参与工具实现的人照说明操作。
 - 整合　claude/ed09-assistant-179802727432484 的 700afb7 按用户授权直接压缩合入 main，基线 a4cf807，未经 Codex 审核。
+
+## 2026-12-23T19:22:26Z | ED10 | Claude | 已完成
+- 开始时间　2026-12-23T12:50:15Z
+- 基线　main 739c4dc。
+- 改动　按任务书做第一版验收，结论是可用。两位操作者是新开的 Agent，没有参与开发，只看说明，用鼠标和键盘在真实 Tiled 里各从空白搭出两屏关卡并通关。甲接真实 AI，共 5 次请求，覆盖提两案、按失败帧再调、只采纳一部分、整组撤销、重开。乙不接 AI，用手写回复试了四种坏回复。发现的问题改完后，甲在新版本上重走一遍，那张地图和那局按键成为正式样例。
+- 验收改掉的问题　单向踏板被检查当成实心障碍，误报没有射击位置，也会误拦 AI 方案，现在只挡子弹。守卫巡逻范围相交时没有提醒，新增规则 close，级别为风险，方案让重叠变深也算多出。面板换页时按钮挪位，现在位置固定。状态栏坐标、受击列表的名字、部分采纳的说明、没有出生点的提示等文字已改。独立审查又提出 5 条，包括巡逻半径大时给出的距离错误、AI 命令里的变量显示在面板上、样例为空时回放测试空跑通过，都已改。
+- 文件　新增 levels/outpost.tmj、tools/level/ACCEPTANCE.md、tools/tests/test_editor_flow.py、make_editor_demo.py、prototype/tests/editor_demo_test.gd 和它的样例。修改 prototype/scripts/runtime/layout_checks.gd、prototype/editor/check_stage.gd，tools/level/ 的 assistant.py、check.py、compare.py、context.py、play.py、validate.py 和各说明，tools/tiled/ 的 main.js、author.js、play.js、review.js、assistant.js、README.md，对应的测试，tools/cloud_smoke.sh，ROADMAP.md。
+- 验证　TILED_BIN 指向 1.12.2，tools/tests 全部 548 项通过，其中新增 52 项。云端冒烟 47 项、基础测试 57 项通过，双包检查通过。样例的回放在 30、60、120、144 帧下轨迹一致，各 256 项核对。把程序改坏 70 处，全部抓到，其中 2 处补了测试才抓到。「面板只缩一次」这一处只有用假对话框模拟的测试能抓到。甲复验之后又按审查意见改过几处，中途有一版比较面板装不上，已修好并加了测试，最终版本在真实窗口里看过比较面板和 AI 助手。
+- 遗留　没有真人设计者用过，操作者都是 AI，通关按键是写好时序的。虚拟屏幕没有窗口管理器，普通桌面、Windows 和 macOS 没有实测。面板里没有导出按钮。检查不算击退。逐条见 tools/level/ACCEPTANCE.md。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　审核合并 claude/ed10-first-version-179803022927200。随后按 list 核对队列，ED11、ED13、ED15、ED17 可以领取。
