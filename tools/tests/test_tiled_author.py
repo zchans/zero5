@@ -339,6 +339,75 @@ run("undo_all", () => {
     for (let n = 0; m.modified && n < 40; n++) m.undo();
     return { clean: !m.modified, before: before, after: content(m) };
 });
+run("limits", () => {
+    const m = demo(), pad = obj(m, "intro.pad-1"), out = {};  // 40 px wide
+    m.selectedObjects = [pad]; a.show(m);
+    widgets["横坐标"].valueChanged.emit(9999); out.x = pad.x;
+    out.most = widgets["宽"].maximum;
+    out.stay = still(m, () => widgets["宽"].valueChanged.emit(260)); out.width = pad.width;
+    widgets["横坐标"].valueChanged.emit(400); widgets["宽"].valueChanged.emit(80); out.wide = pad.width;
+    out.left = widgets["横坐标"].maximum;
+    const name = widgets["显示名"], type = text => { name.text = text; name.editingFinished.emit(); };
+    type("N"); m.undo(); type("N");
+    out.again = pad.name;
+    return out;
+});
+run("copied_layer", () => {
+    const m = demo(), room = z.rooms(m)[0], out = {};
+    m.currentLayer = z.layer(room, "objects");
+    tiled.trigger("DuplicateLayers");
+    out.told = a.problems(m).filter(text => text.includes("多个对象图层")).length;
+    tiled.trigger("MergeLayersDown");
+    out.renumbered = a.renumber(m);
+    out.left = [a.problems(m), room.layers.map(l => l.className), list(room)];
+    return out;
+});
+run("undo_while_dragging", () => {
+    const [m, room] = lab(), t = a.tool, objects = z.objects(room).length, out = {};
+    const g = a.place(m, room, "guard", 200, 40);
+    a.setMode("");
+    t.mousePressed(1, 96 + 200, 64 + 70, 0); t.mouseMoved(96 + 240, 64 + 70, 0);
+    m.undo();
+    t.mouseReleased();
+    out.clean = !m.modified;
+    m.redo();
+    out.back = at(obj(m, "room-1.guard-1"));
+    m.undo();
+    const other = a.addRoom(m, newRoom("b"));
+    a.place(m, other, "guard", 100, 100);
+    t.mousePressed(1, 608 + 100, 64 + 90, 0); t.mouseMoved(608 + 150, 64 + 90, 0);
+    m.undo(); m.undo();
+    t.mouseMoved(608 + 160, 64 + 90, 0); t.mouseReleased();
+    return Object.assign(out, { rooms: z.rooms(m).length, objects: z.objects(room).length === objects, end: !m.modified });
+});
+run("room_form", () => {
+    const first = demo();
+    tiled.actions.includes("Zero5NewRoom") && tiled.trigger("Zero5NewRoom");
+    const create = widgets["创建"].clicked, form = Object.assign({}, widgets);
+    Object.assign(form["房间编号"], { text: "b" }); Object.assign(form["房间名"], { text: "" });
+    const second = demo();
+    create.emit();
+    const out = { other: [z.rooms(first).length, z.rooms(second).length] };
+    tiled.activeAsset = first;
+    create.emit();
+    out.back = z.rooms(first).map(room => room.property("id"));
+    return out;
+});
+run("room_without_size", () => {
+    const [m, room] = lab(), raw = new GroupLayer("raw");
+    raw.className = "room";
+    m.macro("raw", () => m.addLayer(raw));
+    m.currentLayer = raw;
+    a.tool.activated.call({ map: m });
+    a.addRoom(m, newRoom("b"));
+    return { rooms: z.rooms(m).map(r => r.offset.x), told: a.problems(m).filter(text => text.includes("raw")).length };
+});
+run("wall", () => {
+    const [m, room] = lab(), g = add(m, room, "guard", "g", 0, 144);
+    tiled.trigger("Save");
+    m.selectedObjects = [g];
+    return { still: still(m, () => a.tool.keyPressed(LEFT, 0)) };
+});
 // The layout of levels/demo.tmj from nothing.
 run("rebuild", () => {
     let m = a.newLevel({ level: "rebuilt", title: "两屏示例", id: "intro", name: "起步场", width: 480, height: 160 });
@@ -477,6 +546,28 @@ class Authoring(InTiled, unittest.TestCase):
         self.assertTrue(record["clean"])
         self.assertEqual(record["after"].splitlines(), record["before"].splitlines())
 
+    def test_limits_follow_the_other_fields(self):
+        self.assertEqual(self.record("limits"), {
+            "x": 440, "most": 40, "stay": True, "width": 40, "wide": 80, "left": 400, "again": "N"})
+
+    def test_copied_layer_is_reported_and_repaired(self):
+        self.assertEqual(self.record("copied_layer"), {"told": 1, "renumbered": 4, "left": [
+            [], ["terrain", "objects", "links"],
+            ["exit", "guard-a", "guard-a-2", "guard-b", "guard-b-2", "pad-1", "pad-2", "start", "start-2"]]})
+
+    def test_undo_while_dragging(self):
+        self.assertEqual(self.record("undo_while_dragging"), {
+            "clean": True, "back": [200, 80], "rooms": 1, "objects": True, "end": True})
+
+    def test_room_form_keeps_to_its_map(self):
+        self.assertEqual(self.record("room_form"), {"other": [1, 1], "back": ["intro", "b"]})
+
+    def test_room_without_size(self):
+        self.assertEqual(self.record("room_without_size"), {"rooms": [96, 608], "told": 1})
+
+    def test_arrow_against_the_edge_leaves_no_step(self):
+        self.assertEqual(self.record("wall"), {"still": True})
+
     def test_demo_from_nothing_exports_the_same(self):
         self.assertEqual(self.record("rebuild"), {"clean": True, "reopened": True})
         texts = []
@@ -528,6 +619,15 @@ run("module", () => {
     return out;
 });
 run("registry", () => z.registry());
+run("wrong_modules", () => {
+    write(z.path("tools/level/modules/yy.json"), "{");
+    write(z.path("tools/level/modules/zz.json"), JSON.stringify({ extend: { ghost: { a: {} }, guard: {} } }));
+    const m = demo();
+    a.show(m);  // reads the files again
+    const out = [a.problems(m).map(text => /[a-z]+\.json/.exec(text)[0]), Object.keys(z.registry().kinds).includes("spikes")];
+    for (const name of ["yy", "zz"]) File.remove(z.path("tools/level/modules/" + name + ".json"));
+    return out;
+});
 """
 
 
@@ -548,6 +648,9 @@ class Modules(InTiled, unittest.TestCase):
         self.assertEqual(self.record("module"), {
             "one": True, "object": ["尖刺 1", 72, 48, 64, 8, "hazards", "机关"],
             "layers": ["terrain", "objects", "links", "hazards"], "wet": True, "dry": True})
+
+    def test_wrong_modules_are_named(self):
+        self.assertEqual(self.record("wrong_modules"), [["yy.json", "zz.json"], True])
 
     def test_registry_with_modules(self):
         self.assertIn("spikes", self.record("registry")["kinds"])

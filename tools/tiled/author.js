@@ -152,10 +152,15 @@ zero5.push(function (z5) {
         if (terrain) map.currentLayer = terrain;
     }
 
+    // One undo step for all of [[object, x, y]], and none if nothing moves.
+    function moveAll(map, text, moves) {
+        moves = moves.filter(([object, x, y]) => object.x !== x || object.y !== y);
+        if (moves.length) map.macro(text, () => moves.forEach(([object, x, y]) => { object.pos = Qt.point(x, y); }));
+    }
+
     function move(map, object, x, y) {
         if (!open(object.layer)) return false;
-        if (object.x === x && object.y === y) return true;
-        map.macro("移动" + name(object), () => { object.pos = Qt.point(x, y); });
+        moveAll(map, "移动" + name(object), [[object, x, y]]);
         say(name(object) + "　" + x + ", " + y);
         return true;
     }
@@ -220,9 +225,9 @@ zero5.push(function (z5) {
             const x = Math.round(object.x);
             const top = z5.kind(object).anchor === "feet" ? ground(z5.roomOf(object.layer), x, object.y, object) : Math.round(object.y);
             if (top === null) missed.push(name(object));
-            else if (object.x !== x || object.y !== top) moves.push([object, x, top]);
+            else moves.push([object, x, top]);
         }
-        if (moves.length) map.macro("落地", () => moves.forEach(([object, x, y]) => { object.pos = Qt.point(x, y); }));
+        moveAll(map, "落地", moves);
         if (objects.length) say(missed.length ? missed.join("、") + " 所在的一列没有地面，没有移动" : "已落地");
     }
 
@@ -353,6 +358,11 @@ zero5.push(function (z5) {
     // size. So the overlay is one picture, used as the only tile of a tileset. Tiled shows it
     // while the tool is active, the mouse is over the map and a tile layer is current.
     function draw(map, room, ghost) {
+        if (!z5.layer(room, "terrain")) {
+            tool.preview = null;
+            view.shown = "";
+            return;
+        }
         const width = room.property("width"), height = room.property("height");
         // Only a part of a very large room, around the mouse.
         const W = Math.min(width, 1280), H = Math.min(height, 960);
@@ -428,7 +438,13 @@ zero5.push(function (z5) {
         refresh();
     }
 
+    // Undo can take away the object or its room while the button is held.
+    function dropLost(map) {
+        if (drag && (!z5.rooms(map).includes(drag.room) || z5.roomOf(drag.object.layer) !== drag.room)) drag = null;
+    }
+
     function hover(map, x, y, modifiers) {
+        dropLost(map);
         const room = drag ? drag.room : roomAt(map, x, y) || currentRoom(map);
         if (!room) return;
         const terrain = z5.layer(room, "terrain");
@@ -476,6 +492,7 @@ zero5.push(function (z5) {
     }
 
     function release(map) {
+        dropLost(map);
         const done = drag;
         drag = null;
         if (done && done.moved) move(map, done.object, done.at.x, done.at.y);
@@ -483,14 +500,12 @@ zero5.push(function (z5) {
     }
 
     function nudge(map, dx, dy) {
-        const objects = changeable(map);
-        if (objects.length) map.macro("微调", () => {
-            for (const object of objects) {
-                const room = z5.roomOf(object.layer);
-                object.pos = Qt.point(clamp(object.x + dx, 0, room.property("width") - Math.max(1, object.width)),
-                    clamp(object.y + dy, 0, room.property("height") - Math.max(1, object.height)));
-            }
+        const moves = changeable(map).map(object => {
+            const room = z5.roomOf(object.layer);
+            return [object, clamp(object.x + dx, 0, room.property("width") - Math.max(1, object.width)),
+                clamp(object.y + dy, 0, room.property("height") - Math.max(1, object.height))];
         });
+        moveAll(map, "微调", moves);
     }
 
     const tool = tiled.registerTool("Zero5Author", {
@@ -541,7 +556,12 @@ zero5.push(function (z5) {
     }
 
     function problems(map) {
-        const found = [];
+        const found = z5.broken.slice();
+        for (const group of z5.unsized(map)) found.push("房间 " + (group.name || "（无名）") + " 没有宽和高");
+        for (const room of z5.rooms(map))
+            for (const key in z5.registry().layers)
+                if (room.layers.filter(layer => layer.className === key).length > 1)
+                    found.push(room.name + " 有多个" + z5.registry().layers[key].label + "图层，选中靠上的一个，点 Layer > Merge Layer Down");
         const twice = duplicates(map);
         const count = twice.rooms.length + twice.objects.length;
         if (count) found.push(count + " 个房间或对象的编号重复或缺失");
@@ -577,7 +597,7 @@ zero5.push(function (z5) {
         else if (spec.type === "bool") {
             widget = panel.addCheckBox(spec.label, value);
             widget.toggled.connect(save);
-        } else if (spec.type === "string") widget = text(spec.label, value, save);
+        } else if (spec.type === "string") widget = text(spec.label, () => z5.value(object, key), save);
         else widget = number(spec.label, value, spec.min, spec.max, UNITS[spec.unit] || "", spec.type === "float" ? 1 : 0, spec.step || 1, save);
         return widget;
     }
@@ -589,12 +609,11 @@ zero5.push(function (z5) {
         return widget;
     }
 
-    function text(label, value, save) {
-        let last = value;
-        const widget = panel.addTextInput(label, value);
+    function text(label, get, save) {
+        const widget = panel.addTextInput(label, get());
         widget.editingFinished.connect(() => {
             const next = widget.text.trim();
-            if (next !== last) save(last = next);
+            if (next !== get()) save(next);
         });
         return widget;
     }
@@ -636,7 +655,7 @@ zero5.push(function (z5) {
         panel.newRowMode = Dialog.ManualRows;
         const room = map && currentRoom(map);
         if (!room) {
-            panel.addLabel(map ? "这张地图里还没有房间" : "没有打开地图");
+            panel.addLabel(!map ? "没有打开地图" : z5.unsized(map).length ? "房间没有宽和高，在 Properties 里加上 width 和 height" : "这张地图里还没有房间");
             buttons(["新建关卡…", () => levelDialog(null)], ["新建房间…", () => levelDialog(map), !map]);
             return;
         }
@@ -686,14 +705,25 @@ zero5.push(function (z5) {
                 return;
             }
             panel.addSeparator(kind.label + "　" + z5.fullId(object));
-            const widgets = [text("显示名", object.name, next => set(map, object, "显示名", () => { object.name = next; }))];
-            const place = (label, axis, high) => number(label, object[axis], 0, high, " px", 0, 1,
-                next => set(map, object, "位置", () => { object[axis] = next; }));
-            widgets.push(place("横坐标", "x", room.property("width") - Math.max(1, object.width)),
-                place(kind.anchor === "feet" ? "脚底高度" : "台面高度", "y", room.property("height") - Math.max(1, object.height)));
-            if (kind.shape !== "point")
-                widgets.push(number("宽", object.width, kind.min_width || 1, room.property("width") - object.x, " px", 0, 1,
-                    next => set(map, object, "宽", () => { object.width = next; })));
+            const widgets = [text("显示名", () => object.name, next => set(map, object, "显示名", () => { object.name = next; }))];
+            // The room left for one of these depends on the others.
+            const most = {
+                x: () => room.property("width") - Math.max(1, object.width),
+                y: () => room.property("height") - Math.max(1, object.height),
+                width: () => room.property("width") - object.x
+            };
+            const fields = {};
+            const field = (label, key, low) => {
+                fields[key] = number(label, object[key], low, most[key](), " px", 0, 1, next => {
+                    next = clamp(next, low, most[key]());
+                    if (next !== object[key]) set(map, object, label, () => { object[key] = next; });
+                    for (const other in fields) fields[other].maximum = most[other]();
+                });
+                widgets.push(fields[key]);
+            };
+            field("横坐标", "x", 0);
+            field(kind.anchor === "feet" ? "脚底高度" : "台面高度", "y", 0);
+            if (kind.shape !== "point") field("宽", "width", kind.min_width || 1);
             for (const key in kind.properties) widgets.push(input(map, object, key, kind.properties[key]));
             for (const widget of widgets) widget.enabled = !z5.locked(object.layer);
         }
@@ -733,6 +763,7 @@ zero5.push(function (z5) {
             panel.geometry = Qt.rect(8, 100, 360, 300);  // over the docks on the left, not over the map
         }
         panel.show();
+        z5.reload();  // a module may have been added
         refresh();
         if (map && z5.rooms(map).length) tiled.trigger("Zero5Author");
     }
@@ -762,6 +793,10 @@ zero5.push(function (z5) {
                 problem.text = "宽和高要是 16 的倍数";
                 return;
             }
+            if (map && tiled.activeAsset !== map) {
+                problem.text = "先切回要加房间的地图";
+                return;
+            }
             try {
                 if (map) addRoom(map, spec);
                 else newLevel(Object.assign(spec, { level: level.text.trim(), title: title.text.trim() }));
@@ -775,18 +810,26 @@ zero5.push(function (z5) {
         form.show();
     }
 
+    // Tiled does not report undo, only that a map is unmodified again. Other steps
+    // back show as soon as the mouse is over the canvas.
+    function undone() {
+        if (watched && !watched.modified) refresh();
+    }
+
     function watch() {
         const map = tiled.activeAsset && tiled.activeAsset.isTileMap ? tiled.activeAsset : null;
         if (watched) {
             try {
                 watched.selectedObjectsChanged.disconnect(refresh);
                 watched.currentLayerChanged.disconnect(refresh);
+                watched.modifiedChanged.disconnect(undone);
             } catch (error) { /* the map was closed */ }
         }
         watched = map;
         if (map) {
             map.selectedObjectsChanged.connect(refresh);
             map.currentLayerChanged.connect(refresh);
+            map.modifiedChanged.connect(undone);
         }
         mode = "";
         message = "";

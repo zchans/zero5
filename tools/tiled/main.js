@@ -71,21 +71,34 @@ var zero5 = zero5 || [];
     // --- type registry -----------------------------------------------------------
 
     // catalog.json merged with its modules, as tools/level/catalog.py does it. That
-    // program also checks the files; here they are taken as they are.
+    // program also checks the files; here only what cannot be merged is left out.
     let registry = null;
+    z5.broken = [];  // about files that were left out, for people to read
+    z5.reload = () => { registry = null; };
     z5.registry = function () {
         if (registry) return registry;
+        z5.broken = [];
+        const leave = (name, why) => z5.broken.push("类型模块 " + name + " 没有完全载入，用 catalog.py 检查：" + why);
         const folder = z5.path("tools/level");
         const data = JSON.parse(z5.read(folder + "/catalog.json"));
-        const modules = File.exists(folder + "/modules")
-            ? File.directoryEntries(folder + "/modules", File.Files, File.Name).filter(name => name.endsWith(".json")).sort()
-                .map(name => JSON.parse(z5.read(folder + "/modules/" + name))) : [];
-        for (const module of modules)
+        const modules = {};
+        for (const name of File.exists(folder + "/modules") ? File.directoryEntries(folder + "/modules", File.Files, File.Name).sort() : []) {
+            if (!name.endsWith(".json")) continue;
+            try {
+                modules[name] = JSON.parse(z5.read(folder + "/modules/" + name)) || {};
+            } catch (error) {
+                leave(name, error.message);
+            }
+        }
+        for (const name in modules)
             for (const table of ["units", "layers", "terrain", "templates", "kinds"])
-                data[table] = Object.assign(data[table] || {}, module[table]);
-        for (const module of modules)
-            for (const target in module.extend || {})
-                Object.assign((target === "room" || target === "level" ? data[target] : data.kinds[target]).properties, module.extend[target]);
+                data[table] = Object.assign(data[table] || {}, modules[name][table]);
+        for (const name in modules)
+            for (const target in modules[name].extend || {}) {
+                const extended = target === "room" || target === "level" ? data[target] : data.kinds[target];
+                if (extended) Object.assign(extended.properties, modules[name].extend[target]);
+                else leave(name, "没有类型 " + target);
+            }
         for (const name in data.kinds)
             for (const key in data.kinds[name].properties) {
                 const spec = data.kinds[name].properties[key];
@@ -100,11 +113,15 @@ var zero5 = zero5 || [];
     // --- reading and changing a map ----------------------------------------------
 
     // Positions are those of the format: whole px from the top left of the room.
-    z5.rooms = map => map.layers.filter(layer => layer.isGroupLayer && layer.className === "room");
+    // A room group without a size is no room yet; `unsized` finds those.
+    const roomGroup = layer => !!layer && layer.isGroupLayer && layer.className === "room";
+    const sized = layer => layer.property("width") > 0 && layer.property("height") > 0;
+    z5.rooms = map => map.layers.filter(layer => roomGroup(layer) && sized(layer));
+    z5.unsized = map => map.layers.filter(layer => roomGroup(layer) && !sized(layer));
     z5.layer = (room, name) => room.layers.find(layer => layer.className === name) || null;
     z5.roomOf = function (layer) {
         while (layer && layer.parentLayer) layer = layer.parentLayer;
-        return layer && layer.isGroupLayer && layer.className === "room" ? layer : null;
+        return roomGroup(layer) && sized(layer) ? layer : null;
     };
     z5.kind = object => z5.registry().kinds[object.className] || null;
     z5.objects = function (room) {
