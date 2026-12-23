@@ -252,7 +252,7 @@ func _styles() -> void:
 		var way: Dictionary = built.route.ways(0)[0]
 		_check(way.kind == Zone.Exit[style.to_upper()], "style %s is exit %d" % [style, way.kind])
 		# A door hangs in the right edge, so its x in the map means nothing.
-		_check(way.at == Vector2(442 if door else 100, 80) and zone.hint(Vector2(300, 65), 0) == ([] if door else ["向左前进"]),
+		_check(way.at == Vector2(442 if door else 100, 80) and zone.hint(Vector2(300, 65), 0) == ([] if door else ["爬梯子离开" if style == "ladder" else "向左前进"]),
 				"style %s at %s, tip %s" % [style, way.at, zone.hint(Vector2(300, 65), 0)])
 		_check(built.notes.size() == int(door or style == "ladder"), "style %s notes %s" % [style, built.notes])
 
