@@ -35,10 +35,14 @@ var zero5 = zero5 || [];
     z5.plain = text => String(text).replace(/</g, "＜").replace(/&/g, "＆").replace(/[!-~]{30}/g, "$&\u200b");
 
     // Makes a dialog that was just filled as low as it can be. By itself it only grows, and
-    // spreads what is left over its rows, so that buttons move away from the mouse.
-    z5.shrink = dialog => {
+    // spreads what is left over its rows, so that buttons move away from the mouse. A few
+    // times, because it still has the height of what was in it before until it is laid out.
+    z5.shrink = (dialogNow, times = 5) => Qt.callLater(() => {
+        const dialog = dialogNow();
+        if (!dialog) return;
         dialog.geometry = Qt.rect(dialog.geometry.x, dialog.geometry.y, dialog.geometry.width, 40);
-    };
+        if (times > 1) z5.shrink(dialogNow, times - 1);
+    });
     // Text over a whole row. Without a width of its own its height is that of a narrower one.
     z5.wrap = (label, width) => {
         label.wordWrap = true;
@@ -75,7 +79,7 @@ var zero5 = zero5 || [];
             dialog.newRowMode = Dialog.ManualRows;
             ui.dialog = dialog;
             build(ui);
-            Qt.callLater(() => { if (dialog) z5.shrink(dialog); });  // when the widgets from before are gone
+            z5.shrink(() => dialog);
         }
         const panel = {
             visible: () => !!dialog,

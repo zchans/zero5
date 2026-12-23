@@ -795,7 +795,7 @@ zero5.push(function (z5) {
         }
         if (tool) tool.statusInfo = words();
         if (!panel) return;
-        Qt.callLater(() => { if (panel) z5.shrink(panel); });
+        z5.shrink(() => panel);
         panel.clear();
         panel.newRowMode = Dialog.ManualRows;
         const room = map && currentRoom(map);
