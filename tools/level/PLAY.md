@@ -42,3 +42,21 @@ demo.json：intro.guard-a：这个版本的游戏还没有类型 turret
 巡逻半径至少为 1，因为 0 会让守卫每帧转身。需要站定的守卫由 ED15 接入，朝向也还没有登记。
 
 坐标偏移只在场景生成对象时加一次。守卫和门使用本地素材，没有守卫和门的关卡不需要。
+
+## 测试
+
+```bash
+G="tools/godot-4.7/Godot_v4.7-stable_linux.x86_64 --headless --fixed-fps 60 --path prototype --script"
+$G res://tests/level_loader_test.gd    # 样例逐项核对、类型表、各类错误和 400 份随机改坏的文件
+$G res://tests/level_play_test.gd      # 真实按键通关、死亡重试、改一处地图后只变一处
+```
+
+通关测试从 `levels/demo.tmj` 现场导出，需要 `python3`。
+
+## 交给 ED05
+
+- 打开场景前可以直接设 `level_path`，不必走命令行。`problems` 非空就是没有载入。过关后重试会重新载入场景，路径记在静态变量 `_last_path` 里，所以同一进程里换关卡也要设 `level_path`。
+- 换入口只需把导出文件的 `start` 改成别的出生点，路线从那个房间开始，之前的房间不出现。
+- 试玩中切换配装会写入设置存档，试玩程序要给游戏单独的数据目录。
+- 游戏不核对索引里的 `digest`，要由试玩程序在启动前核对。
+- 样例里先开枪的玩家不会遇到还击，按测试的路线 333 帧通关。它只用来检查流程，不代表难度。

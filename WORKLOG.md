@@ -419,3 +419,13 @@
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　审核合并 claude/ed02-export-179797913313599。随后按 list 核对队列，主线领取 ED03，从 tools/tests/fixtures/level_demo.json 写加载程序，先读 tools/level/README.md 的“交给 ED03”。ED04 和 ED07 可由其他代号并行。
 - 整合　2026-12-22 用户授权直接合入 main，将 6277726 压缩合并到 4905776，未经 Codex 审核。合并前再次核验领取仍为 VERIFIED，main 无新提交，内容与已验收的分支一致，只改交接说明。
+
+## 2026-12-23T00:14:16Z | ED03 | Claude | 已完成
+- 开始时间　2026-12-22T23:53:23Z
+- 基线　main 9d2d035，领取凭据 9d2d035919331d4d8519c4d2c03edc6cae6a4a3f 核验通过，收尾前再次核验仍为 VERIFIED，期间 main 无新提交。会话指定分支保留旧历史且不能强推，改用 claude/ed03-loader-179798361212506。
+- 改动　新增关卡文件的读取、转换和场景，沿用工厂的分区流程。分区定义支持每名守卫单独设巡逻半径和首次冷却，路线可带关卡名，末区可以有出口，走到就过关并显示旗标。没有门和守卫的关卡不再要求对应素材。文件有问题时停在错误页并写到控制台。顶栏的房间名过长时截短，区号过百时门牌不再出错。独立审查后修正：门的提示跟着无效的横坐标走，梯子出口走不出去却没有提示，过长的首条错误使页面空白，门后出生点过近没有提示，说明中的两条命令可能打开旧文件。
+- 文件　新增 prototype/ 下的 scripts/level_stage.gd、scripts/runtime/level_loader.gd、scripts/runtime/level_builder.gd、scenes/level.tscn、tests/level_loader_test.gd、tests/level_play_test.gd，以及 tools/level/PLAY.md。修改 scripts/repair_lab.gd、scripts/runtime/ 下的 stage_zone.gd、stage_route.gd、factory_passage.gd，tests/factory_new_zone_test.gd、FACTORY_ZONES.md，tools/ 下的 cloud_smoke.sh、run_foundation_tests.sh、level/README.md、level/ELEMENTS.md、level/elements.json、tests/test_level_catalog.py，以及 AGENTS.md、CLOUD_START.md、ROADMAP.md。
+- 验证　bash tools/cloud_smoke.sh 30 项通过，其中 level_play_test 在 30、60、120、144 FPS 的摘要均为 682956586。run_foundation_tests.sh 55 项、python3 -B -m unittest discover -s tools/tests 87 项、build_playtest.sh check 双包与三份反例通过。工厂的通道、镜头、守卫、门、首领、分区基线和重试摘要与改动前相同。隐藏玩家后截图逐像素比较，同一地图重复为 0 差异，挪守卫、挪踏板、删一格地形只在目标处有差异。十处故意破坏有九处被新测试检出，剩下的缺素材检查在副本里拿走守卫素材手动验证。两份测试由没有参与实现的子代理编写，代码由另一名子代理审查。
+- 遗留　地图里还不能放梯子，ladder 出口走不出去，由 ED13 接入。每个房间只能有一个出口，只能一路向前，由 ED11 接入。属性上限和重复字段只在导出时检查，手改导出文件时游戏不查。游戏不核对索引的 digest，留给 ED05。没有测真人手感，样例中先开枪的玩家不会遇到还击。未测 Windows 和 macOS。截图和比较脚本未提交。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　审核合并 claude/ed03-loader-179798361212506。随后按 list 核对队列，主线领取 ED04，先读 tools/level/README.md 和 tools/level/EXPORT.md 的“交给 ED04 和 ED05”。ED07 可由其他代号并行。

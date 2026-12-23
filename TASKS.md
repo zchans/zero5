@@ -45,7 +45,7 @@
 | EXT01 | P2 | 已完成 | Claude | 抽取可复用分区配置 | scripts/runtime/factory_map.gd、scripts/repair_lab.gd、scripts/runtime/factory_passage.gd [任务书](tasks/EDITOR.md#ext01) | QA01、QA02、QA03 | 新增最小测试区无需修改通用流程，原路线仍通过 | 大 | 2026-12-22T21:59:37Z |
 | ED01 | P2 | 已完成 | Claude | 定义可编辑对象及坐标规范 | ../tools/level/catalog.json、../levels/demo.tmj [任务书](tasks/EDITOR.md#ed01) | ED00、EXT01、LV03、LV01、LV02、AI03、AN03 | 原创两屏地图和类型表能表达出生、地形、踏板、守卫及出口，列出未支持对象 | 中 | 2026-12-22T22:24:48Z |
 | ED02 | P2 | 已完成 | Claude | Tiled 导出与格式验证 | ../tools/level/export.py、../tools/level/validate.py [任务书](tasks/EDITOR.md#ed02) | ED01 | 两次导出一致，坐标往返无偏移，重复 ID、坏引用和未知版本报错定位 | 中 | 2026-12-22T23:14:14Z |
-| ED03 | P2 | 进行中 | Claude | Godot 加载可玩样例 | scripts/runtime/level_loader.gd、scripts/runtime/level_builder.gd [任务书](tasks/EDITOR.md#ed03) | ED02 | 只改地图再导出就能改变地形与刷怪点，进场、死亡重试和抵达出口通过 | 中 | — |
+| ED03 | P2 | 已完成 | Claude | Godot 加载可玩样例 | scripts/runtime/level_loader.gd、scripts/runtime/level_builder.gd [任务书](tasks/EDITOR.md#ed03) | ED02 | 只改地图再导出就能改变地形与刷怪点，进场、死亡重试和抵达出口通过 | 中 | 2026-12-23T00:14:16Z |
 | ED04 | P2 | 待领取 | — | 人工布局与刷怪工具 | ../tools/tiled/author.js、../tools/tiled/main.js [任务书](tasks/EDITOR.md#ed04) | ED02 | 拖放、吸附、复制、锁定和撤销可用，重开地图保留脚点与独立 ID | 中 | — |
 | ED05 | P2 | 待领取 | — | 从选区试玩并返回 | ../tools/tiled/play.js、../tools/level/play.py、editor/play_stage.gd [任务书](tasks/EDITOR.md#ed05) | ED03、ED04 | 未保存改动可从指定入口试玩，返回保留选区和撤销栈，正式存档不变 | 中 | — |
 | ED06 | P2 | 待领取 | — | 关卡检查与画面标记 | scripts/runtime/layout_checks.gd、tests/factory_density.gd、../tools/tiled/diagnostics.js [任务书](tasks/EDITOR.md#ed06) | ED03、ED04 | 下移、遮挡和同屏堆怪能定位，分层不误报，盲跳显示缺口或待实测 | 中 | — |
