@@ -45,7 +45,7 @@
           "kind": "exit",
           "name": "下地窖",
           "at": [520, 288],
-          "properties": {"gate": "style", "style": "ladder", "target": "cellar.start"}
+          "properties": {"style": "ladder", "target": "cellar.start"}
         },
         {
           "id": "yard.guard-a10",

@@ -301,8 +301,12 @@ static func ladders(world: Node2D) -> Array[Dictionary]:
 
 # Whether one can get hold of a ladder from this ground: walking by, jumping up to its
 # foot, or climbing down from its top.
-static func can_climb(ground: Dictionary, ladder: Dictionary) -> bool:
-	return ladder.x > ground.from - 8 and ladder.x < ground.to + 8 and ground.y >= ladder.top and ground.y - BODY - JUMP <= ladder.foot
+static func can_climb(space: PhysicsDirectSpaceState2D, ground: Dictionary, ladder: Dictionary) -> bool:
+	if ladder.x <= ground.from - 8 or ladder.x >= ground.to + 8 or ground.y < ladder.top or ground.y - BODY - JUMP > ladder.foot: return false
+	if ground.y <= ladder.foot: return true
+	# Up to where the middle of the body is at the foot of the ladder.
+	return [0, -7, 7].any(func(side: int) -> bool:
+		return has_room(space, Rect2(ladder.x + side - 7.4, ladder.foot - BODY, 14.8, ground.y - ladder.foot + BODY - 0.1)))
 
 # All ground of a room: {"y", "from", "to"} and the `solid` pieces of it, from x to x.
 # Between those it is a step that one can drop through.
@@ -368,7 +372,7 @@ static func ways(world: Node2D, size: Vector2i, player: FeelPlayer, start: Vecto
 		var level: Dictionary = ground[here]
 		var tries := _tries(space, body, level)
 		for ladder in climbs:
-			if can_climb(level, ladder): tries.append_array(_climbs(space, body, ladder))
+			if can_climb(space, level, ladder): tries.append_array(_climbs(space, body, ladder))
 		for attempt: Array in tries:
 			var land := flight(player, attempt[1], attempt[2], size.y)
 			var there: int = under.call(land + foot) if land.is_finite() else here

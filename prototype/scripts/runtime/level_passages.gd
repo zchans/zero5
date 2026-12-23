@@ -18,8 +18,8 @@ const DOOR_FRONT := 38
 # How far from the left edge one arrives through a door. The leaf pushes out who starts
 # closer, and the player walks in from the edge while the view moves on.
 const DOOR_ROOM := Vector2i(24, 120)
-# A ladder has to end this close to the top of the room, to count as the way out.
-const LADDER_TOP := 36
+# A ladder has to end above this, for the feet of who climbs it to come to the way out.
+const LADDER_TOP := 52
 
 # What does not fit together: "why", "level" (as in tools/level/CHECKS.md), "room",
 # "objects", "at" if it has a place, a `title` and `more` for people.
@@ -86,7 +86,7 @@ func _all() -> Array:
 # Whether nobody can leave through this exit because there is nothing to climb.
 static func lacks_ladder(way: Dictionary, zone: Zone) -> bool:
 	if way.kind != Zone.Exit.LADDER: return false
-	for y in LADDER_TOP / Zone.CELL + 1:
+	for y in ceili(float(LADDER_TOP) / Zone.CELL):
 		for x in zone.cells[y].length():
 			if zone.cells[y][x] == "H" and absf((x + 0.5) * Zone.CELL - way.at.x) < Passage.REACH: return false
 	return true
@@ -97,10 +97,12 @@ func _look(whole: bool) -> void:
 	for i in size():
 		for way: Dictionary in _ways[i]:
 			if lacks_ladder(way, zone(i)): _fault("ladder", "fail", i, [way.id], way.at, "出口没有梯子",
-				"要爬梯子离开。梯子在出口左右 %d px 以内，顶端离房间上边最多 %d px" % [Passage.REACH, LADDER_TOP / Zone.CELL * Zone.CELL])
+				"要爬梯子离开。梯子在出口左右 %d px 以内，顶端离房间上边最多 %d px" % [Passage.REACH, (LADDER_TOP - 1) / Zone.CELL * Zone.CELL])
 		_overlaps(i)
+		var known := []
 		for way: Dictionary in arrivals(i):
-			if not Passage.is_door(way.kind): continue
+			if not Passage.is_door(way.kind) or way.target in known: continue
+			known.append(way.target)
 			var x := int(way.arrives.x)
 			if x < DOOR_ROOM.x: _fault("near", "note", i, [way.target], way.arrives, "离左边太近",
 				"从门进来的出生点离左边至少 %d px，现在是 %d，重试时会被门推开" % [DOOR_ROOM.x, x])

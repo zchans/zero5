@@ -229,7 +229,7 @@ def about_exit(finding, _names, _rooms):
 
 def about_link(finding, names, _rooms):
     more = finding["more"]
-    for full in finding["objects"]:  # what people call it, instead of the id
+    for full in sorted(names, key=len, reverse=True):  # what people call it, instead of the id
         more = more.replace(full, names[full])
     return finding["title"], [("说明", more)]
 

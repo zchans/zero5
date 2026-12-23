@@ -84,7 +84,7 @@ class CatalogTest(unittest.TestCase):
         kinds = data["kinds"]
         self.assertEqual([kinds[k]["runtime"]["offset"] for k in ("player_start", "guard", "pad", "exit")],
                          [[0, -15], [0, 0], [0, 3], [0, 0]])
-        for line in ("player.position = here.spawn-Vector2(0,15)\n", "guard.position = spec.at\n",
+        for line in ("player.position = came.arrives-Vector2(0,15)\n", "guard.position = spec.at\n",
                      "pad.position = Vector2(spec[0],spec[1]+3)\n"):
             self.assertIn(line, lab)
         pad = (ROOT / "prototype/scripts/one_way_platform.gd").read_text(encoding="utf-8")

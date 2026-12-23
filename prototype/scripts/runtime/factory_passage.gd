@@ -120,7 +120,8 @@ func touch_x() -> float:
 static func mouth(out: Dictionary, zone_width: int) -> Rect2:
 	if is_door(out.kind): return Rect2(zone_width - HOUSING - 8.5, out.at.y - 48, HOUSING + 8.5, 54)
 	if out.kind == Kind.LADDER: return Rect2(out.at.x - REACH, 0, REACH * 2, 52)
-	return Rect2(out.at - Vector2(REACH, 6), Vector2(REACH * 2, 12))
+	var tall := 24 if out.kind == Kind.DROP else 6
+	return Rect2(out.at - Vector2(REACH, tall), Vector2(REACH * 2, tall * 2))
 
 func update_gate(feet: Vector2, sealed: bool) -> void:
 	if arrival > 0:

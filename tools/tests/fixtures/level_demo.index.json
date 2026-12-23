@@ -2,7 +2,7 @@
   "format": "zero5-level-index",
   "schema_version": 1,
   "level": "demo",
-  "digest": "sha256:c89f53384dc7c401e5a1fe328f3cd7e73bfb1ad61e4da6e969efa8f6b528e894",
+  "digest": "sha256:c44e33060cf92f05d46d2dad15125dca240b52862a09c96fd0c2df58e38f852a",
   "source": "levels/demo.tmj",
   "rooms": {"intro": {"layer_id": 1, "canvas": [96, 64], "pointer": "/layers/0", "terrain_layer_id": 2}},
   "objects": {

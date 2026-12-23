@@ -16,6 +16,8 @@ const KINDS := {
 	"pad": {},
 	"exit": {"style": Passages.STYLES, "target": [TYPE_STRING, ""], "gate": Passages.GATES},
 }
+# What files from before a property was added do not have.
+const ADDED := {"gate": "style"}
 const PAD_HEIGHT := 6
 
 var source: String
@@ -87,7 +89,9 @@ func _object(item: Dictionary) -> void:
 # Reports what is missing, unknown or of the wrong type. Numbers become what the zone expects.
 func _properties(values: Dictionary, specs: Dictionary, place: String) -> void:
 	for key: String in specs:
-		if not values.has(key): problems.append(_say(place, "缺少属性 %s" % key))
+		if values.has(key): continue
+		if ADDED.has(key): values[key] = ADDED[key]
+		else: problems.append(_say(place, "缺少属性 %s" % key))
 	for key: String in values:
 		var shown := Loader.shown(values[key])
 		if not specs.has(key):

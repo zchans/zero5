@@ -578,7 +578,7 @@ func _tips() -> Array[String]:
 	for wording: String in route.zone(zone).hint(player.position, layer):
 		tips.append(wording.format(keys))
 	if tips: return tips
-	if passages.any(_locked): return ["击破守卫解锁"]
+	if passages.any(func(out: Passage) -> bool: return out.way.get("gate", "style") == "style" and _locked(out)): return ["击破守卫解锁"]
 	return ["向右前进"]
 
 func _title() -> String:

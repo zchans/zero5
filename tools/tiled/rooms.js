@@ -14,7 +14,7 @@ zero5.push(function (z5) {
     const ESCAPE = 16777216;
     const DOORS = ["shutter", "lock", "boss"];  // they hang in the right edge, and lead in at the left one
     // As in factory_passage.gd and level_passages.gd; test_tiled_rooms.py compares them.
-    const REACH = 16, DOOR_WIDTH = 24.5, DOOR_ROOM = [24, 120];
+    const REACH = 16, DOOR_WIDTH = 24.5, DOOR_ROOM = [24, 120], LADDER_TOP = 52;
     const CHEST = 16;         // where lines end, above the feet
     const STATES = {
         open: { color: 0x4dffb8, text: "" },
@@ -41,7 +41,9 @@ zero5.push(function (z5) {
     function mouth(exit) {
         const [width] = size(z5.roomOf(exit.layer)), style = z5.value(exit, "style");
         if (DOORS.includes(style)) return [width - DOOR_WIDTH, exit.y - 48, DOOR_WIDTH, 54];
-        return style === "ladder" ? [exit.x - REACH, 0, 2 * REACH, 52] : [exit.x - REACH, exit.y - 6, 2 * REACH, 12];
+        if (style === "ladder") return [exit.x - REACH, 0, 2 * REACH, LADDER_TOP];
+        const tall = style === "drop" ? 24 : 6;
+        return [exit.x - REACH, exit.y - tall, 2 * REACH, 2 * tall];
     }
 
     // Rooms and ways as the game numbers them: found from the start, exits by their id.
@@ -75,7 +77,7 @@ zero5.push(function (z5) {
             for (const { to } of here.ways) if (to && !order.includes(to.here)) order.push(to.here);
         }
         rooms.sort((a, b) => (a.number || Infinity) - (b.number || Infinity) || (a.id < b.id ? -1 : 1));
-        return { rooms, faults: start ? look(rooms, order, map.property("start")) : [] };
+        return { rooms, faults: look(rooms, order, map.property("start")) };
     }
 
     // The rooms that one gets to from these; `next` gives those behind one.
@@ -90,13 +92,34 @@ zero5.push(function (z5) {
         return found;
     }
 
-    // What does not fit together, see _look_at_all in level_passages.gd.
+    function lacksLadder(way) {
+        const layer = z5.layer(way.here.room, "terrain");
+        for (let y = 0; layer && y * CELL < LADDER_TOP; y++)
+            for (let x = Math.floor((way.exit.x - REACH) / CELL); x * CELL < way.exit.x + REACH; x++) {
+                const tile = Math.abs((x + 0.5) * CELL - way.exit.x) < REACH && layer.tileAt(x, y);
+                if (tile && tile.className === "ladder") return false;
+            }
+        return true;
+    }
+
+    // What does not fit together, the same as `faults` in level_passages.gd. Only the game
+    // cannot open a map with a broken one.
     function look(rooms, order, start) {
         const faults = [];
         const fault = (why, text, here, ways = [], object = null) =>
             faults.push({ why, text, room: here ? here.id : "", ids: object ? [z5.fullId(object)] : ways.map(way => way.id) });
         const ways = [].concat(...rooms.map(here => here.ways)), played = [].concat(...order.map(here => here.ways));
         for (const way of ways) if (way.state === "broken") fault("broken", way.id + " 通往的 " + way.target + " 不存在", way.here, [way]);
+        if (!order.length) {
+            fault("start", "还没有关卡起点，在关卡面板（F8）里选一个，才看得出房间的先后", null);
+            return faults;
+        }
+        for (const way of played) if (way.style === "ladder" && lacksLadder(way)) fault("ladder", way.id + " 没有梯子可以爬", way.here, [way]);
+        for (const here of order) for (const spawn of here.spawns) {
+            if (!played.some(way => way.to && way.to.object === spawn && DOORS.includes(way.style))) continue;
+            const far = spawn.x > DOOR_ROOM[1];
+            if (far || spawn.x < DOOR_ROOM[0]) fault(far ? "far" : "near", z5.fullId(spawn) + " 离门太" + (far ? "远" : "近") + "，横坐标要在 " + DOOR_ROOM.join("～") + " 之间", here, [], spawn);
+        }
         for (const here of rooms) if (!here.number) fault("unreachable", "没有出口通到" + here.room.name, here);
         const out = here => here.ways.filter(way => way.to && !way.shut).map(way => way.to.here);
         const entered = reach([order[0]], out);
@@ -118,7 +141,7 @@ zero5.push(function (z5) {
             const home = reach(ends.map(way => way.here), here => entered.filter(from => out(from).includes(here)));
             for (const here of entered) if (!home.includes(here)) fault("stuck", "进了" + here.room.name + "就到不了终点", here);
         }
-        const used = ways.map(way => way.target).concat(start);
+        const used = played.map(way => way.target).concat(start);
         for (const here of order) for (const spawn of here.spawns)
             if (!used.includes(z5.fullId(spawn))) fault("unused", "没有出口通到出生点 " + z5.fullId(spawn), here, [], spawn);
         return faults;
@@ -462,7 +485,6 @@ zero5.push(function (z5) {
             row();
         }
         if (faults.length > WRONG) label("另有 " + (faults.length - WRONG) + " 处");
-        if (!z5.find(map, map.property("start"))) label("还没有关卡起点，在关卡面板（F8）里选一个，才看得出房间的先后");
         dialog.addSeparator("房间和出口");
         row();
         const pages = Math.ceil(rooms.length / PAGE);

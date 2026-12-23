@@ -88,8 +88,11 @@ func _check_room(index: int) -> void:
 	# Once from every place where one can come in.
 	var routes := []
 	var from := []
+	var doors := []
 	for way: Dictionary in route.arrivals(index):
-		if Passage.is_door(way.kind): _walk_in(way)
+		if Passage.is_door(way.kind) and way.arrives not in doors:
+			doors.append(way.arrives)
+			_walk_in(way)
 		if way.arrives in from: continue
 		from.append(way.arrives)
 		routes.append(Checks.ways(world, map.size, player, way.arrives - Vector2(0, 15), func(center: Vector2) -> Vector2i:
@@ -101,7 +104,7 @@ func _check_room(index: int) -> void:
 # A player who comes through a door walks from the left edge to the spawn.
 func _walk_in(way: Dictionary) -> void:
 	var path := Rect2(0, way.arrives.y - 30, way.arrives.x, 30)
-	if way.arrives.x < 1 or Checks.has_room(world.get_world_2d().direct_space_state, path.grow_side(SIDE_LEFT, -Passage.HOUSING).grow(-0.1)): return
+	if way.arrives.x <= Passage.HOUSING + 1 or Checks.has_room(world.get_world_2d().direct_space_state, path.grow_side(SIDE_LEFT, -Passage.HOUSING).grow(-0.1)): return
 	_found("link", "risk", [way.target], way.arrives, {"why": "walled", "title": "门开在墙里", "more": "从门进来要从房间左边走到这里，中间有地形",
 		"marks": [_mark("bad", path)]})
 
@@ -241,6 +244,7 @@ static func _missing(measured: Dictionary) -> Dictionary:
 
 # An exit that running, jumping, dashing and ladders do not lead to, from any way in.
 func _exit(here: Zone, way: Dictionary, routes: Array) -> void:
+	var space := world.get_world_2d().direct_space_state
 	var known: Array[Dictionary] = []  # the ground that one gets to
 	for ways: Array in routes: known.append_array(ways.map(func(other: Dictionary) -> Dictionary: return other.ground))
 	# Where one stands to leave, see reached() of factory_passage.gd.
@@ -249,7 +253,7 @@ func _exit(here: Zone, way: Dictionary, routes: Array) -> void:
 	if way.kind in [Zone.Exit.LADDER, Zone.Exit.DROP]:
 		var ladders := Checks.ladders(world).filter(func(ladder: Dictionary) -> bool:
 			return absf(ladder.x - way.at.x) < Passage.REACH and (ladder.top < 52 if way.kind == Zone.Exit.LADDER else ladder.top < way.at.y + 24 and ladder.foot > way.at.y - 24))
-		if known.any(func(ground: Dictionary) -> bool: return ladders.any(func(ladder: Dictionary) -> bool: return Checks.can_climb(ground, ladder))): return
+		if known.any(func(ground: Dictionary) -> bool: return ladders.any(func(ladder: Dictionary) -> bool: return Checks.can_climb(space, ground, ladder))): return
 		if way.kind == Zone.Exit.LADDER:
 			if ladders and known: _found("exit", "risk", [way.id], way.at, {"why": "climb",
 				"marks": [_mark("bad", Rect2(ladders[0].x - 8, ladders[0].top, 16, ladders[0].foot - ladders[0].top))]})

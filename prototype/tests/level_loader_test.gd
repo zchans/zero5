@@ -121,7 +121,8 @@ func _demo_data() -> void:
 	_check(zone.size == Vector2i(480, 160), "demo size %s" % zone.size)
 	_check(zone.spawn == Vector2(40, 144), "demo spawn %s" % zone.spawn)
 	var ways: Array = built.route.ways(0)
-	_check(ways.size() == 1 and ways[0].id == "intro.exit" and ways[0].at == Vector2(464, 80) and ways[0].kind == Zone.Exit.HALL and ways[0].to < 0,
+	_check(ways.size() == 1 and ways[0].id == "intro.exit" and ways[0].at == Vector2(464, 80) and ways[0].kind == Zone.Exit.HALL and ways[0].to < 0
+			and ways[0].gate == "style",
 			"demo exit %s" % [ways])
 	_check(zone.pads.size() == 1 and Vector3(zone.pads[0][0], zone.pads[0][1], zone.pads[0][2]) == Vector3(240, 112, 40),
 			"demo pads %s" % [zone.pads])
@@ -393,7 +394,6 @@ func _errors() -> void:
 	_case("target unknown", {re + "properties/target": "intro.nope"}, exit, ["intro.nope"])
 	_case("target is a guard", {re + "properties/target": "intro.guard-a"}, exit, ["intro.guard-a"])
 	_case("gate", {re + "properties/gate": "maybe"}, exit, ["gate", "maybe", "open", "shut"])
-	_case("no gate", {re + "properties/gate": gone}, exit, ["gate"])
 	_case("terrain kind", {"rooms/0/terrain/0/kind": "lava"}, room, ["lava"])
 	_case("object kind", {ra + "kind": "bat"}, a, ["bat"])
 	_case("level property", {"properties/gravity": 1}, top, ["gravity"])

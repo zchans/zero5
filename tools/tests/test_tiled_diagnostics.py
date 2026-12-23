@@ -115,7 +115,7 @@ then("height", () => [dialogs[0].geometry.height]);
 clickOn("in_first_room", e => e.room === "intro" && e.objects.length === 1);
 clickOn("several", e => e.objects.length > 1);
 clickOn("offset_room", e => e.room === "b" && e.objects.length === 1);
-clickOn("no_object", e => !e.objects.length);
+clickOn("no_object", e => !e.objects.length && e.at);
 then("other_map_marks", () => [z.marks(demo(), z.rooms(tiled.activeAsset)[0]), b.offset.x + b.offset.y > 0]);
 
 // --- what makes the findings stale ---
