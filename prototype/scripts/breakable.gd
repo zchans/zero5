@@ -27,10 +27,11 @@ func take_damage(amount: int, _source: Vector2, _kind: String = "saber") -> void
 		_spawn_drop.call_deferred()
 
 func _spawn_drop() -> void:
-	var pickup := SupplyPickup.new()
-	pickup.position = position
-	pickup.amount = drop_health
-	get_parent().add_child(pickup)
+	if drop_health > 0:
+		var pickup := SupplyPickup.new()
+		pickup.position = position
+		pickup.amount = drop_health
+		get_parent().add_child(pickup)
 	queue_free()
 
 func _draw() -> void:

@@ -276,16 +276,30 @@ func _registry(offsets: Dictionary) -> void:
 		var object := {"id": "a.thing", "kind": kind, "name": "物", "at": [96, 144], "properties": _defaults(spec.properties)}
 		if spec.shape == "rectangle": object.size = _ints([spec.get("min_width", 16), spec.get("height", 16)])
 		var variants := {"defaults": object.properties}
+		var ref_extras := {}
 		for key: String in spec.properties:
 			var property: Dictionary = spec.properties[key]
 			var values: Variant = property.get("values", [])
 			if values is String: values = reg.templates.keys().filter(func(t): return reg.templates[t].kind == kind)
 			if property.has("min"): values = [property.min, property.max]
-			if property.has("ref"): values = ["", "b.start"]
+			if property.get("type") == "bool": values = [false, true]
+			if property.has("ref"):
+				if property.ref == "player_start":
+					values = ["", "b.start"]
+				else:
+					var target_spec: Dictionary = reg.kinds[property.ref]
+					var target_obj := {"id": "a.ref-target", "kind": property.ref, "name": "目标", "at": [48, 128], "properties": _defaults(target_spec.properties)}
+					if target_spec.shape == "rectangle":
+						target_obj.size = _ints([target_spec.get("min_width", 16), target_spec.get("height", 16)])
+					ref_extras[key] = target_obj
+					values = ["", "a.ref-target"]
 			for value in values: variants["%s=%s" % [key, value]] = object.properties.merged({key: _ints(value)}, true)
 		for label: String in variants:
 			var level: Dictionary = base.duplicate(true)
 			level.rooms.append(other.duplicate(true))
+			for extra_key: String in ref_extras:
+				if label.begins_with(extra_key + "=") and variants[label][extra_key] != "":
+					level.rooms[0].objects.append(ref_extras[extra_key].duplicate(true))
 			object.properties = variants[label]
 			level.rooms[0].objects.append(object.duplicate(true))
 			_usable(_load(JSON.stringify(level)).built, "%s %s" % [kind, label])

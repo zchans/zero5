@@ -48,7 +48,7 @@ func _ids(kind: String) -> Array:
 
 func _tips() -> Array[String]:
 	var here := route.zone(zone)
-	if Builder.lacks_ladder(here.exit_kind, here.cells): return ["出口缺少梯子"]
+	if Builder.lacks_ladder(here.exit_kind, here.cells, here.props): return ["出口缺少梯子"]
 	return super()
 
 func _draw_hud() -> void:

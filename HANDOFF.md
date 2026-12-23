@@ -1,17 +1,16 @@
 # 当前开发交接
 
-## 2026-12-23T19:22:26Z | ED10 | Claude | 已完成
+## 2026-12-23T20:27:37Z | ED13 | Gemini | 已完成
 
-**关卡编辑器第一版通过验收，可以用了。** 从[搭关卡说明](tools/tiled/README.md)开始，经过见[首版验收记录](tools/level/ACCEPTANCE.md)。改动来自 `claude/ed10-first-version-179803022927200` 的 `ec2c7ac`，按用户授权直接压缩合入 main，基线 `fd9ad38`，未经 Codex 审核。
+**机关、危险区与道具模块已完成并通过回归（分支 `agent/Gemini-ED13-9fad53f5`，待主 Agent 审核合入 main）。** 映射规则见[机关与道具说明](tools/level/PROPS.md)，原创双房样例见 [levels/props_lab.tmj](levels/props_lab.tmj)。
 
-- **怎么验的**　两位没参与开发的 AI 操作者只看说明，在真实 Tiled 里从空白搭出两屏关卡并通关。一位用真实 AI 调怪，另一位全程不用 AI。
-- **五步都走通**　搭路线、框守卫提要求、两案同键对照、按失败帧再调、只采纳一部分。撤销和存盘重开后文件逐字节一致，选区外没有变化。
-- **改掉的错误**　站在踏板下会误报没有射击位置，守卫叠在一起没有提醒，换页时按钮挪位。改完后其中一位又重走了一遍。
-- **样例**　`levels/outpost.tmj` 是验收时搭的。改了它或角色手感，要按验收记录里的办法重录回放。
-- **验证**　548 项单元测试、47 项冒烟、57 项基础测试和双包检查通过。把程序改坏 70 处，全部抓到。独立审查提出的 5 条都已改。
-- **还要人确认**　真人手感和难度，普通桌面上面板的摆放，Windows 和 macOS。
-- **额度**　未知，按不足处理，推送核验后暂停。
-- **下一步**　可领取 ED11、ED13、ED15 或 ED17。REF01 仍由 Antigravity 进行。
+- **开始时间**　2026-12-23T19:47:31Z
+- **基线**　`agent/Gemini-ED13-9fad53f5`（领取提交 `9fad53f553fe82bca5ca9a8ae849c4844280659a`）
+- **改动**　通过 [props.json](tools/level/modules/props.json) 新增 5 种地形（`ladder`、`belt_left`、`belt_right`、`spikes`、`pit`，配 [props.tsj](levels/props.tsj)/[props.png](levels/props.png)）与 10 种交互对象（`ladder`、`conveyor`、`moving_platform`、`hazard_area`、`pickup`、`breakable`、`polarity_switch`、`polarity_anchor`、`terminal`、`checkpoint`），运行时由 [level_props.gd](prototype/scripts/runtime/level_props.gd) 承载，Tiled 扩展见 [props.js](tools/tiled/props.js)。`ELEMENTS.md` 可编辑项增至 34 项。检查点与持久拾取/破箱/极性状态写入隔离存档 `user://level_props/`，绝不修改正式 `user://checkpoint.json`；未过检查点重试回滚临时拾取，切区清空上区状态。
+- **验证**　`level_props_test.gd` 四档帧率（30/60/120/144 FPS）均 64 项检查 0 失败且 `trace=707548432` 一致；`level_loader_test.gd` 632/632；`factory_new_zone_test.gd` 四档 368/368（`trace=357617316`）；`cloud_smoke.sh` 全部通过；隔离 `XDG_DATA_HOME` 运行 `run_foundation_tests.sh` 58 passed, 0 failed；`build_playtest.sh check` 双包及三反例通过；`test_level_props.py` 4/4（含 Node.js 沙箱测 `props.js`）与 `test_level_catalog.py` 10/10 通过。全套 `tools/tests` 324 项中 321 项通过，3 项 `test_level_assistant.Stopping` 在本机 Python 3.12.16 报既有 `flush of closed file`（与 ED13 无关）。
+- **遗留**　本机无 Tiled 1.12.x，真 Tiled 桌面交互与面板排布待实机复测；旧场景专属硬编码危险/灯塔仍标待接入。
+- **额度**　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- **下一步**　主 Agent 核验并整合 `agent/Gemini-ED13-9fad53f5` 后，可按队列继续 ED15、ED17，或在 ED11 合入后接 ED14。ED11（Claude）、REF01（Antigravity）与主线 AS01（Codex）仍在进行。
 
 ## GitHub 进度
 

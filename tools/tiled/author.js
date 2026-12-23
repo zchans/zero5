@@ -11,7 +11,7 @@ zero5.push(function (z5) {
     const COPY_BY = 32;
     const LAYER_COLORS = { objects: "#ffd23f", links: "#4dffb8" };
     const SURFACES = ["solid"];  // terrain to stand on; pads are the other surface
-    const UNITS = { px: " px", tick: " 帧" };
+    const UNITS = { px: " px", tick: " 帧", px_s: " px/s", hp: " 点" };
     const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
     const KEYS = { left: 16777234, up: 16777235, right: 16777236, down: 16777237, escape: 16777216 };
     const SHIFT = 33554432, CTRL = 67108864;
@@ -74,22 +74,23 @@ zero5.push(function (z5) {
     }
 
     // Where an object of this kind goes for a wanted place. `fine` is per pixel, off the ground.
-    function snap(room, kind, x, y, width, skip, fine) {
+    function snap(room, kind, x, y, width, skip, fine, height) {
         const step = fine ? 1 : settings.step;
         const point = kind.shape === "point";
         const last = (size, own) => Math.floor((size - (point ? 1 : own)) / step) * step;
         const at = { x: clamp(Math.round(x / step) * step, 0, last(room.property("width"), width)), grounded: false };
         const top = point && kind.anchor === "feet" && settings.ground && !fine ? ground(room, at.x, y, skip) : null;
         at.grounded = top !== null;
-        at.y = at.grounded ? top : clamp(Math.round(y / step) * step, 0, last(room.property("height"), kind.height));
+        at.y = at.grounded ? top : clamp(Math.round(y / step) * step, 0, last(room.property("height"), height || kind.height || CELL));
         return at;
     }
 
     // Outline of an object at a place, relative to the room.
-    function box(kind, at, width) {
-        if (kind.shape !== "point") return [at.x, at.y, width, kind.height || CELL];
+    function box(kind, at, width, height) {
+        if (kind.shape !== "point") return [at.x, at.y, width, kind.height || height || CELL];
         const [w, h] = kind.preview.box || [CELL, 2 * CELL];
-        return [Math.round(at.x - w / 2), at.y - h, w, h];
+        const top = kind.anchor === "center" ? Math.round(at.y - h / 2) : at.y - h;
+        return [Math.round(at.x - w / 2), top, w, h];
     }
 
     function objectAt(room, x, y) {
@@ -97,7 +98,7 @@ zero5.push(function (z5) {
         for (const object of z5.objects(room)) {
             const kind = z5.kind(object);
             if (!kind) continue;
-            const [left, top, w, h] = box(kind, object, object.width);
+            const [left, top, w, h] = box(kind, object, object.width, object.height);
             const far = Math.hypot(x - left - w / 2, y - top - h / 2);
             if (x < left - 3 || x > left + w + 3 || y < top - 3 || y > top + h + 3 || far >= nearest) continue;
             best = object;
@@ -437,10 +438,10 @@ zero5.push(function (z5) {
             fill(x, y, 1, h, color);
             fill(x + w - 1, y, 1, h, color);
         };
-        const mark = (kind, at, w, range, strong) => {
+        const mark = (kind, at, w, range, strong, h) => {
             const rgb = parseInt(kind.preview.color.slice(1), 16);
             const alpha = a => (a * 0x1000000 + rgb) >>> 0;
-            const [x, y, bw, bh] = box(kind, at, w);
+            const [x, y, bw, bh] = box(kind, at, w, h);
             if (range) {
                 fill(at.x - range, at.y - 2, 2 * range, 2, alpha(strong ? 255 : 210));
                 for (const side of [-1, 1]) fill(at.x + side * range - 1, at.y - 8, 2, 8, alpha(strong ? 255 : 210));
@@ -452,7 +453,7 @@ zero5.push(function (z5) {
         const chosen = map.selectedObjects.map(object => object.id);
         for (const object of z5.objects(room)) {
             const kind = z5.kind(object);
-            if (kind) mark(kind, object, object.width, kind.preview.range ? z5.value(object, kind.preview.range) : 0, chosen.includes(object.id));
+            if (kind) mark(kind, object, object.width, kind.preview.range ? z5.value(object, kind.preview.range) : 0, chosen.includes(object.id), object.height);
         }
         for (const [x, y, w, h, color, strength] of marks) {
             fill(x, y, w, h, (strength * 0x1000000 + color) >>> 0);
@@ -463,7 +464,7 @@ zero5.push(function (z5) {
             const area = ghost.cells.map(cell => cell * CELL);
             fill(...area, ghost.erase ? 0x80ff5a4f : 0x80a8c4e8);
             frame(...area, 0xffffffff);
-        } else if (ghost) mark(kinds()[ghost.kind], ghost, ghost.width, ghost.range, true);
+        } else if (ghost) mark(kinds()[ghost.kind], ghost, ghost.width, ghost.range, true, ghost.height);
 
         const tiles = new Tileset("zero5-overlay");
         tiles.setTileSize(W, H);
@@ -674,7 +675,7 @@ zero5.push(function (z5) {
         const chosen = map.selectedObjects.map(object => object.id);
         return JSON.stringify([map.fileName, map.properties(), chosen, room && [room.id, room.name, room.properties(), room.locked],
             room && room.layers.map(layer => layer.locked),
-            room && z5.objects(room).map(o => [o.id, o.name, o.className, o.x, o.y, o.width, o.properties()])]);
+            room && z5.objects(room).map(o => [o.id, o.name, o.className, o.x, o.y, o.width, o.height, o.properties()])]);
     }
 
     function problems(map) {
@@ -688,14 +689,14 @@ zero5.push(function (z5) {
         const count = wrong.rooms.length + wrong.objects.length;
         if (count) found.push(count + " 个房间或对象的编号重复或缺失");
         if (wrong.between.length) found.push(wrong.between.length + " 个对象的坐标不是整数");
-        const missing = (id, where) => {
+        const missing = (id, where, expectedKind) => {
             const target = id && z5.find(map, id);
-            if (id && !(target && target.className === "player_start")) found.push(where + " 指向的 " + id + " 不存在");
+            if (id && !(target && target.className === (expectedKind || "player_start"))) found.push(where + " 指向的 " + id + " 不存在");
         };
         if (!z5.rooms(map).some(room => z5.objects(room).some(object => object.className === "player_start")))
             found.push("还没有出生点，摆一个就会成为关卡起点");
         else if (!map.property("start")) found.push("还没有选关卡起点");
-        else missing(map.property("start"), "关卡起点");
+        else missing(map.property("start"), "关卡起点", "player_start");
         for (const room of z5.rooms(map))
             for (const object of z5.objects(room)) {
                 const kind = z5.kind(object);
@@ -703,7 +704,7 @@ zero5.push(function (z5) {
                     || object.y > room.property("height") - Math.max(1, object.height))) found.push(z5.fullId(object) + " 在房间外");
                 if (!kind) found.push(room.name + " 里有没登记的对象 " + (object.name || object.className || "（无名）"));
                 for (const key in kind ? kind.properties : {})
-                    if (kind.properties[key].ref) missing(z5.value(object, key), z5.fullId(object));
+                    if (kind.properties[key].ref) missing(z5.value(object, key), z5.fullId(object), kind.properties[key].ref);
             }
         return found;
     }
@@ -857,7 +858,8 @@ zero5.push(function (z5) {
             const most = {
                 x: () => room.property("width") - Math.max(1, object.width),
                 y: () => room.property("height") - Math.max(1, object.height),
-                width: () => room.property("width") - object.x
+                width: () => room.property("width") - object.x,
+                height: () => room.property("height") - object.y
             };
             const fields = {};
             const field = (label, key, low) => {
@@ -869,8 +871,9 @@ zero5.push(function (z5) {
                 widgets.push(fields[key]);
             };
             field("横坐标", "x", 0);
-            field(kind.anchor === "feet" ? "脚底高度" : "台面高度", "y", 0);
+            field(kind.anchor === "feet" ? "脚底高度" : kind.anchor === "center" ? "中心高度" : "顶边高度", "y", 0);
             if (kind.shape !== "point") field("宽", "width", kind.min_width || 1);
+            if (kind.shape !== "point" && !kind.height) field("高", "height", 1);
             for (const key in kind.properties) widgets.push(input(map, object, key, kind.properties[key]));
             for (const widget of widgets) widget.enabled = !z5.locked(object.layer);
         }

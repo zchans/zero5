@@ -63,6 +63,7 @@
 | [assistant.js](assistant.js) | 把选区和要求发给 AI，收下说明和方案 |
 | [review.js](review.js) | 比较 AI 的方案，画出改动前后，按组采纳 |
 | [apply.js](apply.js) | 把采纳的改动作为一步操作放进地图 |
+| [props.js](props.js) | 机关与道具的画布预览、图块集挂接、开关配对与总览检查（F6） |
 | [zero5.tiled-project](../../zero5.tiled-project) | 扩展位置，以及各类对象在画布上的颜色 |
 
 新功能放进本目录自己的 `.js` 文件，尽量不改上面几个。Tiled 按文件名顺序载入，各文件只共享 `var` 全局量，所以开头固定写成这样，排在 `main.js` 前后都可以。

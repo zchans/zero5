@@ -195,6 +195,7 @@ func _field_specs() -> Array:
 		{"id": "new-ladder", "name": "甲段", "cells": ladder_rows, "ladders": [[168, 16, 128]],
 			"spawn": Vector2(32, 144), "exit": Vector2(168, 0), "exit_kind": Exit.LADDER},
 		{"id": "new-belts", "name": "乙段", "cells": belts,
+			"props": [{"id": "new-belts.cp-1", "kind": "checkpoint", "at": Vector2(120, 144), "spawn_offset": Vector2.ZERO, "one_shot": true}],
 			"spawn": Vector2(96, 144), "exit": Vector2(144, 144), "exit_kind": Exit.DROP},
 		{"id": "new-floors", "name": "丙段", "cells": _rows(30, 20, [9, 19]), "floors": [0, 240],
 			"spawn": Vector2(32, 144), "exit": Vector2(440, 304), "exit_kind": Exit.HALL,
@@ -433,5 +434,5 @@ func _read_only() -> void:
 			spec[key] = null
 		for field: String in Zone.FIELDS:
 			_check(str(zone.get(field)) == before[field], "%s.%s changed with the caller's data" % [zone.id, field])
-	for field in ["screens", "cells", "pads", "ladders", "guards", "warp", "boss", "floors", "hints"]:
+	for field in ["screens", "cells", "pads", "ladders", "props", "guards", "warp", "boss", "floors", "hints"]:
 		_check(seen.has(field), "read-only check never saw a filled %s" % field)

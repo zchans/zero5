@@ -7,6 +7,7 @@ const Passage := preload("res://scripts/runtime/factory_passage.gd")
 const UI := preload("res://scripts/ui_style.gd")
 const Hellbat := preload("res://scripts/factory_hellbat.gd")
 const Backdrop := preload("res://scripts/runtime/factory_backdrop.gd")
+const LevelProps := preload("res://scripts/runtime/level_props.gd")
 const SETTINGS_MENU := preload("res://scripts/settings_menu.gd")
 # Former layout of the zone data, for tests that still index it.
 static var PADS := Factory.old_parts("pads")
@@ -19,6 +20,7 @@ var boss: Hellbat
 var world: Node2D
 var machinery: Node2D
 var backdrop := Backdrop.new()
+var props_runtime := LevelProps.new()
 var passage: Passage
 var door_art := Passage.Door.new()
 var belt_ticks := 0
@@ -107,6 +109,9 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 	camera.limit_top = 0
 	zone = index
 	var here := route.zone(zone)
+	var is_retry := _retrying
+	props_runtime.bind_session(get_node_or_null("/root/SessionService"), route.title)
+	props_runtime.begin_zone(here, is_retry)
 	# Zones that follow the player's height do not use the floor.
 	layer = _floor_at(here.spawn.y - 15) if here.floors else 2
 	gate_ticks = 0
@@ -163,8 +168,10 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 		ladder.position = Vector2(spec[0],spec[1])
 		ladder.height = spec[2]
 		world.add_child(ladder)
+	props_runtime.build(world, here)
 	player = FeelPlayer.new()
 	player.position = here.spawn-Vector2(0,15)
+	props_runtime.apply_spawn(player)
 	world.add_child(player)
 	player.fall_limit_y = map.size.y+20
 	player.add_child(preload("res://scripts/foundry_hurtbox.gd").new())
@@ -487,6 +494,7 @@ func _present() -> void:
 	for belt in map.belts:
 		if belt.advance(belt_ticks, view):
 			machinery.queue_redraw()
+	props_runtime.advance(belt_ticks, view)
 	if backdrop.advance(belt_ticks, view):
 		backdrop.canvas.queue_redraw()
 	hud.queue_redraw()
@@ -591,4 +599,5 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _exit_tree() -> void:
+	props_runtime.cleanup_on_exit()
 	music.stop()

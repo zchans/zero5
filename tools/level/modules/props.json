@@ -1,0 +1,229 @@
+{
+  "catalog": 1,
+  "module": "props",
+  "owner": "ED13",
+  "units": {
+    "px_s": "逻辑像素每秒",
+    "hp": "生命或伤害点数"
+  },
+  "terrain": {
+    "ladder": {
+      "label": "梯子格",
+      "edit": "any",
+      "cell": "H",
+      "runtime": "prototype/scripts/runtime/factory_map.gd"
+    },
+    "belt_left": {
+      "label": "左向传送带",
+      "edit": "any",
+      "cell": "<",
+      "runtime": "prototype/scripts/runtime/factory_map.gd"
+    },
+    "belt_right": {
+      "label": "右向传送带",
+      "edit": "any",
+      "cell": ">",
+      "runtime": "prototype/scripts/runtime/factory_map.gd"
+    },
+    "spikes": {
+      "label": "尖刺格",
+      "edit": "any",
+      "cell": "^",
+      "runtime": "prototype/scripts/runtime/factory_map.gd"
+    },
+    "pit": {
+      "label": "深坑格",
+      "edit": "any",
+      "cell": "x",
+      "runtime": "prototype/scripts/runtime/factory_map.gd"
+    }
+  },
+  "kinds": {
+    "ladder": {
+      "label": "梯子",
+      "layer": "objects",
+      "shape": "rectangle",
+      "anchor": "top-left",
+      "min_width": 16,
+      "edit": "any",
+      "preview": {"color": "#74c7b8"},
+      "runtime": {"source": "prototype/scripts/ladder.gd", "offset": [0, 0]},
+      "properties": {
+        "top_step": {"label": "顶面可站立", "type": "bool", "default": true, "edit": "any"}
+      }
+    },
+    "conveyor": {
+      "label": "双向传送带",
+      "layer": "objects",
+      "shape": "rectangle",
+      "anchor": "top-left",
+      "height": 16,
+      "min_width": 16,
+      "edit": "any",
+      "preview": {"color": "#a494b4"},
+      "runtime": {"source": "prototype/scripts/runtime/level_props.gd", "offset": [0, 8]},
+      "properties": {
+        "direction": {
+          "label": "传送方向",
+          "type": "string",
+          "values": ["left", "right"],
+          "labels": {"left": "向左", "right": "向右"},
+          "default": "right",
+          "edit": "any"
+        },
+        "speed": {"label": "带速", "type": "float", "unit": "px_s", "min": 1, "max": 240, "default": 36, "edit": "any"},
+        "one_way": {"label": "单向可下穿", "type": "bool", "default": true, "edit": "any"}
+      }
+    },
+    "moving_platform": {
+      "label": "移动平台",
+      "layer": "objects",
+      "shape": "rectangle",
+      "anchor": "top-left",
+      "height": 8,
+      "min_width": 16,
+      "edit": "any",
+      "preview": {"color": "#f4ca7a"},
+      "runtime": {"source": "prototype/scripts/moving_platform.gd", "offset": [0, 4]},
+      "properties": {
+        "travel_x": {"label": "水平行程", "type": "int", "unit": "px", "min": -1024, "max": 1024, "default": 64, "edit": "any"},
+        "travel_y": {"label": "垂直行程", "type": "int", "unit": "px", "min": -1024, "max": 1024, "default": 0, "edit": "any"},
+        "speed": {"label": "移动速度", "type": "float", "unit": "px_s", "min": 1, "max": 300, "default": 40, "edit": "any"}
+      }
+    },
+    "hazard_area": {
+      "label": "环境与危险区",
+      "layer": "objects",
+      "shape": "rectangle",
+      "anchor": "top-left",
+      "min_width": 8,
+      "edit": "any",
+      "preview": {"color": "#e66452"},
+      "runtime": {"source": "prototype/scripts/environment_area.gd", "offset": [0, 0]},
+      "properties": {
+        "effect": {
+          "label": "区域效果",
+          "type": "string",
+          "values": ["water", "damage", "spikes", "void"],
+          "labels": {"water": "水区", "damage": "持续伤害", "spikes": "尖刺区", "void": "深坑区"},
+          "default": "spikes",
+          "edit": "any"
+        },
+        "damage": {"label": "持续伤害", "type": "int", "unit": "hp", "min": 1, "max": 32, "default": 3, "edit": "any"}
+      }
+    },
+    "pickup": {
+      "label": "拾取物",
+      "layer": "objects",
+      "shape": "point",
+      "anchor": "center",
+      "edit": "any",
+      "preview": {"color": "#79efbf", "box": [12, 12]},
+      "runtime": {"source": "prototype/scripts/pickup.gd", "offset": [0, 0]},
+      "properties": {
+        "item": {
+          "label": "道具种类",
+          "type": "string",
+          "values": ["health", "crystal"],
+          "labels": {"health": "生命补给", "crystal": "能量水晶"},
+          "default": "health",
+          "edit": "any"
+        },
+        "amount": {"label": "数量", "type": "int", "min": 1, "max": 32, "default": 4, "edit": "any"},
+        "persist": {"label": "检查点保留已拾取", "type": "bool", "default": false, "edit": "any"}
+      }
+    },
+    "breakable": {
+      "label": "可破坏箱",
+      "layer": "objects",
+      "shape": "point",
+      "anchor": "feet",
+      "edit": "any",
+      "preview": {"color": "#d6bd8a", "box": [20, 20]},
+      "runtime": {"source": "prototype/scripts/breakable.gd", "offset": [0, -10]},
+      "properties": {
+        "hp": {"label": "耐久", "type": "int", "unit": "hp", "min": 1, "max": 64, "default": 4, "edit": "any"},
+        "drop_health": {"label": "掉落回血", "type": "int", "unit": "hp", "min": 0, "max": 32, "default": 4, "edit": "any"}
+      }
+    },
+    "polarity_switch": {
+      "label": "磁极开关",
+      "layer": "objects",
+      "shape": "point",
+      "anchor": "feet",
+      "edit": "any",
+      "preview": {"color": "#f53d33", "box": [18, 28]},
+      "runtime": {"source": "prototype/scripts/polarity_switch.gd", "offset": [0, -14]},
+      "properties": {
+        "polarity": {
+          "label": "初始极性",
+          "type": "string",
+          "values": ["red", "blue"],
+          "labels": {"red": "红极", "blue": "蓝极"},
+          "default": "red",
+          "edit": "any"
+        },
+        "cooldown": {"label": "触发冷却", "type": "int", "unit": "tick", "min": 1, "max": 120, "default": 12, "edit": "any"},
+        "target": {"label": "联动轨道", "type": "string", "ref": "polarity_anchor", "default": "", "edit": "human"}
+      }
+    },
+    "polarity_anchor": {
+      "label": "磁极轨道平台",
+      "layer": "objects",
+      "shape": "rectangle",
+      "anchor": "top-left",
+      "height": 12,
+      "min_width": 16,
+      "edit": "any",
+      "preview": {"color": "#2694f5"},
+      "runtime": {"source": "prototype/scripts/polarity_anchor.gd", "offset": [0, 6]},
+      "properties": {
+        "red_x": {"label": "红极偏移 X", "type": "int", "unit": "px", "min": -512, "max": 512, "default": -48, "edit": "any"},
+        "red_y": {"label": "红极偏移 Y", "type": "int", "unit": "px", "min": -512, "max": 512, "default": 0, "edit": "any"},
+        "blue_x": {"label": "蓝极偏移 X", "type": "int", "unit": "px", "min": -512, "max": 512, "default": 48, "edit": "any"},
+        "blue_y": {"label": "蓝极偏移 Y", "type": "int", "unit": "px", "min": -512, "max": 512, "default": 0, "edit": "any"},
+        "speed": {"label": "移动速度", "type": "float", "unit": "px_s", "min": 1, "max": 600, "default": 96, "edit": "any"},
+        "polarity": {
+          "label": "初始极性",
+          "type": "string",
+          "values": ["red", "blue"],
+          "labels": {"red": "红极", "blue": "蓝极"},
+          "default": "red",
+          "edit": "any"
+        },
+        "snap_to_start": {"label": "开场吸附起点", "type": "bool", "default": true, "edit": "any"}
+      }
+    },
+    "terminal": {
+      "label": "通讯终端",
+      "layer": "objects",
+      "shape": "point",
+      "anchor": "feet",
+      "edit": "human",
+      "preview": {"color": "#58c4dd", "box": [16, 29]},
+      "runtime": {"source": "prototype/scripts/interaction_terminal.gd", "offset": [0, -15]},
+      "properties": {
+        "title": {"label": "标题", "type": "string", "default": "通讯终端", "edit": "human"},
+        "message": {"label": "对话内容", "type": "string", "default": "终端已连接。\\n按 {confirm} 继续，{cancel} 返回。", "edit": "human"},
+        "radius": {"label": "交互半径", "type": "float", "unit": "px", "min": 8, "max": 120, "default": 23, "edit": "human"},
+        "teleport": {"label": "确认后传送", "type": "bool", "default": false, "edit": "human"},
+        "dest_x": {"label": "落点 X", "type": "int", "unit": "px", "min": 0, "max": 16384, "default": 0, "edit": "human"},
+        "dest_y": {"label": "落点脚底 Y", "type": "int", "unit": "px", "min": 0, "max": 16384, "default": 0, "edit": "human"}
+      }
+    },
+    "checkpoint": {
+      "label": "检查点",
+      "layer": "objects",
+      "shape": "point",
+      "anchor": "feet",
+      "edit": "human",
+      "preview": {"color": "#40f5b3", "box": [18, 32]},
+      "runtime": {"source": "prototype/scripts/checkpoint.gd", "offset": [0, -15]},
+      "properties": {
+        "spawn_dx": {"label": "重生偏移 X", "type": "int", "unit": "px", "min": -240, "max": 240, "default": 0, "edit": "human"},
+        "spawn_dy": {"label": "重生偏移 Y", "type": "int", "unit": "px", "min": -160, "max": 160, "default": 0, "edit": "human"},
+        "one_shot": {"label": "一次性激活", "type": "bool", "default": true, "edit": "human"}
+      }
+    }
+  }
+}
