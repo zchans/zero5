@@ -242,7 +242,7 @@ about_event = about_link
 def about_boss(finding, _names, _rooms):
     part = {"hover": "在脚点上方悬停时", "dash": "冲到 x=%d 的路上" % round(finding["to"][0]), "turn": "冲到 x=%d 再升起时" % round(finding["to"][0])}[finding["why"]]
     return "会飞进地形", [("估算", "%s身体%s。首领从脚点朝房间中间冲刺，来回飞，改冲刺距离或脚点" % (
-        part, "有一部分在房间外" if finding["outside"] and finding["why"] != "hover" else "和地形重叠"))]
+        part, "有一部分在房间外" if finding["outside"] else "和地形重叠"))]
 
 
 def tell(result):

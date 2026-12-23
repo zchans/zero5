@@ -203,8 +203,8 @@ func _add_guard(spec: Dictionary) -> RmzClassicEnemy:
 	guard.cooldown_ticks = spec.cooldown
 	return guard
 
-# Whether its material is there. `at` is its origin.
-func _add_boss(at: Vector2) -> bool:
+# Whether its material is there. `at` is its origin, `id` its name in a level.
+func _add_boss(at: Vector2, id := "") -> bool:
 	boss = Hellbat.new()
 	if not boss.art.read():
 		boss.free()
@@ -212,6 +212,7 @@ func _add_boss(at: Vector2) -> bool:
 	boss.player = player
 	boss.position = at
 	boss.start_x = at.x
+	boss.set_meta(&"id", id)
 	world.add_child(boss)
 	return true
 

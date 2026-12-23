@@ -175,7 +175,7 @@ func _boss(item: Dictionary) -> void:
 	var space := world.get_world_2d().direct_space_state
 	for why: String in parts:
 		if Checks.has_room(space, parts[why].grow(-0.1)): continue
-		_found("boss", "fail", [item.id], feet, {"why": why, "to": _point(end), "outside": end.x < 15 or end.x > map.size.x - 15,
+		_found("boss", "fail", [item.id], feet, {"why": why, "to": _point(end), "outside": parts[why].position.x < 0 or parts[why].end.x > map.size.x,
 			"marks": [_mark("patrol", parts.dash), _mark("bad", parts[why])]})
 		return
 

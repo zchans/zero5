@@ -71,6 +71,29 @@ var zero5 = zero5 || [];
                 made.enabled = enabled;
                 made.clicked.connect(() => { try { act(); } catch (error) { failed(error.message); } });
                 return made;
+            },
+            // A list of [value, text], and a whole number. What their signals pass on is text.
+            choice: (label, options, value, save, enabled = true) => {
+                const made = dialog.addComboBox(label, options.map(option => option[1]));
+                made.currentIndex = options.findIndex(option => option[0] === value);
+                made.enabled = enabled;
+                made.currentIndexChanged.connect(() => {
+                    const chosen = options[made.currentIndex];
+                    if (chosen && chosen[0] !== value) try { save(chosen[0]); } catch (error) { failed(error.message); }
+                });
+                return made;
+            },
+            number: (label, { min, max, suffix }, value, save, enabled = true) => {
+                const made = dialog.addNumberInput(label);
+                made.decimals = 0;
+                made.minimum = min;
+                made.maximum = max;
+                made.suffix = suffix;
+                made.keyboardTracking = false;  // one change per value, not per digit
+                made.value = value;
+                made.enabled = enabled;
+                made.valueChanged.connect(() => { try { save(made.value); } catch (error) { failed(error.message); } });
+                return made;
             }
         };
         function fill() {
@@ -245,6 +268,9 @@ var zero5 = zero5 || [];
         if (value === z5.kind(object).properties[key].default) object.removeProperty(key);
         else object.setProperty(key, value);
     };
+    // The kinds that a property can name, and what follows a number for people to read.
+    z5.refs = spec => [].concat(spec.ref || []);
+    z5.unit = spec => ({ px: " px", tick: " 帧", percent: " %" })[spec.unit] || "";
     // Places in the map that name this object, for people to read.
     z5.references = function (map, id) {
         const found = map.property("start") === id ? ["关卡起点"] : [];
@@ -326,6 +352,9 @@ var zero5 = zero5 || [];
         })();
     };
 
+    // Numbers in pictures: five rows of three px, each digit here holds the bits of one.
+    const GLYPHS = ["75557", "26227", "71747", "71717", "55711", "74717", "74757", "71111", "75757", "75717"];
+
     // A picture to draw into, of a part of the canvas. Positions are px from the corner of the
     // room whose tile layer is the current one; those of the part are multiples of the cell.
     // Colors are 0xAARRGGBB.
@@ -351,6 +380,25 @@ var zero5 = zero5 || [];
                 fill(Math.round(x0 + (x1 - x0) * i / steps - thick / 2), Math.round(y0 + (y1 - y0) * i / steps - thick / 2), thick, thick, color);
             }
         };
+        // Frames that lie around each other, the first one at x, y.
+        const frames = (x, y, w, h, color, count) => {
+            for (let wide = 0; wide < count; wide++) frame(x - wide, y - wide, w + 2 * wide, h + 2 * wide, color);
+        };
+        // Points are pairs here: the engine of Tiled mixes up two parameters that are taken apart.
+        const arrow = (from, to, color, thick, gap) => {
+            const long = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+            const dx = (to[0] - from[0]) / long, dy = (to[1] - from[1]) / long;
+            line(from[0], from[1], to[0], to[1], color, thick, gap);
+            for (const side of [-1, 1]) line(to[0], to[1], to[0] - 14 * dx + side * 8 * dy, to[1] - 14 * dy - side * 8 * dx, color, thick);
+        };
+        const digits = (text, x, y, scale, color) => {
+            for (const digit of text) {
+                [...GLYPHS[digit]].forEach((bits, row) => [4, 2, 1].forEach((bit, column) => {
+                    if (bits & bit) fill(x + column * scale, y + row * scale, scale, scale, color);
+                }));
+                x += 4 * scale;
+            }
+        };
         let tiles = null;
         const tile = () => {
             if (!tiles) {
@@ -360,7 +408,7 @@ var zero5 = zero5 || [];
             }
             return tiles.tile(0);
         };
-        return { left, top, width, height, fill, frame, line, tile };
+        return { left, top, width, height, fill, frame, frames, line, arrow, digits, tile };
     };
 
     // Shows pictures one above the other as the preview of a tool. A script cannot draw on

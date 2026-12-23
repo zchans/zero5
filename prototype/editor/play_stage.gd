@@ -142,12 +142,14 @@ func _after() -> void:
 	# Freed nodes must not stay in here: a loop over keys that were freed never ends.
 	shots = shots.filter(func(shot: Array) -> bool: return is_instance_valid(shot[0]) and not shot[0].is_queued_for_deletion())
 	if shots: line.shots = shots.map(func(shot: Array) -> Array: return _at(shot[0].position) + [shot[1]])
+	# Ticks since the room was entered, as level_events.gd counts them.
+	line.in_room = run.tick
 	_tell_run()
 	_write(line)
 	tick += 1
 	if clear:
 		_cleared = true
-		_event("clear", {"by": ended_by if ended_by else passage.way.id, "elapsed": elapsed, "retries": retries})
+		_event("clear", {"in_room": run.tick + 1, "by": ended_by if ended_by else passage.way.id, "elapsed": elapsed, "retries": retries})
 	_take_orders()
 
 # --- what happens in the room -----------------------------------------------------

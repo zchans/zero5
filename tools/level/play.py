@@ -144,13 +144,13 @@ WHY = {"start": "从入口开始", "exit": "从 %s 进来", "death": "阵亡后�
 
 
 def happened(lines, names):
-    """What went on tick by tick: encounters, events, hits and rooms. `at` is the tick in the
-    room, which counts anew with every entry."""
-    found, entered = [], 0
+    """What went on tick by tick: encounters, events, deaths and rooms. `at` is the tick in the
+    room, which counts anew with every entry and stands still while a door is crossed."""
+    found = []
+    counts = {line["tick"]: line.get("in_room") for line in lines if line["type"] == "tick"}
     for line in lines:
         kind, who = line["type"], names.get(line.get("id"), line.get("id"))
         if kind == "room":
-            entered = line["tick"] - (line["why"] == "start")  # the first tick in a room is 1
             why = WHY.get(line["why"], line["why"])
             text = "进入 %s，%s" % (names.get(line["room"], line["room"]), why % names.get(line.get("by"), line.get("by")) if "%s" in why else why)
         elif kind == "group":
@@ -170,7 +170,7 @@ def happened(lines, names):
             text = "过关，%s" % names.get(line["by"], line["by"])
         else:
             continue
-        found.append({"tick": line["tick"], "at": line.get("in_room", line["tick"] - entered), "room": line["room"], "type": kind, "text": text})
+        found.append({"tick": line["tick"], "at": counts.get(line["tick"], line.get("in_room")), "room": line["room"], "type": kind, "text": text})
     return found
 
 

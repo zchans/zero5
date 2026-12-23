@@ -59,26 +59,39 @@ func finishers(room: String) -> Array:
 	return rooms[room].events.filter(func(event: Dictionary) -> bool: return event.do == "finish" and event.can)
 
 # How many of these guards of a room can be there at the same time. Of an encounter it is
-# one wave at most, and no more than its limit. One that only begins when another has been
-# cleared is never there with it.
+# one wave at most, and no more than its limit. Some are never there together, see _apart().
 func most(room: String, ids: Array) -> int:
-	var groups: Array = rooms[room].groups
-	var counts := groups.map(func(group: Dictionary) -> int:
-		return mini(group.limit, group.waves.map(func(wave: Array) -> int:
-			return wave.filter(func(enemy: Dictionary) -> bool: return enemy.id in ids).size()).max() if group.waves else 0))
-	var loose := ids.filter(func(id: String) -> bool:
+	var counts := {}  # group id -> how many of them it has at once
+	var groups: Array = rooms[room].groups.filter(func(group: Dictionary) -> bool:
+		counts[group.id] = mini(group.limit, group.waves.map(func(wave: Array) -> int:
+			return wave.filter(func(enemy: Dictionary) -> bool: return enemy.id in ids).size()).max() if group.waves else 0)
+		return counts[group.id] > 0)
+	var sum := ids.filter(func(id: String) -> bool:
 		return not groups.any(func(group: Dictionary) -> bool: return group_has(group, id))).size()
-	return loose + _heaviest(groups, counts, [], 0)
+	var rivals := []
+	for group: Dictionary in groups:
+		if groups.any(func(other: Dictionary) -> bool: return _apart(rooms[room], group, other)): rivals.append(group)
+		else: sum += counts[group.id]
+	return sum + _heaviest(rooms[room], rivals, counts, [], 0)
 
 static func group_has(group: Dictionary, id: String) -> bool:
 	return group.waves.any(func(wave: Array) -> bool: return wave.any(func(enemy: Dictionary) -> bool: return enemy.id == id))
 
-func _heaviest(groups: Array, counts: Array, with: Array, from: int) -> int:
+func _heaviest(here: Dictionary, groups: Array, counts: Dictionary, with: Array, from: int) -> int:
 	var best := 0
 	for i in range(from, groups.size()):
-		if with.any(func(j: int) -> bool: return groups[i].id in groups[j].after or groups[j].id in groups[i].after): continue
-		best = maxi(best, counts[i] + _heaviest(groups, counts, with + [i], i + 1))
+		if with.any(func(other: Dictionary) -> bool: return _apart(here, groups[i], other)): continue
+		best = maxi(best, counts[groups[i].id] + _heaviest(here, groups, counts, with + [groups[i]], i + 1))
 	return best
+
+# Whether one of them only ever begins, also again, when the other has been cleared.
+static func _apart(here: Dictionary, one: Dictionary, two: Dictionary) -> bool:
+	if one.id not in two.after and two.id not in one.after: return false
+	return here.events.all(func(event: Dictionary) -> bool:
+		if not event.can or event.do != "start" or event.target not in [one.id, two.id]: return true
+		var other: String = two.id if event.target == one.id else one.id
+		return event.when == "clear" and (event.source == other or here.groups.any(func(group: Dictionary) -> bool:
+			return group.id == event.source and other in group.after)))
 
 # --- what does not fit together -----------------------------------------------------
 
@@ -170,7 +183,7 @@ func _loops(room: String, here: Dictionary, home: Dictionary) -> void:
 		while waiting:
 			for step: Array in next.get(waiting.pop_back(), []):
 				if step[0] == group.id and not seen.has(group.id):
-					_fault("loop", "note", room, group, "遭遇组会重复出现", "由 %s 再次开始，最多 %d 次" % [step[1].id, step[1].times])
+					_fault("loop", "note", room, group, "遭遇组会重复出现", "由 %s 再次开始，最多再来 %d 次" % [step[1].id, step[1].times])
 				if not seen.has(step[0]):
 					seen[step[0]] = true
 					waiting.append(step[0])
@@ -186,9 +199,10 @@ func _loops(room: String, here: Dictionary, home: Dictionary) -> void:
 # leads to is only looked at in the next step, so nothing goes round in circles in one tick.
 class Run:
 	enum { WAITS, FIGHTS, CLEARED }
+	const LATE := 1000000  # after all that is made up for
 	var here: Dictionary   # of `rooms`
 	var stage: Object      # has add_enemy(enemy), gate_exit(id, gate) and finish(event id)
-	var kept: Dictionary   # groups that do not come again; belongs to the stage
+	var kept: Dictionary   # groups that were cleared and do not come with another visit; belongs to the stage
 	var tick := 0
 	var states := {}       # group id -> {"now", "wave", "left", "coming", "there", "next"}
 	var bosses := {}       # boss id -> node
@@ -209,11 +223,8 @@ class Run:
 	func begin() -> void:
 		for boss: Dictionary in here.bosses: _add(boss)
 		for group: Dictionary in here.groups:
-			states[group.id] = {"now": WAITS}
-			if kept.has(group.id):
-				# What its end led to happens again: its door has to open.
-				states[group.id].now = CLEARED
-				_happened("clear", group, {"kept": true})
+			states[group.id] = {"now": CLEARED if kept.has(group.id) else WAITS, "past": kept.has(group.id)}
+			if states[group.id].past: _catch_up(group)
 			elif group.trigger == "room": _start(group, true)
 
 	func step(player: Rect2) -> void:
@@ -227,13 +238,24 @@ class Run:
 			if not event.fits or not _meets(event, news): continue
 			if _count.get(event.id, 0) == event.times: continue
 			_count[event.id] = _count.get(event.id, 0) + 1
-			_due.append({"tick": tick + event.delay, "event": event})
+			_due.append({"tick": tick + event.delay, "event": event, "order": LATE})
 		var ready := _due.filter(func(item: Dictionary) -> bool: return item.tick <= tick)
-		ready.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.event.id < b.event.id)
+		ready.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.event.id < b.event.id if a.order == b.order else a.order < b.order)
 		for due: Dictionary in ready: _do(due.event)
 		_due = _due.filter(func(item: Dictionary) -> bool: return item.tick > tick)
-		for group: Dictionary in here.groups:
-			if group.again == "keep" and states[group.id].now == CLEARED and not _comes(group.id): kept[group.id] = true
+
+	# All that a group of an earlier visit led to happens with the first step, or a door that
+	# it opened would stay shut. In the order of the fights: the start, the bosses, the end.
+	func _catch_up(group: Dictionary) -> void:
+		_note("group", group.id, {"does": "clear", "kept": true})
+		for event: Dictionary in here.events:
+			var order := -1
+			if event.when == "hp": order = 100 - event.hp if group.waves.any(func(wave: Array) -> bool:
+				return wave.any(func(enemy: Dictionary) -> bool: return enemy.id == event.source)) else -1
+			elif event.source == group.id: order = 0 if event.when == "start" else 101
+			if order < 0 or not event.fits: continue
+			_count[event.id] = 1
+			_due.append({"tick": 1, "event": event, "order": 1000 * kept.keys().find(group.id) + order})
 
 	# Whether there is somebody left to beat, now or later. A door that waits for all guards
 	# stays shut until then, also in the pause between two waves.
@@ -266,9 +288,9 @@ class Run:
 	func _note(type: String, id: String, more := {}) -> void:
 		log.append({"type": type, "in_room": tick, "id": id}.merged(more))
 
-	func _happened(what: String, group: Dictionary, more := {}) -> void:
+	func _happened(what: String, group: Dictionary) -> void:
 		_news["%s:%s" % [what, group.id]] = true
-		_note("group", group.id, {"does": what}.merged(more))
+		_note("group", group.id, {"does": what})
 
 	func _start(group: Dictionary, at_once := false) -> void:
 		var state: Dictionary = states[group.id]
@@ -302,6 +324,7 @@ class Run:
 		if state.there or state.coming: return
 		if state.wave + 1 >= group.waves.size():
 			state.now = CLEARED
+			if group.again == "keep": kept[group.id] = true
 			_happened("clear", group)
 			return
 		if state.next < 0: state.next = tick + group.gap
@@ -325,7 +348,7 @@ class Run:
 		match event.do:
 			"open", "shut": stage.gate_exit(event.target, event.do)
 			"start":
-				done = states[event.target].now != FIGHTS and not kept.has(event.target)
+				done = states[event.target].now != FIGHTS and not states[event.target].past
 				if done: _start(_group(event.target))
 			"phase":
 				done = _is_up(bosses.get(event.target)) and bosses[event.target].phase < 2

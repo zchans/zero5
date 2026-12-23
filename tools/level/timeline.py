@@ -35,8 +35,8 @@ def read(record):
 
 def table(rows):
     lines = ["| 帧 | 进房间后 | 玩家 x | 发生了什么 | 这一帧在场 |", "| --- | --- | --- | --- | --- |"]
-    return "\n".join(lines + ["| %d | %d | %s | %s | %s |" % (
-        row["tick"], row["at"], "" if row["x"] is None else round(row["x"]), row["text"], "、".join(row["there"])) for row in rows])
+    return "\n".join(lines + ["| %d | %s | %s | %s | %s |" % (
+        row["tick"], "" if row["at"] is None else str(row["at"]), "" if row["x"] is None else round(row["x"]), row["text"], "、".join(row["there"])) for row in rows])
 
 
 def main(argv=None):
@@ -46,7 +46,7 @@ def main(argv=None):
     validate.use_utf8()
     args = parser.parse_args(argv)
     record = args.record or max(play.SESSIONS.glob("*/record.jsonl"), default=None)
-    if not record or not play.read_record(record):
+    if not record or not any(line["type"] in ("start", "tick") for line in play.read_record(record)):
         print("没有试玩记录%s" % ("：%s" % record if record else "，先试玩一次"), file=sys.stderr)
         return 1
     rows = read(record)

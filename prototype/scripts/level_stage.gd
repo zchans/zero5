@@ -83,8 +83,7 @@ func _guarded() -> bool:
 func add_enemy(enemy: Dictionary) -> Node2D:
 	if enemy.kind == "guard": return _add_guard(enemy)
 	var at: Vector2 = enemy.at + Builder.BOSS_ORIGIN
-	_add_boss(at)
-	boss.set_meta(&"id", enemy.id)
+	_add_boss(at, enemy.id)
 	boss.ground_y = at.y
 	boss.dash = enemy.dash
 	if at.x < map.size.x / 2.0: boss.facing = 1  # through the middle of the room
