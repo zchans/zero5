@@ -26,6 +26,7 @@ import validate  # noqa: E402
 DRAFTS = validate.ROOT / "build/review"  # where the editor puts its copies
 PLANS = 2
 LEVELS = list(check.LEVELS)  # the worst first
+HITS = 3  # that the text of a playtest tells
 
 
 def read_request(path):
@@ -70,8 +71,9 @@ def differences(before, after):
     return {"new": new, "eased": eased, "gone": gone}
 
 
-def compare(draft, request, source, folder, tied=False):
-    """Leaves the candidates in the folder, as plan-1.tmj and plan-2.tmj."""
+def compare(draft, request, source, folder, tied=False, record=None):
+    """Leaves the candidates in the folder, as plan-1.tmj and plan-2.tmj. The keys of the
+    `record` of a playtest are played on the map and on every candidate."""
     result = {"ok": True, "source": source, "plans": []}
     maps = []
     for number, plan in enumerate(request["plans"], 1):
@@ -90,15 +92,33 @@ def compare(draft, request, source, folder, tied=False):
         copy = Path(temporary).resolve() / "original.tmj"
         context.save(copy, proposal.candidate_text(draft.data, draft.base, copy))
         original, *others = pool.map(lambda path: check.check(path, path.parent, source, [], tied, temporary), [copy] + maps)
+        played = list(pool.map(lambda path: replay(path, source, record, temporary, tied), [copy] + maps)) if record else []
     for found in [original] + others:
         check.tell(found)
         if "findings" not in found:  # the game did not run, so nothing can be told about any plan
             return {"ok": False, "text": found["text"], "errors": found["errors"]}
     result.update(digest=original["digest"], findings=original["findings"])
-    for entry, found in zip([entry for entry in result["plans"] if "map" in entry], others):
+    tried = [entry for entry in result["plans"] if "map" in entry]
+    for entry, found in zip(tried, others):
         judge(entry, original["findings"], found, request["selection"]["room"])
+    for entry, found in zip([result] + tried, played):
+        entry["played"] = found
     result["text"] = "比较了 %d 个方案，原稿有 %d 条提醒" % (len(result["plans"]), len(original["findings"]))
     return result
+
+
+def replay(path, source, record, folder, tied):
+    """What happens on a map with the keys of a playtest."""
+    session = Path(folder).resolve() / ("play-" + path.stem)
+    session.mkdir()
+    found = play.play(path, path.parent, source, session=session, replay=record, headless=True, tied=tied)
+    play.tell(found)
+    if not found["ok"]:
+        return {"ok": False, "text": "，".join([found["text"]] + [error["text"] for error in found["errors"]])}
+    ticks = "、".join(str(hit["tick"]) for hit in found["hits"][:HITS]) + "……" * (len(found["hits"]) > HITS)
+    parts = ["受击 %d 次" % len(found["hits"]) + ("（第 %s 帧）" % ticks if ticks else ""), "阵亡 %d 次" % len(found["deaths"]),
+             "通关" if found["cleared"] else "没有走到出口"]
+    return {"ok": True, "text": "，".join(parts), **{key: found[key] for key in ("ticks", "cleared", "hits", "deaths")}}
 
 
 def judge(entry, before, found, room):
@@ -116,8 +136,10 @@ def judge(entry, before, found, room):
 
 def told(result):
     lines = [result["text"]] if result["ok"] else [result["text"]] + ["  " + error["text"] for error in result["errors"]]
+    lines += ["按键对照  原稿，" + result["played"]["text"]] if "played" in result else []
     for entry in result.get("plans", []):
         lines += ["", "方案 %s：%s" % (entry["label"], entry["text"])] + proposal.told(entry["proposal"]).split("\n")[1:]
+        lines += ["按键对照  " + entry["played"]["text"]] if "played" in entry else []
         for key, word in (("new", "多出"), ("eased", "减轻"), ("gone", "消除")):
             for finding in entry.get(key, []):
                 lines.append("%s  %s  %s" % (word, check.LEVELS[finding["level"]], finding["title"]))
@@ -141,6 +163,7 @@ def main(argv=None):
     parser.add_argument("--name", help="结果里写的来源名，默认是地图的位置")
     parser.add_argument("--request", type=Path, required=True, metavar="FILE", help="比较请求，写有选区和方案")
     parser.add_argument("-o", "--output", type=Path, metavar="FOLDER", help="把候选地图留在这个目录里")
+    parser.add_argument("--replay", type=Path, metavar="RECORD", help="用一份试玩记录里的按键在原稿和每个方案上各跑一遍")
     parser.add_argument("--tied", action="store_true", help="标准输入关闭时停止，供编辑器使用")
     parser.add_argument("--json", action="store_true", help="输出机器可读的结果")
     validate.use_utf8()
@@ -152,7 +175,7 @@ def main(argv=None):
         try:
             folder.mkdir(parents=True, exist_ok=True)
             request = read_request(args.request)
-            result = compare(context.read_map(args.map, base), request, source, folder.resolve(), args.tied)
+            result = compare(context.read_map(args.map, base), request, source, folder.resolve(), args.tied, args.replay)
         except validate.MapError as error:
             lost = all(item["code"] in ("unknown-object", "unknown-room") for item in error.errors)  # by the selection
             result = {"ok": False, "errors": error.errors, "text": "没有比较，" + (

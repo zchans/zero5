@@ -34,6 +34,79 @@ var zero5 = zero5 || [];
     // make the panel as wide as the longest word.
     z5.plain = text => String(text).replace(/</g, "＜").replace(/&/g, "＆").replace(/[!-~]{30}/g, "$&\u200b");
 
+    // A window that is built again whenever what it tells has changed, and that is only as
+    // high as its content. Fields: title, at, width, failed(error text of a button), and
+    // build(ui), where ui has the dialog and short ways to fill it row by row. Of panels with
+    // the same `at` only the last one shown is open.
+    const places = {};
+    z5.panel = function ({ title, at: [x, y], width, build, failed }) {
+        const place = x + "," + y;
+        let dialog = null, waiting = false, corner = Qt.rect(x, y, width, 40);
+        const ui = {
+            row: () => dialog.addNewRow(),
+            label: text => {
+                const made = dialog.addLabel(z5.plain(text));
+                made.wordWrap = true;
+                dialog.addNewRow();
+                return made;
+            },
+            button: (text, act, enabled = true) => {
+                const made = dialog.addButton(z5.plain(text));
+                made.autoDefault = false;  // else Enter in any field presses it
+                made.enabled = enabled;
+                made.clicked.connect(() => { try { act(); } catch (error) { failed(error.message); } });
+                return made;
+            }
+        };
+        function fill() {
+            if (!dialog) return;
+            dialog.clear();
+            dialog.newRowMode = Dialog.ManualRows;
+            ui.dialog = dialog;
+            build(ui);
+            Qt.callLater(() => {  // when the widgets from before are gone, because it only grows by itself
+                if (dialog) dialog.geometry = Qt.rect(dialog.geometry.x, dialog.geometry.y, dialog.geometry.width, 40);
+            });
+        }
+        const panel = {
+            visible: () => !!dialog,
+            // Later, because this can come from a button of the panel itself.
+            close: () => Qt.callLater(() => { if (dialog && places[place] !== panel) dialog.close(); }),
+            corner: () => dialog ? dialog.geometry : corner,
+            // Not at once: building removes the widget whose signal is being handled.
+            refresh: () => {
+                if (waiting || !dialog) return;
+                waiting = true;
+                Qt.callLater(() => {
+                    waiting = false;
+                    fill();
+                });
+            },
+            show: () => {
+                const other = places[place];
+                places[place] = panel;
+                if (other && other !== panel) {
+                    if (!dialog) corner = other.corner();
+                    other.close();
+                }
+                if (!dialog) {
+                    dialog = new Dialog(title);
+                    dialog.minimumWidth = width;
+                    dialog.geometry = corner;
+                    dialog.finished.connect(() => {  // Tiled deletes a dialog that is closed
+                        const { x, y, width, height } = dialog.geometry;
+                        corner = Qt.rect(x, y, width, height);
+                        dialog = null;
+                    });
+                }
+                dialog.show();
+                dialog.raise();
+                fill();
+            }
+        };
+        return panel;
+    };
+
     // --- menu -------------------------------------------------------------------
 
     // Fields: id, text, run(map); optional shortcut, menus (default ["Map"]) and
@@ -227,17 +300,18 @@ var zero5 = zero5 || [];
     // Removes the folder of a program that never ran, so it only holds what was put in here.
     function discard(folder) {
         const found = File.directoryEntries(folder, File.AllEntries | File.NoDotAndDotDot);
-        if (found.every(name => name === "draft.tmj" || name === "request.json")) File.remove(folder);
+        if (found.every(name => ["draft.tmj", "request.json", "ask.json"].includes(name))) File.remove(folder);
     }
 
     // Runs a program with a copy of the map as it is now, saved or not, and calls
     // done(result) with the JSON that it prints. The map stays as it is. Fields: program,
-    // name (for people), folder (of build/, for the copy), map, args(path of that folder).
+    // name (for people), folder (of build/, for the copy), map, args(path of that folder), and
+    // optionally draft, a file in another folder like that to copy instead of the map.
     // The program ends when its input closes, by stop() or because Tiled quits. Until then
     // it stays in the list: a process that nothing refers to is killed at once.
     z5.run = function (spec) {
         const folder = newFolder(spec.folder), draft = folder + "/draft.tmj";
-        const failed = tiled.mapFormat("json").write(spec.map, draft);
+        const failed = spec.draft ? !File.copy(spec.draft, draft) && spec.draft : tiled.mapFormat("json").write(spec.map, draft);
         if (failed) throw new Error("写不了草稿的副本：" + failed);
         const process = new Process();
         process.workingDirectory = z5.root;

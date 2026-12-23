@@ -94,7 +94,7 @@ def drive(tiled, folder, script, extra):
 PRELUDE = r"""
 var z = zero5.api, a = z.author, asks = [], answer = true, count = 0;
 z.tell = () => {}; z.ask = t => { asks.push(t); return answer; };
-const SHIFT = 33554432, LEFT = 16777234, UP = 16777235, RIGHT = 16777236, DOWN = 16777237;
+const SHIFT = 33554432, CTRL = 67108864, LEFT = 16777234, UP = 16777235, RIGHT = 16777236, DOWN = 16777237;
 const read = p => { const f = new TextFile(p, TextFile.ReadOnly); const s = f.readAll(); f.close(); return s; };
 const write = (p, s) => { const f = new TextFile(p, TextFile.WriteOnly); f.write(s); f.commit(); };
 const save = (m, name) => { tiled.mapFormat("json").write(m, z.path("levels/" + name)); return read(z.path("levels/" + name)); };
@@ -270,6 +270,31 @@ run("canvas", () => {
     m.selectedObjects = [guard];
     out.keys = [[RIGHT, 0], [RIGHT, SHIFT], [UP, 0], [DOWN, SHIFT], [LEFT, 0]].map(
         ([key, mods]) => [step(m, () => t.keyPressed(key, mods)), at(guard)]);
+    return out;
+});
+run("ctrl_select", () => {
+    const [m, room] = lab(), t = a.tool;
+    const g = add(m, room, "guard", "g", 100, 144), h = add(m, room, "guard", "h", 200, 144);
+    const down = (x, y, mods) => t.mousePressed(1, 96 + x, 64 + y, mods || 0);
+    const chosen = () => m.selectedObjects.map(o => o.property("id")).sort();
+    // A click with Ctrl at the body of a guard, or at (x, y).
+    const click = (x, y) => { down(x, y, CTRL); t.mouseReleased(); return chosen(); };
+    a.setMode("");
+    const out = {};
+    out.one = click(100, 134);
+    out.two = click(200, 134);
+    out.less = click(100, 134);
+    out.again = click(100, 134);
+    out.empty = click(300, 40);
+    out.no_drag = still(m, () => { down(100, 134, CTRL); t.mouseMoved(96 + 150, 64 + 60, CTRL); t.mouseReleased(); });
+    click(100, 134);  // the line above took it out
+    out.both = chosen();
+    out.keys = step(m, () => t.keyPressed(RIGHT, 0));
+    out.at = [at(g), at(h)];
+    down(100 + 1, 134); t.mouseReleased();
+    out.plain = chosen();
+    down(300, 40); t.mouseReleased();
+    out.cleared = chosen();
     return out;
 });
 run("nudge", () => {
@@ -672,6 +697,11 @@ class Authoring(InTiled, unittest.TestCase):
             "drag": True, "dragged": [200, 80],  # feet wanted at 200, 40
             "fine": True, "fined": [203, 43],    # moved by 3 and 33 - 70
             "keys": [[True, [204, 43]], [True, [220, 43]], [True, [220, 42]], [True, [220, 58]], [True, [219, 58]]]})
+
+    def test_ctrl_selects_several(self):
+        self.assertEqual(self.record("ctrl_select"), {
+            "one": ["g"], "two": ["g", "h"], "less": ["h"], "again": ["g", "h"], "empty": ["g", "h"], "no_drag": True,
+            "both": ["g", "h"], "keys": True, "at": [[101, 144], [201, 144]], "plain": ["g"], "cleared": []})
 
     def test_nudge_stays_inside(self):
         self.assertEqual(self.record("nudge"), {"low": [0, 0], "one": True, "high": [[479, 159], [432, 154]]})

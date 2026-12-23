@@ -14,7 +14,7 @@ zero5.push(function (z5) {
     const UNITS = { px: " px", tick: " 帧" };
     const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
     const KEYS = { left: 16777234, up: 16777235, right: 16777236, down: 16777237, escape: 16777216 };
-    const SHIFT = 33554432;
+    const SHIFT = 33554432, CTRL = 67108864;
 
     const settings = { step: STEPS[0][0], ground: true };
     let mode = "";            // the kind to place next, or empty to select and move
@@ -497,8 +497,15 @@ zero5.push(function (z5) {
         drag = null;
         say(painting() ? "拖出要" + (mode === PAINT ? "擦掉" : "画上") + "的范围，右键结束"
             : mode ? "点一下摆放" + kinds()[mode].label + "，右键取消。按住 Shift 不吸附" : "点选或拖动对象");
-        if (!inHand()) tiled.trigger("Zero5Author");
+        take(5);
         refresh();
+    }
+
+    // Again a few moments later: when the current layer has changed, Tiled goes back to the
+    // tool that was used on that kind of layer, but not at once.
+    function take(times) {
+        if (!inHand()) tiled.trigger("Zero5Author");
+        if (times > 1) Qt.callLater(() => take(times - 1));
     }
 
     // Undo can take away the object or its room while the button is held.
@@ -571,6 +578,11 @@ zero5.push(function (z5) {
             return refresh();
         }
         const object = objectAt(room, x, y);
+        if (modifiers & CTRL) {  // one more, or one less
+            const others = map.selectedObjects.filter(other => !object || other.id !== object.id);
+            if (object) select(map, room, others.length < map.selectedObjects.length ? others : others.concat(object));
+            return refresh();
+        }
         select(map, room, object ? [object] : []);
         if (object) {
             say(name(object) + "　" + object.x + ", " + object.y);
