@@ -6,7 +6,7 @@
 //
 //   var zero5 = zero5 || [];
 //   zero5.push(function (z5) {
-//       z5.action({ id: "Zero5Play", text: "从这里试玩", run: map => { ... } });
+//       z5.action({ id: "Zero5Count", text: "数一数房间", run: map => { ... } });
 //   });
 //
 // An installer that throws is reported in the console and does not stop the others.
