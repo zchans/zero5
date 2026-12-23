@@ -49,7 +49,7 @@ def records_of(digest):
 
 
 def check(map_path, base, source, records=None, tied=False, folder=None):
-    """`folder` is where the temporary files go."""
+    """`records` of playtests are looked for if there are none given. `folder` is where the temporary files go."""
     result, texts = export.run(map_path, base, source)
     if not texts:
         return result
@@ -59,7 +59,7 @@ def check(map_path, base, source, records=None, tied=False, folder=None):
                 raise play.CannotPlay("other_level", "%s 不是这份地图的试玩记录" % record)
             if not usable(record, result["digest"]):
                 raise play.CannotPlay("old_record", "%s 是旧格式的试玩记录，没有写玩家何时落地，请重新试玩" % record)
-        records = records or records_of(result["digest"])
+        records = records_of(result["digest"]) if records is None else records
         with tempfile.TemporaryDirectory(prefix="zero5-check-", dir=folder) as folder:
             folder = Path(folder).resolve()
             export.write(*texts, folder / "level.json")
@@ -85,6 +85,9 @@ def check(map_path, base, source, records=None, tied=False, folder=None):
             if finding.get("played"):
                 finding["played"]["record"] = str(records[finding["played"]["record"]])
         level = json.loads(texts[0])
+        visited = [room["id"] for room in found["rooms"]]
+        found["findings"] += [{"rule": "unchecked", "level": "note", "room": room["id"], "objects": [], "marks": []}
+                              for room in level["rooms"] if room["id"] not in visited]
         describe(found["findings"], level)
         rooms, levels = [room["id"] for room in level["rooms"]] + [""], list(LEVELS)
         found["findings"].sort(key=lambda finding: (levels.index(finding["level"]), rooms.index(finding["room"]), finding.get("at", [0])[0]))
@@ -186,6 +189,10 @@ def about_crowd(finding, names, _rooms):
 
 def cut(missing):
     return "、".join("%s差 %d px" % (label, missing[key]) for key, label in (("x", "横向"), ("above", "上方"), ("below", "下方")) if missing[key])
+
+
+def about_unchecked(_finding, _names, _rooms):
+    return "还没有出生点，没有检查", [("待实测", "放一个出生点再检查，守卫、同屏和落点才会量到")]
 
 
 def about_blind(finding, _names, _rooms):

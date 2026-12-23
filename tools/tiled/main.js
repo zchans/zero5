@@ -30,8 +30,9 @@ var zero5 = zero5 || [];
 
     z5.tell = text => tiled.alert(text, "Zero5");
     z5.ask = text => tiled.confirm(text, "Zero5");
-    // For a label with words that somebody else wrote: Tiled would take <b> for a tag.
-    z5.plain = text => String(text).replace(/</g, "＜");
+    // For a label with words that somebody else wrote. It would take <b> or &lt; for HTML and
+    // make the panel as wide as the longest word.
+    z5.plain = text => String(text).replace(/</g, "＜").replace(/&/g, "＆").replace(/[!-~]{30}/g, "$&\u200b");
 
     // --- menu -------------------------------------------------------------------
 

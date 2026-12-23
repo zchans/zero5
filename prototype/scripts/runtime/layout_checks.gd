@@ -26,6 +26,7 @@ const DESCENT_LEAD := 14
 class Crowd:
 	var bounds: Rect2i
 	var most := {"count": 0, "at": Vector2i.ZERO, "tick": 0, "boxes": []}
+	var full: Array[Dictionary] = []  # the different screens with too many guards, see screens()
 	var seen: Array[Rect2] = []  # all that each guard covered so far
 	var ticks := 0
 
@@ -37,6 +38,8 @@ class Crowd:
 			else: seen[i] = seen[i].merge(boxes[i])
 		var now := peak(bounds, boxes)
 		if now.count > most.count: most = {"count": now.count, "at": now.at, "tick": ticks, "boxes": boxes.duplicate()}
+		if now.count > Rules.MAX_VISIBLE:
+			for screen in screens(bounds, boxes): _keep(full, screen.merged({"tick": ticks, "boxes": boxes.duplicate()}))
 		ticks += 1
 
 	# If every guard could be anywhere on its patrol at the same time.
@@ -45,30 +48,53 @@ class Crowd:
 		for i in patrols.size(): sweeps.append(patrols[i].merge(seen[i]) if i < seen.size() else patrols[i])
 		return peak(bounds, sweeps).merged({"boxes": sweeps})
 
+	# The different sets of too many guards that fit on one screen, as indices in `who`.
+	# None of them is part of another.
+	static func screens(bounds: Rect2i, boxes: Array) -> Array[Dictionary]:
+		var ranges := _ranges(bounds, boxes)
+		var found: Array[Dictionary] = []
+		# The first screen that shows all of a set starts where one of them comes into view.
+		var xs := ranges.map(func(span: Rect2i) -> int: return span.position.x)
+		var ys := ranges.map(func(span: Rect2i) -> int: return span.position.y)
+		xs.sort()
+		ys.sort()
+		for x: int in xs:
+			for y: int in ys:
+				var at := Vector2i(x, y)
+				var who := range(ranges.size()).filter(func(i: int) -> bool: return ranges[i].has_point(at))
+				if who.size() > Rules.MAX_VISIBLE: _keep(found, {"who": who, "at": at})
+		return found
+
+	static func _keep(found: Array[Dictionary], screen: Dictionary) -> void:
+		var within := func(some: Dictionary, all: Dictionary) -> bool: return some.who.all(func(i: int) -> bool: return i in all.who)
+		if found.any(func(other: Dictionary) -> bool: return within.call(screen, other)): return
+		found.assign(found.filter(func(other: Dictionary) -> bool: return not within.call(other, screen)))
+		found.append(screen)
+
+	# The integer camera origins from which each box is seen with positive area, including
+	# the last allowed origin. Merely touching a box edge does not count.
+	static func _ranges(bounds: Rect2i, boxes: Array) -> Array[Rect2i]:
+		var origins := Rect2i(bounds.position, bounds.size - VIEW + Vector2i.ONE)
+		var ranges: Array[Rect2i] = []
+		for box: Rect2 in boxes:
+			var first := Vector2i(box.position.floor()) - VIEW + Vector2i.ONE
+			var visible := origins.has_area() and box.has_area()
+			ranges.append(origins.intersection(Rect2i(first, Vector2i(box.end.ceil()) - first)) if visible else Rect2i())
+		return ranges
+
 	# Pass one box per guard. Distinct guards with identical boxes still count.
 	static func peak(bounds: Rect2i, boxes: Array) -> Dictionary:
 		var best := {"count": 0, "at": bounds.position}
-		# Integer camera origins giving positive-area overlap, including the last
-		# allowed origin. Merely touching a box edge does not count.
-		var origins := Rect2i(bounds.position, bounds.size - VIEW + Vector2i.ONE)
-		if not origins.has_area(): return best
-		var ranges: Array[Rect2i] = []
+		var ranges := _ranges(bounds, boxes).filter(func(span: Rect2i) -> bool: return span.has_area())
 		var starts := {}
-		for box: Rect2 in boxes:
-			if not box.has_area(): continue
-			var first := Vector2i(box.position.floor()) - VIEW + Vector2i.ONE
-			var stop := Vector2i(box.end.ceil())
-			var span := origins.intersection(Rect2i(first, stop - first))
-			if span.has_area():
-				ranges.append(span)
-				starts[span.position.x] = true
+		for span: Rect2i in ranges: starts[span.position.x] = true
 		# Counts only increase where a guard enters. At each such X, sweep the
 		# vertical spans of active guards, combining tied arrivals and departures.
 		var xs := starts.keys()
 		xs.sort()
 		for x: int in xs:
 			var events := {}
-			for span in ranges:
+			for span: Rect2i in ranges:
 				if x < span.position.x or x >= span.end.x: continue
 				events[span.position.y] = events.get(span.position.y, 0) + 1
 				events[span.end.y] = events.get(span.end.y, 0) - 1

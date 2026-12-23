@@ -1,5 +1,6 @@
-// Puts the changes of an accepted plan into the open map, as one undo step. Either all of
-// them are made or none, and the file of the map is left alone.
+// Puts the changes of an accepted plan into the open map, as one undo step. They are tried
+// on a copy first: if one cannot be made, nothing happens to the map or its undo history.
+// The file of the map is left alone.
 var zero5 = zero5 || [];
 
 zero5.push(function (z5) {
@@ -39,27 +40,21 @@ zero5.push(function (z5) {
         }
     };
 
-    // `candidate` is the file of the checked copy. Unless the map comes out just like it,
-    // everything is taken back and an error is thrown.
+    const makeAll = (map, changes) => { for (const change of changes) make[change.op](map, change); };
+
+    // `candidate` is the file of the checked map, which the map has to become. A copy of the
+    // map is left next to it.
     z5.apply = function (map, changes, candidate, text) {
         for (const change of changes) {
             const why = refusal(map, change);
             if (why) throw new Error(change.id + " " + why);
         }
-        const wanted = z5.content(tiled.mapFormat("json").read(candidate));
-        let failed = null;  // Tiled does not pass on what is thrown in a macro
-        map.macro(text, () => {
-            try {
-                for (const change of changes) make[change.op](map, change);
-                if (z5.content(map) !== wanted) throw new Error("改完的地图和检查过的不一样");
-            } catch (error) {
-                failed = error;
-            }
-        });
-        if (!failed) return;
-        map.undo();
-        map.macro(text, () => {});  // else redo would bring back half of it
-        map.undo();
-        throw failed;
+        const json = tiled.mapFormat("json"), path = FileInfo.path(candidate) + "/copy.tmj";
+        const failed = json.write(map, path);
+        if (failed) throw new Error("写不了副本：" + failed);
+        const copy = json.read(path);
+        makeAll(copy, changes);
+        if (z5.content(copy) !== z5.content(json.read(candidate))) throw new Error("改完的地图和检查过的不一样");
+        map.macro(text, () => makeAll(map, changes));
     };
 });

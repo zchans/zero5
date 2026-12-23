@@ -161,18 +161,23 @@ func _guards(here: Zone, index: int) -> void:
 		await get_tree().physics_frame
 	var potential := crowd.potential(patrols)
 	summary.merge({"most": crowd.most.count, "potential": potential.count, "ticks": crowd.ticks})
-	if potential.count <= Rules.MAX_VISIBLE: return
-	var worst: Dictionary = crowd.most if crowd.most.count > Rules.MAX_VISIBLE else potential
-	var view := Rect2(worst.at, Checks.VIEW)
-	var inside := range(ids.size()).filter(func(i: int) -> bool: return view.intersects(worst.boxes[i]))
-	var played := _crowds(here.id, patrols[0].size.y, _guard_body(guards[0]).size.x if is_instance_valid(guards[0]) else 18.0)
-	var level := "fail" if worst == crowd.most or played.get("count", 0) > Rules.MAX_VISIBLE else "risk"
-	# Guards that hold a gate are fought together on purpose.
-	if route.zone(index).exit_kind == Zone.Exit.LOCK: level = "note"
-	var more := {"count": worst.count, "ticks": crowd.ticks, "locked": level == "note", "played": played,
-		"marks": [_view(worst.at)] + inside.map(func(i: int) -> Array: return _mark("bad", worst.boxes[i]))}
-	if worst == crowd.most: more.tick = crowd.most.tick
-	_found("crowd", level, inside.map(func(i: int) -> String: return ids[i]), view.get_center(), more)
+	# What was seen says more than what is possible with the same guards.
+	var possible := Checks.Crowd.screens(crowd.bounds, potential.boxes).filter(func(screen: Dictionary) -> bool:
+		return not crowd.full.any(func(other: Dictionary) -> bool:
+			var common: int = screen.who.filter(func(i: int) -> bool: return i in other.who).size()
+			return common == mini(screen.who.size(), other.who.size())))
+	var width := _guard_body(guards[0]).size.x if is_instance_valid(guards[0]) else 18.0
+	for screen: Dictionary in crowd.full + possible:
+		var who: Array = screen.who.map(func(i: int) -> String: return ids[i])
+		var boxes: Array = screen.get("boxes", potential.boxes)
+		var played := _crowds(here.id, who, patrols[0].size.y, width)
+		var level := "fail" if screen.has("tick") or played.get("count", 0) > Rules.MAX_VISIBLE else "risk"
+		# Guards that hold a gate are fought together on purpose.
+		if route.zone(index).exit_kind == Zone.Exit.LOCK: level = "note"
+		var more := {"count": who.size(), "ticks": crowd.ticks, "locked": level == "note", "played": played,
+			"marks": [_view(screen.at)] + screen.who.map(func(i: int) -> Array: return _mark("bad", boxes[i]))}
+		if screen.has("tick"): more.tick = screen.tick
+		_found("crowd", level, who, Rect2(screen.at, Checks.VIEW).get_center(), more)
 
 static func _guard_body(guard: RmzClassicEnemy) -> Rect2:
 	var shape := guard._body_collision
@@ -229,14 +234,16 @@ func _defeats(id: String) -> Dictionary:
 			if line.get("type") == "defeat" and line.id == id: return {"record": i, "tick": line.tick}
 	return {}
 
-func _crowds(room: String, height: float, width: float) -> Dictionary:
+# The most of these guards that were in view at once.
+func _crowds(room: String, who: Array, height: float, width: float) -> Dictionary:
 	var most := {}
 	for i in records.size():
 		for line: Dictionary in records[i]:
 			if line.get("type") != "tick" or line.get("room") != room: continue
 			var view := Rect2(line.camera[0], line.camera[1], Checks.VIEW.x, Checks.VIEW.y)
 			var count := 0
-			for id: String in line.guards:
+			for id: String in who:
+				if id not in line.guards: continue
 				var at: Array = line.guards[id]
 				if view.intersects(Rect2(at[0] - width / 2, at[1] - height, width, height)): count += 1
 			if count > most.get("count", 0): most = {"record": i, "tick": line.tick, "count": count}

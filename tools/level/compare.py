@@ -9,11 +9,9 @@ plan on a copy, then check.py looks at the original and the copies, which tells 
 findings that a plan would add or remove.
 """
 import argparse
-from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
-import shutil
 import signal
 import sys
 import tempfile
@@ -27,7 +25,7 @@ import validate  # noqa: E402
 
 DRAFTS = validate.ROOT / "build/review"  # where the editor puts its copies
 PLANS = 2
-SAME = ("rule", "level", "room", "objects", "title")  # two findings with these alike are the same
+LEVELS = list(check.LEVELS)  # the worst first
 
 
 def read_request(path):
@@ -47,23 +45,35 @@ def _plans(value):
     return "" if isinstance(value, list) and 1 <= len(value) <= PLANS else "应为 1 到 %d 个方案" % PLANS
 
 
-def without(findings, others):
-    """The findings that are not among the others."""
-    def key(finding):
-        return json.dumps([finding.get(name) for name in SAME])
-    known, found = Counter(map(key, others)), []
-    for finding in findings:
-        known[key(finding)] -= 1
-        if known[key(finding)] < 0:
-            found.append(finding)
-    return found
+def covers(old, new):
+    """Whether a finding tells nothing that another one did not tell already."""
+    if any(old.get(name) != new.get(name) for name in ("rule", "room")) or LEVELS.index(old["level"]) > LEVELS.index(new["level"]):
+        return False
+    if new["rule"] == "crowd":  # fewer of the same guards are no new crowd
+        return set(new["objects"]) <= set(old["objects"])
+    if old["objects"] != new["objects"]:
+        return False
+    if new["rule"] == "guard":
+        return _faults(new) <= _faults(old)
+    return all(old.get(name) == new.get(name) for name in ("title", "why", "from", "to"))
+
+
+def _faults(finding):
+    return {(kind, fault.get("why")) for kind, fault in finding["failed"].items()}
+
+
+def differences(before, after):
+    """The findings that a plan adds, those that it makes milder, and those that it removes."""
+    new = [finding for finding in after if not any(covers(old, finding) for old in before)]
+    eased = [finding for finding in after if finding not in new and not any(covers(finding, old) for old in before)]
+    gone = [old for old in before if not any(covers(finding, old) for finding in after) and not any(covers(old, finding) for finding in eased)]
+    return {"new": new, "eased": eased, "gone": gone}
 
 
 def compare(draft, request, source, folder, tied=False):
     """Leaves the candidates in the folder, as plan-1.tmj and plan-2.tmj."""
     result = {"ok": True, "source": source, "plans": []}
-    paths = [folder / "original.tmj"]
-    context.save(paths[0], proposal.candidate_text(draft.data, draft.base, paths[0]))
+    maps = []
     for number, plan in enumerate(request["plans"], 1):
         found, data = proposal.check(draft, request["selection"], plan["proposal"], plan.get("groups"))
         proposal.tell(found)
@@ -72,34 +82,35 @@ def compare(draft, request, source, folder, tied=False):
         if data and not found["changes"]:
             entry.update(ok=False, text="没有选中任何一组")
         elif data:
-            paths.append(folder / ("plan-%d.tmj" % number))
-            context.save(paths[-1], proposal.candidate_text(data, draft.base, paths[-1]))
-            entry["map"] = str(paths[-1])
+            maps.append(folder / ("plan-%d.tmj" % number))
+            context.save(maps[-1], proposal.candidate_text(data, draft.base, maps[-1]))
+            entry["map"] = str(maps[-1])
     # Playtests do not count here: there are none of a plan, which alone would be a difference.
-    with ThreadPoolExecutor() as pool:
-        checks = dict(zip(map(str, paths), pool.map(lambda path: check.check(path, folder, source, (), tied, folder), paths)))
-    paths[0].unlink()
-    for found in checks.values():
+    with tempfile.TemporaryDirectory(prefix="zero5-compare-") as temporary, ThreadPoolExecutor() as pool:
+        copy = Path(temporary).resolve() / "original.tmj"
+        context.save(copy, proposal.candidate_text(draft.data, draft.base, copy))
+        original, *others = pool.map(lambda path: check.check(path, path.parent, source, [], tied, temporary), [copy] + maps)
+    for found in [original] + others:
         check.tell(found)
-    original = checks[str(paths[0])]
-    for found in checks.values():
         if "findings" not in found:  # the game did not run, so nothing can be told about any plan
             return {"ok": False, "text": found["text"], "errors": found["errors"]}
     result.update(digest=original["digest"], findings=original["findings"])
-    for entry in result["plans"]:
-        if "map" in entry:
-            judge(entry, original["findings"], checks[entry["map"]])
+    for entry, found in zip([entry for entry in result["plans"] if "map" in entry], others):
+        judge(entry, original["findings"], found, request["selection"]["room"])
     result["text"] = "比较了 %d 个方案，原稿有 %d 条提醒" % (len(result["plans"]), len(original["findings"]))
     return result
 
 
-def judge(entry, before, found):
+def judge(entry, before, found, room):
     """What the findings say about a plan. One that breaks another rule cannot be taken."""
-    entry.update(findings=found["findings"], new=without(found["findings"], before), gone=without(before, found["findings"]))
+    entry.update(differences(before, found["findings"]), findings=found["findings"])
     broken = sum(finding["level"] == "fail" for finding in entry["new"])
     entry["ok"] = not broken
     parts = ["不能采纳，会多出 %d 处不合规则" % broken if broken else entry["text"]]
-    parts += ["%s %d 条提醒" % (word, count) for word, count in (("多出", len(entry["new"]) - broken), ("消除", len(entry["gone"]))) if count]
+    parts += ["%s %d 条提醒" % (word, count) for word, count in (
+        ("多出", len(entry["new"]) - broken), ("减轻", len(entry["eased"])), ("消除", len(entry["gone"]))) if count]
+    if any(finding["rule"] == "unchecked" and finding["room"] == room for finding in found["findings"]):
+        parts.append("但这个房间还没有出生点，守卫和同屏人数都没有检查")
     entry["text"] = "，".join(parts)
 
 
@@ -107,7 +118,7 @@ def told(result):
     lines = [result["text"]] if result["ok"] else [result["text"]] + ["  " + error["text"] for error in result["errors"]]
     for entry in result.get("plans", []):
         lines += ["", "方案 %s：%s" % (entry["label"], entry["text"])] + proposal.told(entry["proposal"]).split("\n")[1:]
-        for key, word in (("new", "新增"), ("gone", "消除")):
+        for key, word in (("new", "多出"), ("eased", "减轻"), ("gone", "消除")):
             for finding in entry.get(key, []):
                 lines.append("%s  %s  %s" % (word, check.LEVELS[finding["level"]], finding["title"]))
                 lines += ["    " + line for line in finding["lines"]]
@@ -129,18 +140,18 @@ def main(argv=None):
     args = parser.parse_args(argv)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     base, source = play.origin(parser, args)
-    folder = args.output or Path(tempfile.mkdtemp(prefix="zero5-compare-"))
-    try:
-        folder.mkdir(parents=True, exist_ok=True)
-        request = read_request(args.request)
-        result = compare(context.read_map(args.map, base), request, source, folder.resolve(), args.tied)
-    except validate.MapError as error:
-        result = {"ok": False, "text": "没有比较，%d 处错误" % len(error.errors), "errors": error.errors}
-        play.tell_errors(result["errors"])
-    except OSError as error:
-        parser.error("写不了 %s：%s" % (folder, error.strerror))
+    with tempfile.TemporaryDirectory(prefix="zero5-compare-") as temporary:
+        folder = args.output or Path(temporary)
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            request = read_request(args.request)
+            result = compare(context.read_map(args.map, base), request, source, folder.resolve(), args.tied)
+        except validate.MapError as error:
+            result = {"ok": False, "text": "没有比较，%d 处错误" % len(error.errors), "errors": error.errors}
+            play.tell_errors(result["errors"])
+        except OSError as error:
+            parser.error("写不了 %s：%s" % (folder, error.strerror))
     if not args.output:
-        shutil.rmtree(folder, ignore_errors=True)
         for entry in result.get("plans", []):
             entry.pop("map", None)
     elif args.tied and folder.resolve().parent == DRAFTS:
