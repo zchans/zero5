@@ -87,6 +87,7 @@ func _heaviest(here: Dictionary, groups: Array, counts: Dictionary, with: Array,
 # Whether one of them only ever begins, also again, when the other has been cleared.
 static func _apart(here: Dictionary, one: Dictionary, two: Dictionary) -> bool:
 	if one.id not in two.after and two.id not in one.after: return false
+	if (one if one.id in two.after else two).starts == 1: return true
 	return here.events.all(func(event: Dictionary) -> bool:
 		if not event.can or event.do != "start" or event.target not in [one.id, two.id]: return true
 		var other: String = two.id if event.target == one.id else one.id
@@ -128,6 +129,7 @@ func _look(room: String, here: Dictionary) -> void:
 	for event: Dictionary in here.events:
 		if not event.has("can"): event.can = false
 	_order(here)
+	_number(here, home)
 	for event: Dictionary in here.events:
 		if event.can and event.do == "open": _opened.get_or_add(event.target, []).append(event)
 	for group: Dictionary in here.groups:
@@ -142,6 +144,23 @@ func _look(room: String, here: Dictionary) -> void:
 		if event.can and event.do == "shut" and openers(event.target).is_empty():
 			_fault("closed", "risk", room, event, "关上以后不会再打开", "%s 关上以后，没有事件把它打开" % event.target)
 	_loops(room, here, home)
+
+# How often each group can begin in one visit, at most: an event happens no more often than
+# what it waits for. Grows from the groups that begin by themselves on, `times` ends it.
+func _number(here: Dictionary, home: Dictionary) -> void:
+	var starts := {}
+	for group: Dictionary in here.groups: starts[group.id] = 0 if group.trigger == "event" else 1
+	var events: Array = here.events.filter(func(event: Dictionary) -> bool: return event.can and event.do == "start")
+	var more := true
+	while more:
+		more = false
+		for group: Dictionary in here.groups:
+			var count := 0 if group.trigger == "event" else 1
+			for event: Dictionary in events:
+				if event.target == group.id: count += mini(event.times, starts.get(home.get(event.source, event.source), 1))
+			more = more or count > starts[group.id]
+			starts[group.id] = count
+	for group: Dictionary in here.groups: group.starts = starts[group.id]
 
 # The groups that have to be cleared before each one can begin.
 func _order(here: Dictionary) -> void:
@@ -178,12 +197,13 @@ func _loops(room: String, here: Dictionary, home: Dictionary) -> void:
 		if event.can and event.do == "start":
 			next.get_or_add(home.get(event.source, event.source), []).append([event.target, event])
 	for group: Dictionary in here.groups:
+		if group.starts < 2: continue
 		var seen := {}
 		var waiting := [group.id]
 		while waiting:
 			for step: Array in next.get(waiting.pop_back(), []):
 				if step[0] == group.id and not seen.has(group.id):
-					_fault("loop", "note", room, group, "遭遇组会重复出现", "由 %s 再次开始，最多再来 %d 次" % [step[1].id, step[1].times])
+					_fault("loop", "note", room, group, "遭遇组会重复出现", "由 %s 再次开始，最多再来 %d 次" % [step[1].id, group.starts - 1])
 				if not seen.has(step[0]):
 					seen[step[0]] = true
 					waiting.append(step[0])

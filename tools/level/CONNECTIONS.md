@@ -84,7 +84,7 @@ F7 的检查和「房间连接」面板用同样的规则，见[检查说明](CH
 ## 给后续任务
 
 - 连接表由 [level_passages.gd](../../prototype/scripts/runtime/level_passages.gd) 建立，工厂用的是它的父类 [stage_route.gd](../../prototype/scripts/runtime/stage_route.gd)。`ways(区)` 列出一个区的全部出口，`way_in(区)` 是最先通到这里的那条，`faults` 是上表里的问题。
-- **ED12**：改 `route.ways(区)[序号].gate` 为 `open` 或 `shut`，下一帧生效，过门途中除外。重试不会改回来，由改它的一方负责。
+- [level_stage.gd](../../prototype/scripts/level_stage.gd) 的 `gate_exit(编号, 条件)` 在游戏中开关出口，过门途中除外。每次进房间改回地图里填的条件。
 - **ED13**：梯子已经登记在 [modules/passages.json](modules/passages.json) 里，不用再登记。地形条目可以写 `tileset`，第一次画的时候面板会把它加进地图。
 - 导出文件里没有 `gate` 的出口按 `style` 处理，所以 ED11 以前导出的关卡仍能打开。
 - 触发范围在 [factory_passage.gd](../../prototype/scripts/runtime/factory_passage.gd) 的 `mouth` 和 [rooms.js](../tiled/rooms.js) 里各写了一份，问题的规则也是。[test_tiled_rooms.py](../tests/test_tiled_rooms.py) 用同一批地图对照两边。

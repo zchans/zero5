@@ -7,7 +7,7 @@
 1. 点选一个出生点，按 **F9**，或在「Map」菜单里点「从这里试玩」。选中别的对象时，从同一房间里离它最近的出生点开始。在 Layers 里点了别的房间，就从那个房间开始，优先用关卡起点，没有就用第一个出生点。
 2. 游戏在单独的窗口里打开，编辑器照常可用。再按一次 F9 会结束这一局，用最新的草稿重新开始。
 3. 在游戏里，R 重试当前房间，**F5** 从入口重来，**F10** 返回编辑器。暂停菜单里的「返回编辑器」和直接关窗口也可以。过关后按 R 也是从入口重来。关掉 Tiled 时游戏一起结束。
-4. 返回编辑器后，有受击、阵亡或错误时试玩面板会自动打开，按帧列出是谁打中的。点「在地图上定位」，选中那个对象并把画面移过去。试的是 AI 的方案时，定位到的是它现在在地图里的位置。
+4. 返回编辑器后，有受击、阵亡或错误时试玩面板会自动打开，按帧列出是谁打中的。点「在地图上定位」，选中那个对象并把画面移过去。列表后面接着[遭遇组和事件](ENCOUNTERS.md)的经过，例如哪一帧来了第二波。试的是 AI 的方案时，定位到的是它现在在地图里的位置。
 
 也可以从「Map」菜单打开试玩面板，在「入口」里固定一个出生点，这时不再跟随选区。从那里沿出口走不到的房间不出现，其余照常[连接](CONNECTIONS.md)。
 
@@ -53,19 +53,23 @@ python3 tools/level/play.py levels/demo.tmj --replay build/play/<目录>/record.
 | `start` | 第一行 | `format`、`schema_version`、`level`、`digest`、`entrance`、`settings` 配装、护甲芯片和跳跃宽限、`notes` 提示 |
 | `refused` | 没能开始，代替 `start` | `problems` |
 | `room` | 进入房间 | `room`、`why`。`why` 是 `start`、`exit`、`death` 阵亡后、`key` 按 R、`menu` 菜单里重试或 `restart` 从入口重来。`exit` 时 `by` 是走过的出口 |
-| `tick` | 每个物理帧 | `frame` 引擎帧号，`room`，`held` 按住的动作和力度，`pressed`、`released`、`direction_edge`，`player`、`hp`、`state`，`on` 是 `floor` 站在地面或 `ladder` 抓着梯子，腾空时没有。`schema_version` 为 1 的记录都没有 `on`。`camera` 画面左上角，`guards` 每名守卫的位置和状态，`shots` 每颗敌弹的位置和发射者 |
+| `tick` | 每个物理帧 | `frame` 引擎帧号，`room`，`held` 按住的动作和力度，`pressed`、`released`、`direction_edge`，`player`、`hp`、`state`，`on` 是 `floor` 站在地面或 `ladder` 抓着梯子，腾空时没有。`schema_version` 为 1 的记录都没有 `on`。`in_room` 进房间后的第几帧，开门和换房间时停着。`camera` 画面左上角，`guards` 每名守卫的位置和状态，`bosses` 每个首领的位置、生命和阶段，没有首领时不写，`shots` 每颗敌弹的位置和发射者 |
 | `hit` | 受击 | `by` 对象编号，`cause` 是 `shot` 或 `touch`，`damage`、`hp` 剩余，`player`，`at` 伤害来源的位置，子弹另有 `fired` 发射帧 |
 | `death` | 阵亡 | `cause` 除上面两种外还有 `fall` 掉出房间和 `hazard` 危险地形，`by`、`player` |
-| `defeat` | 击破守卫 | `id` |
+| `defeat` | 击破守卫或首领 | `id` |
+| `group` | 遭遇组有变化 | `id`，`does` 是 `start` 开始、`wave` 来了一波或 `clear` 清空，`wave` 第几波，`in_room`。`kept` 表示以前清空过，这次没有出现 |
+| `arrive` | 守卫或首领出现 | `id`、`in_room` |
+| `event` | 事件发生 | `id`、`does`、`target`、`in_room` |
 | `menu`、`restart` | 关闭暂停菜单、按 F5 | 供回放使用 |
-| `clear` | 过关 | `by` 出口，`elapsed`、`retries` |
+| `clear` | 过关 | `by` 出口或通关的事件，`in_room`，`elapsed`、`retries` |
 | `end` | 最后一行 | `why` 是 `left` 返回编辑器、`closed` 关窗口、`replayed` 回放完毕或 `stopped` 从编辑器结束。没有这一行说明游戏崩溃或被强行结束 |
 
 事件的 `tick` 是它后面那一帧的编号。
 
 ## 给后续任务
 
-- 结果里的 `hits`、`deaths` 和 `errors` 都带 `text`，可以直接显示。
+- 结果里的 `hits`、`deaths`、`events` 和 `errors` 都带 `text`，可以直接显示。
+- `python3 tools/level/timeline.py` 把记录里的遭遇组和事件列成[逐帧的表](ENCOUNTERS.md#逐帧的顺序)。
 - 记录也是[关卡检查](CHECKS.md)的实测依据。
 - 编辑器脚本用 `zero5.api.play` 的 `start(map)`、`stop()`、`locate(moment)` 和 `last()`，见 [play.js](../tiled/play.js)。
 - 对比两个方案时用[比较程序](REVIEW.md#命令行)的 `--replay`，它让同一组按键在原稿和各方案上各跑一遍。

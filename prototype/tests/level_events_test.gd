@@ -630,13 +630,13 @@ func _lock() -> void:
 	await _tick()
 	var clear: int = stage.run.tick
 	_check(_when("a.k", "clear") == [clear] and _now("a.never") == WAITS, "lock: last clear %s" % [_when("a.k", "clear")])
-	# "Each tick does the room first, so the door opens on the tick of the clear."
+	# A lock waits until the last one has burst, as in the factory.
 	var opened: int = stage.run.tick if not stage.passage.locked else -1
 	for i in 60:
 		if opened >= 0: break
 		await _tick()
 		if not stage.passage.locked: opened = stage.run.tick
-	_check(opened == clear, "lock: cleared at tick %d, open at tick %d" % [clear, opened])
+	_check(opened == clear + 18, "lock: cleared at tick %d, open at tick %d" % [clear, opened])
 	_check(await _try_exit(), "lock: the door does not take the player")
 	# A delayed start of a cleared group keeps it shut as well.
 	if not await _open(_one("lock-delay", [_group("a", "g", 60), _foe("a", "one", 130, "g"), _exit("a", "exit", "lock", 202),
@@ -846,8 +846,7 @@ func _loop_note() -> void:
 	if not await _open(path): return
 	var order := await _rounds("ring of 1 and 99")
 	_check(order == ["a.one", "a.two", "a.one"], "ring of 1 and 99: %s" % [order])
-	_check(notes.size() == 2 and notes[0][1].ends_with("最多再来 1 次") and notes[1][1].ends_with("最多再来 1 次"),
-			"both come again once at most, the notes say %s" % [notes])
+	_check(notes == [["a.g", "由 a.2 再次开始，最多再来 1 次"]], "only g comes again, once, the notes say %s" % [notes])
 
 func _empty_ring() -> void:
 	if not await _open(_one("empty-ring", [_group("a", "e", 200, "room"), _exit("a", "exit", "lock", 202),

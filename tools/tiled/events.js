@@ -99,13 +99,25 @@ zero5.push(function (z5) {
         for (const event of here.events)
             if (event.can && event.do === "shut" && !table.openers(event.target).length && !here.events.some(other => other.can && other.do === "open" && other.target === event.target))
                 fault("closed", "关上 " + named(get(event.target).object) + " 以后，没有事件把它打开", event);
-        for (const group of here.groups) {
+        // How often each group can begin in one visit, at most, like _number() in level_events.gd.
+        const starting = here.events.filter(event => event.can && event.do === "start");
+        for (const group of here.groups) group.starts = group.trigger === "event" ? 0 : 1;
+        for (let more = true; more;) {
+            more = false;
+            for (const group of here.groups) {
+                const count = starting.filter(event => event.target === group.id)
+                    .reduce((sum, event) => sum + Math.min(event.times, home(event) ? home(event).starts : 1), group.trigger === "event" ? 0 : 1);
+                more = more || count > group.starts;
+                group.starts = count;
+            }
+        }
+        for (const group of here.groups.filter(group => group.starts > 1)) {
             const found = [], waiting = [group];
             while (waiting.length) {
                 const from = waiting.pop();
-                for (const event of here.events) {
-                    if (!event.can || event.do !== "start" || home(event) !== from) continue;
-                    if (event.target === group.id && !found.includes(group)) fault("loop", "会重复出现，由 " + named(event.object) + " 再次开始，最多再来 " + event.times + " 次", group);
+                for (const event of starting) {
+                    if (home(event) !== from) continue;
+                    if (event.target === group.id && !found.includes(group)) fault("loop", "会重复出现，由 " + named(event.object) + " 再次开始，最多再来 " + (group.starts - 1) + " 次", group);
                     if (found.includes(groupOf(event.target))) continue;
                     found.push(groupOf(event.target));
                     waiting.push(groupOf(event.target));
