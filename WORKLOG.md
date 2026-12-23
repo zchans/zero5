@@ -440,3 +440,14 @@
 - 遗留　未重建预构建本地/便携构建包与 Windows ZIP；实体显卡、真实手柄及 Windows 实机验收待后续进行。
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　`ED04` 已由 Claude 领取、`REF01` 仍在进行中；若需继续编辑器主线可待 `ED04` 合入或并行领取 `ED07`。
+
+## 2026-12-23T01:09:37Z | ED04 | Claude | 已完成
+- 开始时间　2026-12-23T00:23:23Z
+- 基线　main 88a81bd 起步，中途合入 main ef85b84（UI01），无冲突。
+- 改动　Tiled 1.12.2 的中文关卡面板和画布工具。能新建关卡与房间，拖出矩形画地形并自动选边，摆放、拖动、吸附、落地、复制换号、删除前查引用、锁定房间或图层，画布上显示身高框、巡逻范围和房间边界。每次操作一步撤销。Tiled 自带复制留下的重复编号和小数坐标可一键修复。main.js 给后续工具留独立的菜单登记接口。类型表的 values 新增可选的 labels，出口样式有了中文名。
+- 文件　新增 tools/tiled/main.js、author.js、README.md、zero5.tiled-project、tools/tests/test_tiled_author.py。修改 tools/level/catalog.py、catalog.json、README.md、EXPORT.md、tools/tests/test_level_catalog.py、.gitignore、ROADMAP.md。
+- 验证　TILED_BIN 指向 1.12.2，python3 -B -m unittest discover -s tools/tests 119 项通过，其中 32 项在真编辑器里跑，含从空图搭出样例布局后导出与 level_demo.json 一致、保存重开再导出逐字节一致。另在 Xvfb 里用真实鼠标键盘验收两轮，首轮未过并发现 8 处问题，次轮全部修好，从空图到样例布局导出只差自动编号；次轮又发现 2 处，已修，其中图层选择用真鼠标复查。两轮独立代码审查的问题均已修。24 处故意改坏抓住 22 处，余下 1 处补了检查，1 处为多余代码。合入 UI01 后冒烟、基础 56 项和双包隔离检查通过，之后 prototype 未变。
+- 遗留　只在 Linux 和无窗口管理器的虚拟屏幕上测过，Windows、macOS 和真实桌面的焦点行为未测。Ctrl+Z 后要把鼠标移到画布，面板才更新，因为 Tiled 不通知撤销。合并复制出来的对象图层会叠出两份对象，检查程序看不出来，说明里已写明要删除而不是合并。守卫埋进地里没有提示，由 ED06 接入。锁定只能到房间和图层。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　审核合并 claude/ed04-author-179798543624811。随后按 list 核对队列，主线领取 ED05，先读 tools/tiled/README.md 的“给后续工具”和 tools/level/PLAY.md 的“交给 ED05”。ED06、ED07 可由其他代号并行。
+- 整合　2026-12-23 用户授权直接合入 main，将 6beede0 压缩合并到 ef85b84，未经 Codex 审核。合并前再次核验领取仍为 VERIFIED，main 无新提交，内容与已验收的分支一致，只改交接说明。

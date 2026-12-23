@@ -1,0 +1,18 @@
+{
+    "automappingRulesFile": "",
+    "commands": [
+    ],
+    "compatibilityVersion": 1100,
+    "extensionsPath": "tools/tiled",
+    "folders": [
+        "levels"
+    ],
+    "properties": [
+    ],
+    "propertyTypes": [
+        {"id": 1, "name": "player_start", "type": "class", "color": "#ff38b6ff", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 2, "name": "guard", "type": "class", "color": "#ffff5a4f", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 3, "name": "pad", "type": "class", "color": "#ff8be6cb", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 4, "name": "exit", "type": "class", "color": "#ffffd24a", "drawFill": true, "members": [], "useAs": ["object"]}
+    ]
+}
