@@ -23,8 +23,8 @@ for test in initial_menu_test input_prompts_test audio_release_test input_chords
     echo "PASS $test"
 done
 
-# Physics order, shots, boss windows, boss regression, belt phases, animation lifetimes, room transitions, jump tolerances, the camera, added zones and exported levels must be render-independent.
-for test in runtime_order_test factory_guard_fire_test factory_boss_window_test factory_boss_regression_test factory_machinery_test factory_animation_regression_test factory_passage_test factory_jump_tolerance_test factory_camera_test factory_new_zone_test level_play_test; do
+# Physics order, shots, boss windows, boss regression, belt phases, animation lifetimes, room transitions, jump tolerances, the camera, added zones, exported levels and the keys of a real playtest must be render-independent.
+for test in runtime_order_test factory_guard_fire_test factory_boss_window_test factory_boss_regression_test factory_machinery_test factory_animation_regression_test factory_passage_test factory_jump_tolerance_test factory_camera_test factory_new_zone_test level_play_test editor_demo_test; do
     reference=""
     for fps in 30 60 120 144; do
         log="$temp/$test-$fps.log"
@@ -42,6 +42,7 @@ for test in runtime_order_test factory_guard_fire_test factory_boss_window_test 
             factory_camera_test) trace=$(grep '^CAMERA RESULT ' "$log") ;;
             factory_new_zone_test) trace=$(grep '^NEW ZONE RESULT ' "$log") ;;
             level_play_test) trace=$(grep '^LEVEL RESULT ' "$log") ;;
+            editor_demo_test) trace=$(grep '^EDITOR DEMO RESULT ' "$log") ;;
         esac
         echo "$fps FPS $trace"
         if [[ -n "$reference" && "$trace" != "$reference" ]]; then echo "$test replay mismatch"; cat "$log"; exit 1; fi
