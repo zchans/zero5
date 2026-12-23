@@ -138,6 +138,12 @@ def summary(lines):
             "hits": moments(lines, "hit"), "deaths": moments(lines, "death")}
 
 
+def story(lines, names):
+    """What happened with encounters, for the panel of the editor: each with its object."""
+    return [{"tick": row["tick"], "object": row["object"], "text": "第 %d 帧，%s" % (row["tick"], row["text"])}
+            for row in happened(lines, names) if row["type"] in ("group", "arrive", "event")]
+
+
 GROUP = {"start": "%s 开始", "wave": "%s 第 %d 波", "clear": "%s 清空"}
 ACTIONS = {"open": "打开 %s", "shut": "关上 %s", "start": "开始 %s", "phase": "%s 进第二阶段", "finish": "通关%s"}
 WHY = {"start": "从入口开始", "exit": "从 %s 进来", "death": "阵亡后重来", "key": "按键重来", "menu": "从菜单重来", "restart": "从入口重来"}
@@ -170,7 +176,7 @@ def happened(lines, names):
             text = "过关，%s" % names.get(line["by"], line["by"])
         else:
             continue
-        found.append({"tick": line["tick"], "at": counts.get(line["tick"], line.get("in_room")), "room": line["room"], "type": kind, "text": text})
+        found.append({"tick": line["tick"], "at": counts.get(line["tick"], line.get("in_room")), "room": line["room"], "type": kind, "object": line.get("id", ""), "text": text})
     return found
 
 
@@ -254,6 +260,7 @@ def play(map_path, base, source, entrance="", session=None, replay=None, headles
         names = names_of(level)
         for line in result["hits"] + result["deaths"]:
             line["name"] = names.get(line["by"], "")
+        result["events"] = story(lines, names)
         first, last = (lines[0], lines[-1]) if lines else ({}, {})
         if first.get("type") != "start":
             # Without a record the reasons are only on the console.

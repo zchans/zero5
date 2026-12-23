@@ -46,7 +46,7 @@ def main(argv=None):
     validate.use_utf8()
     args = parser.parse_args(argv)
     record = args.record or max(play.SESSIONS.glob("*/record.jsonl"), default=None)
-    if not record or not any(line["type"] in ("start", "tick") for line in play.read_record(record)):
+    if not record or not any(line["type"] in ("start", "tick", "room") for line in play.read_record(record)):
         print("没有试玩记录%s" % ("：%s" % record if record else "，先试玩一次"), file=sys.stderr)
         return 1
     rows = read(record)

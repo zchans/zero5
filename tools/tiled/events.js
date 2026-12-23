@@ -212,8 +212,10 @@ zero5.push(function (z5) {
                 for (const [left, top, w, h] of flight(enemy.object, all[0])) picture.fill(left, top, w, h, light(color, chosen.includes(enemy.object.id) ? 45 : 25));
             show(enemy.object, color, 2, 90);
             if (!colors[enemy.group]) continue;
-            picture.fill(x - 1, y - 15, 4 * 2 * String(enemy.wave).length + 2, 13, 0xc0000000);
-            picture.digits(String(enemy.wave), x + 1, y - 13, 2, strong(color));
+            // Beside the body: the name that Tiled writes is above it.
+            const wide = 8 * String(enemy.wave).length + 2;
+            picture.fill(x - wide - 3, y + 10, wide, 14, 0xc0000000);
+            picture.digits(String(enemy.wave), x - wide - 1, y + 12, 2, strong(color));
         }
         for (const event of here.events) {
             const from = event.source && z5.find(map, event.source), to = DO[event.do] && event.target && z5.find(map, event.target);

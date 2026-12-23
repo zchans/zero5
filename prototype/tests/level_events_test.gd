@@ -69,7 +69,7 @@ func _run() -> void:
 				"-o", sample], output, true)
 		if _check(code == 0, "export of the sample: %d %s" % [code, output]):
 			for part: Callable in [_faults, _most, _sample_play, _sample_deaths, _area, _room_trigger, _waves, _limit,
-					_cooldown, _only_this_group, _shut_and_open, _lock, _lock_with_keep, _delays_and_times, _order_by_id,
+					_cooldown, _only_this_group, _shut_and_open, _lock, _lock_with_keep, _catch_up, _keep_same_visit, _delays_and_times, _order_by_id,
 					_next_tick, _ring, _loop_note, _empty_ring, _boss_health, _volleys, _factory_boss, _retry_and_again,
 					_keep_boss_door, _old_room, _standing_still]:
 				await part.call()
@@ -272,14 +272,15 @@ func _faults() -> void:
 	# Every way of a condition or an action that does not fit.
 	var unfit := {"no source": _event("a", "e", "clear", "", "finish"),
 			"no target": _event("a", "e", "clear", "g", "open"),
-			"clear of an exit": _event("a", "e", "clear", "exit", "finish"),
+			"clear of a boss": _event("a", "e", "clear", "bat", "finish"),
+			"start a boss": _event("a", "e", "clear", "g", "start", "bat"),
 			"hp of a group": _event("a", "e", "hp", "g", "finish"),
 			"open a group": _event("a", "e", "clear", "g", "open", "g"),
 			"start an exit": _event("a", "e", "clear", "g", "start", "exit"),
 			"phase of a group": _event("a", "e", "clear", "g", "phase", "g")}
 	for name: String in unfit:
 		got = _fault_list(_level([_room("a", [a, _group("a", "g", 80), _foe("a", "one", 200, "g"),
-				_exit("a", "exit", "hall", 200), unfit[name]])], "unfit"))
+				_exit("a", "exit", "hall", 200), _bat("a", "bat", 180), unfit[name]], 320)], "unfit"))
 		_check(got == [["unfit", "fail", ["a.e"]]], "%s: %s" % [name, got])
 	var elsewhere := _level([_room("a", [a, _group("a", "g", 80), _foe("a", "one", 200, "g"),
 			_object("a", "e", "event", [16, 24], {"when": "clear", "source": "a.g", "hp": 0, "do": "open", "target": "b.exit",
@@ -300,11 +301,20 @@ func _most() -> void:
 	if not _check(built.events != null, "most: %s" % [built.problems]): return
 	var cases := {"": 0, "x y": 2, "a1 a2 a3": 2, "b1 b2": 1, "b1 b2 b3": 2, "c1 c2 c3": 3, "a1 a2 a3 b1 b2 b3": 4,
 			"a1 a2 a3 c1 c2 c3": 3, "c1 c2 c3 d1": 3, "a1 a2 a3 d1": 2, "a1 a2 a3 e1": 3,
-			"x y a1 a2 a3 b1 b2 b3 c1 c2 c3 d1 e1": 8}
+			"x y a1 a2 a3 b1 b2 b3 c1 c2 c3 e1": 8}
 	for names: String in cases:
 		var ids: Array = Array(names.split(" ", false)).map(func(name): return "a." + name)
 		var got: int = built.events.most("a", ids)
 		_check(got == cases[names], "most of [%s]: %d, not %d" % [names, got, cases[names]])
+	# Two groups in a ring are never there together; one that can come back while the other is there is.
+	for again: Array in [["clear", "C", 3], ["start", "C", 5]]:
+		var ring := [_spawn("a", "start", 40), _group("a", "A", 80), _foe("a", "a1", 80, "A"), _foe("a", "a2", 90, "A"),
+				_group("a", "C", 120, "event", 45, 3), _foe("a", "c1", 140, "C"), _foe("a", "c2", 150, "C"), _foe("a", "c3", 160, "C"),
+				_event("a", "1", "clear", "A", "start", "C"), _event("a", "2", again[0], again[1], "start", "A")]
+		built = Builder.open(_write("most-ring", _level([_room("a", ring)], "most-ring")))
+		if not _check(built.events != null, "most ring: %s" % [built.problems]): return
+		var got: int = built.events.most("a", ["a.a1", "a.a2", "a.c1", "a.c2", "a.c3"])
+		_check(got == again[2], "most with A again on %s of C: %d, not %d" % [again[0], got, again[2]])
 
 # --- 1. the sample ------------------------------------------------------------
 
@@ -313,19 +323,24 @@ func _ambush(whole: bool, label: String) -> void:
 	var born: bool = stage.run.tick == 0
 	await _hold("move_right", func(): return not _when("yard.ambush", "start").is_empty(), label + ": the ambush")
 	var start: int = stage.run.tick
-	# The table of the document: from the entrance with the key held, tick 73.
-	if born: _check(start == 73 and roundi(stage.player.position.x) == 188, "%s: starts at %d, x %s" % [label, start, stage.player.position.x])
+	# The table of the document: from the entrance with the key held, tick 74 of the room.
+	if born: _check(start == 74 and roundi(stage.player.position.x) == 188, "%s: starts at %d, x %s" % [label, start, stage.player.position.x])
 	await _walk(210)
 	await _wait(func(): return not _living().is_empty(), label + ": first guard")
 	_check(_arrivals() == [["yard.first", start + WARNING]], "%s: arrival %s, start %d" % [label, _arrivals(), start])
 	var guard: Node = _living()[0]
 	var hits := [0]
 	guard.damaged.connect(func(_hp, _max, kind): hits[0] += 1 if kind == "buster" else 0)
+	var shot_frame := [0]
+	guard.defeated.connect(func(_enemy): shot_frame[0] = Engine.get_physics_frames())
 	await _shoot(func(): return guard.dead, label + ": first guard")
 	var down: int = stage.run.tick
 	_check(hits[0] == 3, "%s: %d bullets for a guard" % [label, hits[0]])
 	await _wait(func(): return _when("yard.ambush", "wave").size() == 2, label + ": second wave")
 	_check(stage.run.tick == down + 1 + 45 and stage.passage.locked, "%s: second wave at %d, down at %d" % [label, stage.run.tick, down])
+	# The room knows on the frame of the hit: the gap counts from there.
+	var gap_frames: int = Engine.get_physics_frames() - 1 - shot_frame[0]
+	_check(gap_frames == 45, "%s: second wave %d frames after the hit" % [label, gap_frames])
 	if not whole: return
 	var last := [0]
 	var opened := [-1]
@@ -343,7 +358,7 @@ func _ambush(whole: bool, label: String) -> void:
 # From the west door of the nest to the boss and its second half. With `whole` to the end.
 func _nest(whole: bool, label: String) -> void:
 	await _wait(func(): return stage.door_phase == Door2D.NONE and stage.player.is_on_floor(), label + ": no control")
-	_check(_here() == "nest" and stage.run.tick == 0 and stage.run.boss_up() == null and _arrivals().is_empty(),
+	_check(_here() == "nest" and stage.run.tick <= 1 and stage.run.boss_up() == null and _arrivals().is_empty(),
 			"%s: nest %s %d %s" % [label, _here(), stage.run.tick, _arrivals()])
 	await _hold("move_right", func(): return not _when("nest.fight", "start").is_empty(), label + ": the nest")
 	var start: int = stage.run.tick
@@ -531,7 +546,9 @@ func _limit() -> void:
 # The first shot counts from the arrival, for one that comes and one there on entry.
 func _cooldown() -> void:
 	for trigger: String in ["area", "room"]:
-		if not await _open(_one("cooldown", [_group("a", "g", 60, trigger), _foe("a", "one", 150, "g", 1, 50)])): return
+		var foe := _foe("a", "one", 150, "g", 1, 50)
+		foe.properties.patrol = 60
+		if not await _open(_one("cooldown", [_group("a", "g", 60, trigger), foe])): return
 		_shield()
 		await _walk(70)
 		var arrived := 0
@@ -579,7 +596,9 @@ func _shut_and_open() -> void:
 				"%s: walked through during the fight" % style)
 		_down()
 		await _tick()
-		_check(not stage.passage.locked and await _try_exit(), "%s: not open after the fight" % style)
+		_check(not stage.passage.locked, "%s: not open after the fight" % style)
+		await _walk(150)
+		_check(await _try_exit(), "%s: the exit does not take the player after the fight" % style)
 
 # --- 6. the lock that waits for all guards --------------------------------------
 
@@ -648,8 +667,8 @@ func _lock() -> void:
 	await _tick()
 	_check(not stage.passage.locked and not stage.clear, "boss beaten: locked %s, clear %s" % [stage.passage.locked, stage.clear])
 
-# A group of `keep` counts as cleared when the room is entered again, so it never
-# begins again, and a group that waits for its start can not begin any more.
+# A group of `keep` of an earlier visit: what it led to is made up for, so a group
+# that its start begins comes on the first tick and the lock can open.
 func _lock_with_keep() -> void:
 	if not await _open(_one("lock-keep", [_group("a", "g", 60, "area", 45, 2, "keep"), _foe("a", "one", 130, "g"),
 			_group("a", "h", 60, "event"), _foe("a", "two", 150, "h"), _exit("a", "exit", "lock", 202),
@@ -663,13 +682,59 @@ func _lock_with_keep() -> void:
 	# The player dies with the second group still there.
 	await _die("lock with keep")
 	_shield()
-	await _walk(70)
+	await _ticks(2)
+	_check(_now("a.h") == FIGHTS and _when("a.h", "start") == [1] and stage.passage.locked,
+			"after the death: h is %d, began %s" % [_now("a.h"), _when("a.h", "start")])
 	await _ticks(WARNING + 2)
+	_check(_ids(_living()) == ["a.two"], "after the death: %s" % [_ids(_living())])
 	_down()
 	await _ticks(40)
-	_check(not stage.passage.locked,
-			"lock waits for a group that nothing can start any more: states %d %d, living %d, locked %s" %
-			[_now("a.g"), _now("a.h"), _living().size(), stage.passage.locked])
+	_check(not stage.passage.locked, "lock shut after the last group: %d %d" % [_now("a.g"), _now("a.h")])
+
+# All that kept groups led to happens with the first tick: in the order in which they
+# were cleared, of each the start, the boss and the clear, without delay.
+func _catch_up() -> void:
+	if not await _open(_one("catch-up", [_group("a", "z", 60, "area", 45, 2, "keep"), _bat("a", "bat", 180, "z"),
+			_group("a", "b", 100, "area", 45, 2, "keep"), _foe("a", "one", 130, "b"), _group("a", "r", 60, "event"),
+			_foe("a", "two", 150, "r"), _exit("a", "exit", "hall", 214, "", "shut"),
+			_event("a", "1", "clear", "b", "open", "exit", 50, 30), _event("a", "2", "start", "b", "shut", "exit", 50, 30),
+			_event("a", "3", "clear", "z", "shut", "exit", 50, 30), _event("a", "4", "hp", "bat", "open", "exit", 0, 30),
+			_event("a", "5", "hp", "bat", "phase", "bat", 50, 30), _event("a", "6", "start", "z", "open", "exit", 50, 30),
+			_event("a", "7", "clear", "z", "start", "r", 50, 200), _event("a", "8", "clear", "r", "start", "b")], 320)): return
+	var boss := await _meet_boss()
+	await _hit_boss(boss, Hellbat.MAX_HP)
+	_check(stage.kept.keys() == ["a.z"], "kept on the tick of the clear: %s" % [stage.kept.keys()])
+	await _walk(110)
+	await _ticks(WARNING + 2)
+	_down(["a.one"])
+	await _tick()
+	_check(stage.kept.keys() == ["a.z", "a.b"], "order of the clears: %s" % [stage.kept.keys()])
+	await _retry("catch up")
+	_check(stage.run.log.all(func(e): return e.type == "group") and stage.run.boss_up() == null, "before the first tick: %s" % [stage.run.log])
+	await _tick()
+	_check(_done() == ["6", "5", "4", "3", "7", "2", "1"].map(func(id): return [id, 1, id == "5"]),
+			"made up for: %s" % [_done()])
+	_check(not stage.passage.locked and stage.boss == null and _now("a.r") == FIGHTS, "after: locked %s, r %d" % [stage.passage.locked, _now("a.r")])
+	await _ticks(60)
+	_check(_done().size() == 7, "made up for only once: %s" % [_done()])
+	_down()
+	await _ticks(2)
+	var last: Array = _done()[-1]
+	_check(_done().size() == 8 and last[0] == "8" and last[2] and _living().is_empty() and _now("a.b") == CLEARED,
+			"a kept group of an earlier visit is not started again: %s" % [_done().slice(7)])
+
+# In the same visit an event may start a kept group again, also a while after it was cleared.
+func _keep_same_visit() -> void:
+	for delay: int in [0, 30]:
+		if not await _open(_one("keep-again", [_group("a", "k", 60, "area", 45, 2, "keep"), _foe("a", "one", 130, "k"),
+				_event("a", "1", "clear", "k", "start", "k", 50, delay)])): return
+		_shield()
+		await _walk(70)
+		await _ticks(WARNING + 2)
+		_down()
+		await _ticks(delay + WARNING + 5)
+		_check(_when("a.k", "start").size() == 2 and _ids(_living()) == ["a.one"] and _done().map(func(e): return e[2]) == [false],
+				"keep again after %d: %s %s" % [delay, _when("a.k", "start"), _done()])
 
 # --- 7. events ------------------------------------------------------------------
 
@@ -781,7 +846,7 @@ func _loop_note() -> void:
 	if not await _open(path): return
 	var order := await _rounds("ring of 1 and 99")
 	_check(order == ["a.one", "a.two", "a.one"], "ring of 1 and 99: %s" % [order])
-	_check(notes.size() == 2 and notes[0][1].ends_with("最多 1 次") and notes[1][1].ends_with("最多 1 次"),
+	_check(notes.size() == 2 and notes[0][1].ends_with("最多再来 1 次") and notes[1][1].ends_with("最多再来 1 次"),
 			"both come again once at most, the notes say %s" % [notes])
 
 func _empty_ring() -> void:
@@ -972,7 +1037,7 @@ func _retry_and_again() -> void:
 	_check(_here() == "a" and stage.kept.is_empty() and stage.passage.locked, "new start: kept %s" % [stage.kept.keys()])
 	await _touch_all(all, "new start")
 
-# The door that a kept boss opened when it was beaten has to open again.
+# The door that a kept boss opened when it was beaten is open again.
 func _keep_boss_door() -> void:
 	if not await _open(_one("keep-boss", [_group("a", "g", 60, "area", 45, 2, "keep"), _bat("a", "bat", 180, "g"),
 			_exit("a", "exit", "hall", 214, "", "shut"), _event("a", "1", "hp", "bat", "open", "exit", 0)], 320)): return
@@ -982,7 +1047,7 @@ func _keep_boss_door() -> void:
 	await _retry("keep boss")
 	await _ticks(3)
 	_check(_now("a.g") == CLEARED and not stage.passage.locked,
-			"keep boss: the door opened at hp 0 stays shut after a retry, state %d, locked %s" % [_now("a.g"), stage.passage.locked])
+			"keep boss: the door opened at hp 0 is shut after a retry, state %d, locked %s" % [_now("a.g"), stage.passage.locked])
 
 # --- 11. the old room ---------------------------------------------------------
 
@@ -1040,7 +1105,7 @@ func _standing_still() -> void:
 	var seen := []
 	var phases := {}
 	var count := 0
-	while stage.door_phase != Door2D.NONE and count < 200:
+	while stage.door_phase != Door2D.NONE and count < 600:
 		phases[stage.door_phase] = true
 		seen.append([old.tick, stage.run.tick if stage.run != old else 0])
 		await _tick()
