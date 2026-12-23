@@ -68,10 +68,11 @@ def new_session():
 
 
 def engine():
-    given = os.environ.get("GODOT_BIN") or validate.ROOT / ENGINES.get(sys.platform, "")
-    if Path(given).is_file() and os.access(given, os.X_OK):
-        return str(given)
-    found = shutil.which(str(given)) or shutil.which("godot")
+    given = os.environ.get("GODOT_BIN")
+    found = shutil.which(given or str(validate.ROOT / ENGINES.get(sys.platform, "")))
+    if given and not found:
+        raise CannotPlay("no_engine", "GODOT_BIN 指明的 %s 不能运行" % given)
+    found = found or shutil.which("godot")
     if not found:
         raise CannotPlay("no_engine", "没有找到 Godot 4.7，先按 CLOUD_START.md 恢复，或用 GODOT_BIN 指明位置")
     return found
