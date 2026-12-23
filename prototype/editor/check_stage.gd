@@ -9,7 +9,6 @@ extends "res://scripts/level_stage.gd"
 const Checks := preload("res://scripts/runtime/layout_checks.gd")
 const Rules := preload("res://scripts/runtime/route_rules.gd")
 const Zone := preload("res://scripts/runtime/stage_zone.gd")
-const Loader := preload("res://scripts/runtime/level_loader.gd")
 const RunnerLink := preload("res://editor/runner_link.gd")
 const VERSION := 1
 const WATCH := 180  # ticks the guards of a room are watched, as in factory_layout_test.gd
@@ -55,41 +54,56 @@ func _check() -> void:
 	for room: Dictionary in loaded.level.rooms:
 		for item: Dictionary in room.objects:
 			if item.kind == "player_start": todo.get_or_add(room.id, item.id)
-	var notes := loaded.notes
+	for fault: Dictionary in route.faults:
+		var finding := fault.merged({"rule": "link", "marks": []})
+		if fault.at == null: finding.erase("at")
+		else:
+			finding.at = _point(fault.at)
+			finding.marks = [_mark("bad", _mouth(fault))]
+		findings.append(finding)
 	while true:
 		for index in route.size():
 			if todo.erase(route.zone(index).id): await _check_room(index)
 		if todo.is_empty(): break
 		var other := Builder.open(level_path, todo.values()[0])
-		if other.problems: other = _alone(todo.values()[0])  # its exits lead back into itself
 		if other.problems:
 			problems = other.problems
 			break
 		loaded = other
 		route = other.route
-	for note in notes: findings.append({"rule": "note", "level": "note", "text": note})
 	_finish()
 
-# The room of this spawn, whose exit then leads nowhere.
-func _alone(spawn: String) -> Builder:
-	var level: Dictionary = Loader.read(level_path).level
-	level.start = spawn
-	for room: Dictionary in level.rooms:
-		for item: Dictionary in room.objects:
-			if item.kind == "exit": item.properties.target = ""
-	return Builder.build(level, level_path, false)
+# What to mark for a fault: the mouth of an exit, or the player at a spawn.
+func _mouth(fault: Dictionary) -> Rect2:
+	for index in route.size():
+		for way: Dictionary in route.ways(index):
+			if way.id in fault.objects: return Passage.mouth(way, route.zone(index).size.x)
+	return Rect2(fault.at - Vector2(9, 30), Vector2(18, 30))
 
 func _check_room(index: int) -> void:
 	_enter(index)
 	for i in 4: await get_tree().physics_frame
 	var here := route.zone(index)
 	_spawns()
-	var size: Vector2i = map.size
-	var ways := Checks.ways(world, size, player, player.position, func(center: Vector2) -> Vector2i:
-		return Vector2i(_camera_target(center)) - Checks.VIEW / 2)
-	_landings(here, ways)
-	_exit(here, ways)
+	# Once from every place where one can come in.
+	var routes := []
+	var from := []
+	for way: Dictionary in route.arrivals(index):
+		if Passage.is_door(way.kind): _walk_in(way)
+		if way.arrives in from: continue
+		from.append(way.arrives)
+		routes.append(Checks.ways(world, map.size, player, way.arrives - Vector2(0, 15), func(center: Vector2) -> Vector2i:
+			return Vector2i(_camera_target(center)) - Checks.VIEW / 2))
+		_landings(here, routes[-1])
+	for way: Dictionary in route.ways(index): _exit(here, way, routes)
 	await _guards(here, index)
+
+# A player who comes through a door walks from the left edge to the spawn.
+func _walk_in(way: Dictionary) -> void:
+	var path := Rect2(0, way.arrives.y - 30, way.arrives.x, 30)
+	if way.arrives.x < 1 or Checks.has_room(world.get_world_2d().direct_space_state, path.grow_side(SIDE_LEFT, -Passage.HOUSING).grow(-0.1)): return
+	_found("link", "risk", [way.target], way.arrives, {"why": "walled", "title": "门开在墙里", "more": "从门进来要从房间左边走到这里，中间有地形",
+		"marks": [_mark("bad", path)]})
 
 func _found(rule: String, level: String, objects: Array, at: Vector2, more: Dictionary) -> void:
 	findings.append({"rule": rule, "level": level, "room": route.zone(zone).id, "objects": objects, "at": _point(at)}.merged(more))
@@ -131,7 +145,7 @@ func _guards(here: Zone, index: int) -> void:
 		var box := _guard_body(guard)
 		box.position += guard.origin - guard.global_position
 		patrols.append(box.grow_individual(guard.patrol_distance, 0, guard.patrol_distance, 0))
-		# The player comes from where the room is entered.
+		# The player comes from where the room is entered, the first way in if there are more.
 		var side := -1 if here.spawn.x <= guard.origin.x else 1
 		var result := Checks.patrol(space, player, guard.origin, box, guard.patrol_distance, side)
 		if result.failed.is_empty() and result.stand.is_finite(): continue
@@ -175,7 +189,7 @@ func _guards(here: Zone, index: int) -> void:
 		var played := _crowds(here.id, who, patrols[0].size.y, width)
 		var level := "fail" if screen.has("tick") or played.get("count", 0) > Rules.MAX_VISIBLE else "risk"
 		# Guards that hold a gate are fought together on purpose.
-		if route.zone(index).exit_kind == Zone.Exit.LOCK: level = "note"
+		if passages.any(func(out: Passage) -> bool: return out.outgoing == Passage.Kind.LOCK and out.way.gate == "style"): level = "note"
 		var more := {"count": who.size(), "ticks": crowd.ticks, "locked": level == "note", "played": played,
 			"marks": [_view(screen.at)] + screen.who.map(func(i: int) -> Array: return _mark("bad", boxes[i]))}
 		if screen.has("tick"): more.tick = screen.tick
@@ -211,6 +225,8 @@ static func _guard_body(guard: RmzClassicEnemy) -> Rect2:
 func _landings(here: Zone, ways: Array[Dictionary]) -> void:
 	for way in ways:
 		if not way.has("missing") or not Checks.hidden(way.missing): continue
+		var known := func(other: Dictionary) -> bool: return other.rule == "blind" and other.room == here.id and [other.from, other.to] == [_point(way.from), _point(way.to)]
+		if findings.any(known): continue  # also from another way in
 		var span := Vector2i(way.ground.from, way.ground.to)
 		var played := _played_landings(here.id, way.ground, way.source)
 		var level := "risk"
@@ -223,29 +239,37 @@ func _landings(here: Zone, ways: Array[Dictionary]) -> void:
 static func _missing(measured: Dictionary) -> Dictionary:
 	return {"x": measured.missing_x - measured.narrow, "above": measured.above, "below": measured.below}
 
-# An exit that running, jumping and dashing do not lead to.
-func _exit(here: Zone, ways: Array[Dictionary]) -> void:
-	if here.exit_kind in [Zone.NO_EXIT, Zone.Exit.LADDER]: return
+# An exit that running, jumping, dashing and ladders do not lead to, from any way in.
+func _exit(here: Zone, way: Dictionary, routes: Array) -> void:
+	var known: Array[Dictionary] = []  # the ground that one gets to
+	for ways: Array in routes: known.append_array(ways.map(func(other: Dictionary) -> Dictionary: return other.ground))
 	# Where one stands to leave, see reached() of factory_passage.gd.
 	var goals := Checks.surfaces(world, map.size.x).filter(func(ground: Dictionary) -> bool:
-		return absf(ground.y - here.exit.y) < 6 and ground.from < here.exit.x + 16 and ground.to > here.exit.x - 16)
+		return absf(ground.y - way.at.y) < 6 and ground.from < way.at.x + Passage.REACH and ground.to > way.at.x - Passage.REACH)
+	if way.kind in [Zone.Exit.LADDER, Zone.Exit.DROP]:
+		var ladders := Checks.ladders(world).filter(func(ladder: Dictionary) -> bool:
+			return absf(ladder.x - way.at.x) < Passage.REACH and (ladder.top < 52 if way.kind == Zone.Exit.LADDER else ladder.top < way.at.y + 24 and ladder.foot > way.at.y - 24))
+		if known.any(func(ground: Dictionary) -> bool: return ladders.any(func(ladder: Dictionary) -> bool: return Checks.can_climb(ground, ladder))): return
+		if way.kind == Zone.Exit.LADDER:
+			if ladders and known: _found("exit", "risk", [way.id], way.at, {"why": "climb",
+				"marks": [_mark("bad", Rect2(ladders[0].x - 8, ladders[0].top, 16, ladders[0].foot - ladders[0].top))]})
+			return
 	if goals.is_empty():
 		# A door also opens for who jumps at it.
-		if not Passage.is_door(here.exit_kind): _found("exit", "fail", _ids("exit"), here.exit,
-			{"why": "floor", "marks": [_mark("bad", _body(here.exit - Vector2(0, 15)))]})
+		if not Passage.is_door(way.kind): _found("exit", "fail", [way.id], way.at,
+			{"why": "floor", "marks": [_mark("bad", _body(way.at - Vector2(0, 15)))]})
 		return
 	var near := {}
-	for way in ways:
-		var ground: Dictionary = way.ground
+	for ground in known:
 		for goal: Dictionary in goals:
 			if ground.y == goal.y and ground.from == goal.from: return
 			var gap := maxi(0, maxi(goal.from - ground.to, ground.from - goal.to))
 			if near.is_empty() or gap + absf(ground.y - goal.y) < near.gap + absf(near.rise):
 				near = {"gap": gap, "rise": ground.y - goal.y, "ground": ground, "goal": goal}
 	if near.is_empty(): return
-	var from := Vector2(clampi(int(here.exit.x), near.ground.from, near.ground.to), near.ground.y)
+	var from := Vector2(clampi(int(way.at.x), near.ground.from, near.ground.to), near.ground.y)
 	var played := _played_landings(here.id, near.goal)
-	_found("exit", "note" if played else "risk", _ids("exit"), here.exit, {"why": "far", "from": _point(from), "gap": near.gap, "rise": near.rise, "played": played,
+	_found("exit", "note" if played else "risk", [way.id], way.at, {"why": "far", "from": _point(from), "gap": near.gap, "rise": near.rise, "played": played,
 		"marks": [_mark("bad", Rect2(near.goal.from, near.goal.y - 2, near.goal.to - near.goal.from, 4)), _mark("player", _body(from - Vector2(0, 15)))]})
 
 # --- what playtests of the same level showed -----------------------------------------

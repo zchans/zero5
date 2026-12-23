@@ -1,0 +1,15 @@
+{
+  "catalog": 1,
+  "module": "passages",
+  "owner": "ED11",
+  "terrain": {
+    "ladder": {"label": "梯子", "edit": "any", "cell": "H", "tileset": "levels/ladder.tsj",
+      "runtime": "prototype/scripts/ladder.gd"}
+  },
+  "extend": {
+    "exit": {
+      "gate": {"label": "通行条件", "type": "string", "values": ["style", "open", "shut"],
+        "labels": {"style": "按样式", "open": "一直开着", "shut": "一直封闭"}, "default": "style", "edit": "human"}
+    }
+  }
+}

@@ -1,0 +1,657 @@
+{ "compressionlevel":-1,
+ "height":10,
+ "infinite":true,
+ "layers":[
+        {
+         "class":"room",
+         "id":1,
+         "layers":[
+                {
+                 "chunks":[
+                        {
+                         "data":[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0,
+                            2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                         "height":16,
+                         "width":16,
+                         "x":0,
+                         "y":0
+                        }, 
+                        {
+                         "data":[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                         "height":16,
+                         "width":16,
+                         "x":16,
+                         "y":0
+                        }],
+                 "class":"terrain",
+                 "height":16,
+                 "id":2,
+                 "name":"\u5730\u5f62",
+                 "opacity":1,
+                 "startx":0,
+                 "starty":0,
+                 "type":"tilelayer",
+                 "visible":true,
+                 "width":32,
+                 "x":0,
+                 "y":0
+                }, 
+                {
+                 "class":"objects",
+                 "color":"#ffd23f",
+                 "draworder":"topdown",
+                 "id":3,
+                 "name":"\u5bf9\u8c61",
+                 "objects":[
+                        {
+                         "height":0,
+                         "id":1,
+                         "name":"\u8d77\u70b9",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"start"
+                                }],
+                         "rotation":0,
+                         "type":"player_start",
+                         "visible":true,
+                         "width":0,
+                         "x":40,
+                         "y":144
+                        }, 
+                        {
+                         "height":0,
+                         "id":2,
+                         "name":"\u843d\u70b9",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"landing"
+                                }],
+                         "rotation":0,
+                         "type":"player_start",
+                         "visible":true,
+                         "width":0,
+                         "x":320,
+                         "y":144
+                        }],
+                 "opacity":1,
+                 "type":"objectgroup",
+                 "visible":true,
+                 "x":0,
+                 "y":0
+                }, 
+                {
+                 "class":"links",
+                 "color":"#4dffb8",
+                 "draworder":"topdown",
+                 "id":4,
+                 "name":"\u8fde\u63a5",
+                 "objects":[
+                        {
+                         "height":0,
+                         "id":6,
+                         "name":"\u4e0a\u884c\u53e3",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"up"
+                                }, 
+                                {
+                                 "name":"style",
+                                 "type":"string",
+                                 "value":"ladder"
+                                }, 
+                                {
+                                 "name":"target",
+                                 "type":"string",
+                                 "value":"shaft.foot"
+                                }],
+                         "rotation":0,
+                         "type":"exit",
+                         "visible":true,
+                         "width":0,
+                         "x":232,
+                         "y":40
+                        }, 
+                        {
+                         "height":0,
+                         "id":7,
+                         "name":"\u4e1c\u95e8",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"gate",
+                                 "type":"string",
+                                 "value":"shut"
+                                }, 
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"east"
+                                }, 
+                                {
+                                 "name":"style",
+                                 "type":"string",
+                                 "value":"shutter"
+                                }, 
+                                {
+                                 "name":"target",
+                                 "type":"string",
+                                 "value":"vault.west"
+                                }],
+                         "rotation":0,
+                         "type":"exit",
+                         "visible":true,
+                         "width":0,
+                         "x":456,
+                         "y":144
+                        }],
+                 "opacity":1,
+                 "type":"objectgroup",
+                 "visible":true,
+                 "x":0,
+                 "y":0
+                }],
+         "name":"\u5c94\u8def\u53e3",
+         "opacity":1,
+         "properties":[
+                {
+                 "name":"height",
+                 "type":"int",
+                 "value":160
+                }, 
+                {
+                 "name":"id",
+                 "type":"string",
+                 "value":"hub"
+                }, 
+                {
+                 "name":"width",
+                 "type":"int",
+                 "value":480
+                }],
+         "type":"group",
+         "visible":true,
+         "x":0,
+         "y":0
+        }, 
+        {
+         "class":"room",
+         "id":5,
+         "layers":[
+                {
+                 "chunks":[
+                        {
+                         "data":[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 1, 2, 3, 9, 1, 2, 2, 2, 2, 2, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0],
+                         "height":16,
+                         "width":16,
+                         "x":0,
+                         "y":0
+                        }, 
+                        {
+                         "data":[0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0,
+                            2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                         "height":16,
+                         "width":16,
+                         "x":0,
+                         "y":16
+                        }],
+                 "class":"terrain",
+                 "height":32,
+                 "id":6,
+                 "name":"\u5730\u5f62",
+                 "opacity":1,
+                 "startx":0,
+                 "starty":0,
+                 "type":"tilelayer",
+                 "visible":true,
+                 "width":16,
+                 "x":0,
+                 "y":0
+                }, 
+                {
+                 "class":"objects",
+                 "color":"#ffd23f",
+                 "draworder":"topdown",
+                 "id":7,
+                 "name":"\u5bf9\u8c61",
+                 "objects":[
+                        {
+                         "height":0,
+                         "id":3,
+                         "name":"\u4e95\u5e95",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"foot"
+                                }],
+                         "rotation":0,
+                         "type":"player_start",
+                         "visible":true,
+                         "width":0,
+                         "x":104,
+                         "y":304
+                        }],
+                 "opacity":1,
+                 "type":"objectgroup",
+                 "visible":true,
+                 "x":0,
+                 "y":0
+                }, 
+                {
+                 "class":"links",
+                 "color":"#4dffb8",
+                 "draworder":"topdown",
+                 "id":8,
+                 "name":"\u8fde\u63a5",
+                 "objects":[
+                        {
+                         "height":0,
+                         "id":8,
+                         "name":"\u4e0b\u884c\u53e3",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"down"
+                                }, 
+                                {
+                                 "name":"style",
+                                 "type":"string",
+                                 "value":"drop"
+                                }, 
+                                {
+                                 "name":"target",
+                                 "type":"string",
+                                 "value":"hub.landing"
+                                }],
+                         "rotation":0,
+                         "type":"exit",
+                         "visible":true,
+                         "width":0,
+                         "x":40,
+                         "y":304
+                        }, 
+                        {
+                         "height":0,
+                         "id":9,
+                         "name":"\u6a2a\u5eca",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"across"
+                                }, 
+                                {
+                                 "name":"target",
+                                 "type":"string",
+                                 "value":"vault.ledge"
+                                }],
+                         "rotation":0,
+                         "type":"exit",
+                         "visible":true,
+                         "width":0,
+                         "x":216,
+                         "y":160
+                        }],
+                 "opacity":1,
+                 "type":"objectgroup",
+                 "visible":true,
+                 "x":0,
+                 "y":0
+                }],
+         "name":"\u68af\u4e95",
+         "offsetx":112,
+         "offsety":-352,
+         "opacity":1,
+         "properties":[
+                {
+                 "name":"height",
+                 "type":"int",
+                 "value":320
+                }, 
+                {
+                 "name":"id",
+                 "type":"string",
+                 "value":"shaft"
+                }, 
+                {
+                 "name":"width",
+                 "type":"int",
+                 "value":240
+                }],
+         "type":"group",
+         "visible":true,
+         "x":0,
+         "y":0
+        }, 
+        {
+         "class":"room",
+         "id":9,
+         "layers":[
+                {
+                 "chunks":[
+                        {
+                         "data":[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            2, 2, 2, 2, 2, 2, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                         "height":16,
+                         "width":16,
+                         "x":0,
+                         "y":0
+                        }, 
+                        {
+                         "data":[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                         "height":16,
+                         "width":16,
+                         "x":16,
+                         "y":0
+                        }],
+                 "class":"terrain",
+                 "height":16,
+                 "id":10,
+                 "name":"\u5730\u5f62",
+                 "opacity":1,
+                 "startx":0,
+                 "starty":0,
+                 "type":"tilelayer",
+                 "visible":true,
+                 "width":32,
+                 "x":0,
+                 "y":0
+                }, 
+                {
+                 "class":"objects",
+                 "color":"#ffd23f",
+                 "draworder":"topdown",
+                 "id":11,
+                 "name":"\u5bf9\u8c61",
+                 "objects":[
+                        {
+                         "height":0,
+                         "id":4,
+                         "name":"\u897f\u95e8",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"west"
+                                }],
+                         "rotation":0,
+                         "type":"player_start",
+                         "visible":true,
+                         "width":0,
+                         "x":40,
+                         "y":192
+                        }, 
+                        {
+                         "height":0,
+                         "id":5,
+                         "name":"\u9ad8\u53f0",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"ledge"
+                                }],
+                         "rotation":0,
+                         "type":"player_start",
+                         "visible":true,
+                         "width":0,
+                         "x":40,
+                         "y":80
+                        }, 
+                        {
+                         "height":6,
+                         "id":10,
+                         "name":"\u8e0f\u677f",
+                         "opacity":1,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"step"
+                                }],
+                         "rotation":0,
+                         "type":"pad",
+                         "visible":true,
+                         "width":48,
+                         "x":144,
+                         "y":136
+                        }, 
+                        {
+                         "height":0,
+                         "id":11,
+                         "name":"\u5b88\u536b",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"guard"
+                                }, 
+                                {
+                                 "name":"patrol",
+                                 "type":"int",
+                                 "value":24
+                                }],
+                         "rotation":0,
+                         "type":"guard",
+                         "visible":true,
+                         "width":0,
+                         "x":360,
+                         "y":192
+                        }],
+                 "opacity":1,
+                 "type":"objectgroup",
+                 "visible":true,
+                 "x":0,
+                 "y":0
+                }, 
+                {
+                 "class":"links",
+                 "color":"#4dffb8",
+                 "draworder":"topdown",
+                 "id":12,
+                 "name":"\u8fde\u63a5",
+                 "objects":[
+                        {
+                         "height":0,
+                         "id":12,
+                         "name":"\u7ec8\u70b9",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"finish"
+                                }],
+                         "rotation":0,
+                         "type":"exit",
+                         "visible":true,
+                         "width":0,
+                         "x":456,
+                         "y":192
+                        }],
+                 "opacity":1,
+                 "type":"objectgroup",
+                 "visible":true,
+                 "x":0,
+                 "y":0
+                }],
+         "name":"\u4ed3\u5e93",
+         "offsetx":512,
+         "offsety":-48,
+         "opacity":1,
+         "properties":[
+                {
+                 "name":"height",
+                 "type":"int",
+                 "value":208
+                }, 
+                {
+                 "name":"id",
+                 "type":"string",
+                 "value":"vault"
+                }, 
+                {
+                 "name":"width",
+                 "type":"int",
+                 "value":480
+                }],
+         "type":"group",
+         "visible":true,
+         "x":0,
+         "y":0
+        }],
+ "nextlayerid":13,
+ "nextobjectid":13,
+ "orientation":"orthogonal",
+ "properties":[
+        {
+         "name":"level_id",
+         "type":"string",
+         "value":"junction"
+        }, 
+        {
+         "name":"name",
+         "type":"string",
+         "value":"\u4e09\u5c94\u53e3"
+        }, 
+        {
+         "name":"schema_version",
+         "type":"int",
+         "value":1
+        }, 
+        {
+         "name":"start",
+         "type":"string",
+         "value":"hub.start"
+        }],
+ "renderorder":"right-down",
+ "tiledversion":"1.12.2",
+ "tileheight":16,
+ "tilesets":[
+        {
+         "firstgid":1,
+         "source":"greybox.tsj"
+        }, 
+        {
+         "firstgid":9,
+         "source":"ladder.tsj"
+        }],
+ "tilewidth":16,
+ "type":"map",
+ "version":"1.10",
+ "width":30
+}

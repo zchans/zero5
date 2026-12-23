@@ -2,7 +2,7 @@
   "format": "zero5-level-index",
   "schema_version": 1,
   "level": "two-rooms",
-  "digest": "sha256:df79b8ddd895aceafc8849310f8e09a3a9e1739bb57f4b87cf7c49d8877b1aa1",
+  "digest": "sha256:7237b028ff9de5340070ca40d59f92b0a4750a114127fad55bdab382ff004153",
   "source": "tools/tests/fixtures/level_two_rooms.tmj",
   "rooms": {
     "cellar": {"layer_id": 2, "canvas": [32, 400], "pointer": "/layers/1", "terrain_layer_id": 1},

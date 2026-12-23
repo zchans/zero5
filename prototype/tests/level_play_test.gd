@@ -409,7 +409,7 @@ func _object(room: String, id: String, kind: String, at: Array, properties := {}
 # A one-screen room with a flat floor; no style means no exit, -1 no guard.
 func _room(id: String, spawn_x: int, exit_x: int, style: String, target := "", guard_x := -1) -> Dictionary:
 	var objects := [_object(id, "start", "player_start", [spawn_x, 144])]
-	if style: objects.append(_object(id, "exit", "exit", [exit_x, 144], {"style": style, "target": target}))
+	if style: objects.append(_object(id, "exit", "exit", [exit_x, 144], {"style": style, "target": target, "gate": "style"}))
 	if guard_x >= 0: objects.append(_object(id, "guard", "guard", [guard_x, 144], {"template": "factory_guard", "patrol": 12, "cooldown": 75}))
 	return {"id": id, "name": id.to_upper(), "size": [240, 160], "properties": {},
 			"terrain": [{"kind": "solid", "rect": [0, 144, 240, 16]}], "objects": objects}
@@ -462,7 +462,7 @@ func _exit_kinds() -> void:
 		_check(not stage.clear, "lock cleared away from the door")
 		await _hold("move_right", func(): return stage.door_phase != 0, "unlocked door")
 		await _ended("lock")
-	# Exported levels have no ladders, so the climbed exit uses a route in memory.
+	# A climbed exit of a route in memory. Those of levels are in level_passages_test.gd.
 	var rows: Array = range(10).map(func(y): return "#".repeat(15) if y == 9 else "....H.........." if y >= 5 else ".".repeat(15))
 	var node: Node = load("res://scenes/repair_lab.tscn").instantiate()
 	node.route = Route.new([{"id": "climb", "name": "梯", "cells": rows, "ladders": [[168, 16, 128]],

@@ -28,7 +28,7 @@ LAYERS = ("tilelayer", "objectgroup")
 TABLES = {
     "units": None,  # name -> description
     "layers": ({"label": str, "type": str}, {}),
-    "terrain": ({"label": str, "edit": str, "runtime": str}, {"cell": str}),
+    "terrain": ({"label": str, "edit": str, "runtime": str}, {"cell": str, "tileset": str}),
     "templates": ({"label": str, "kind": str, "runtime": str}, {"assets": str}),
     "kinds": ({"label": str, "layer": str, "shape": str, "anchor": str, "edit": str, "preview": dict,
                "runtime": dict, "properties": dict}, {"height": int, "min_width": int}),

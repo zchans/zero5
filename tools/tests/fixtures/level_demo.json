@@ -18,7 +18,7 @@
           "kind": "exit",
           "name": "出口",
           "at": [464, 80],
-          "properties": {"style": "hall", "target": ""}
+          "properties": {"gate": "style", "style": "hall", "target": ""}
         },
         {
           "id": "intro.guard-a",

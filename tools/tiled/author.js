@@ -10,7 +10,7 @@ zero5.push(function (z5) {
     const PAD_WIDTH = 48;     // of a new rectangle
     const COPY_BY = 32;
     const LAYER_COLORS = { objects: "#ffd23f", links: "#4dffb8" };
-    const SURFACES = ["solid"];  // terrain to stand on; pads are the other surface
+    const SURFACES = ["solid"];  // terrain to stand on; pads and the top of ladders are the other surfaces
     const UNITS = { px: " px", tick: " 帧" };
     const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
     const KEYS = { left: 16777234, up: 16777235, right: 16777236, down: 16777237, escape: 16777216 };
@@ -59,14 +59,16 @@ zero5.push(function (z5) {
     // The surface that feet near this point land on, or null.
     function ground(room, x, y, skip) {
         const terrain = z5.layer(room, "terrain");
-        const solid = (cx, cy) => {
+        const kindAt = (cx, cy) => {
             const tile = terrain.tileAt(cx, cy);
-            return !!tile && SURFACES.includes(tile.className);
+            return !tile ? "" : SURFACES.includes(tile.className) ? "solid" : tile.className;
         };
         const tops = [];
         const column = Math.floor(x / CELL);
-        for (let row = 1; terrain && row * CELL < room.property("height"); row++)
-            if (solid(column, row) && !solid(column, row - 1)) tops.push(row * CELL);
+        for (let row = 1; terrain && row * CELL < room.property("height"); row++) {
+            const here = kindAt(column, row), above = kindAt(column, row - 1);
+            if (above !== "solid" && (here === "solid" || here === "ladder" && above !== "ladder")) tops.push(row * CELL);
+        }
         for (const object of z5.objects(room))
             if (object.className === "pad" && object !== skip && x >= object.x && x <= object.x + object.width) tops.push(object.y);
         const below = tops.filter(top => top >= y - REACH);
@@ -333,12 +335,11 @@ zero5.push(function (z5) {
         map.setProperty("level_id", spec.level);
         map.setProperty("name", spec.title || spec.level);
         map.setProperty("start", "");
-        // Read once more, the tileset would be listed twice beside maps that are open.
-        const source = z5.path("levels/greybox.tsj");
-        const shared = [].concat(...tiled.openAssets.filter(asset => asset.isTileMap).map(asset => asset.tilesets));
-        map.addTileset(shared.find(tileset => tileset.fileName === source) || tiled.tilesetFormat("json").read(source));
-        addRoom(map, spec);
-        const failed = tiled.mapFormat("json").write(map, path);
+        const failed = withTileset("levels/greybox.tsj", tileset => {
+            map.addTileset(tileset);
+            addRoom(map, spec);
+            return tiled.mapFormat("json").write(map, path);
+        });
         if (failed) throw new Error(failed);
         const opened = tiled.open(path);
         const room = z5.rooms(opened)[0];
@@ -362,6 +363,31 @@ zero5.push(function (z5) {
 
     // --- terrain -------------------------------------------------------------------
 
+    // Calls use(tileset) with one that a map can refer to, by its path in the project. That is
+    // one of an open map or tab; else it is opened for that long. One that a script reads
+    // would be copied into the map, and then no longer fit when its picture has grown.
+    function withTileset(path, use) {
+        const source = z5.path(path);
+        const open = [].concat(...tiled.openAssets.map(asset => asset.isTileMap ? asset.tilesets : [asset]));
+        const known = open.find(tileset => tileset.fileName === source);
+        if (known) return use(known);
+        const before = tiled.activeAsset, was = mode;
+        const opened = tiled.open(source);
+        if (!opened) throw new Error("打不开 " + path);
+        try {
+            return use(opened);
+        } finally {
+            if (before) tiled.activeAsset = before;
+            tiled.close(opened);
+            if (was) Qt.callLater(() => setMode(was));  // the other tab took the tool away
+        }
+    }
+
+    const tileOf = (tilesets, terrain) => [].concat(...tilesets.map(tileset => tileset.tiles)).find(tile => tile.className === terrain);
+
+    // The path of the tileset that has to be added before this terrain can be painted.
+    const lacking = (map, terrain) => terrain && !tileOf(map.tilesets, terrain) && z5.registry().terrain[terrain].tileset || "";
+
     // The greybox tiles draw the edges of a block. Which one fits depends on the cells
     // around that are open; beyond the room there are none.
     function edged(solid, x, y) {
@@ -373,14 +399,14 @@ zero5.push(function (z5) {
     }
 
     // Fills cells of a room with one class of terrain, or clears them for "".
-    function paint(map, room, terrain, column, row, columns, rows) {
+    function paint(map, room, terrain, column, row, columns, rows, added) {
         const layer = z5.layer(room, "terrain");
         if (!layer) return say("这个房间没有地形层");
         if (!open(layer)) return false;
-        const tiles = [];
-        for (const tileset of map.tilesets) tiles.push(...tileset.tiles);
-        const chosen = terrain ? tiles.find(tile => tile.className === terrain) : null;
-        if (chosen === undefined) return say("图块集里没有" + z5.registry().terrain[terrain].label);
+        const path = !added && lacking(map, terrain);
+        if (path) return withTileset(path, tileset => paint(map, room, terrain, column, row, columns, rows, tileset));
+        const chosen = terrain ? tileOf(added ? [added] : map.tilesets, terrain) : null;
+        if (!chosen && terrain) return say("图块集里没有" + z5.registry().terrain[terrain].label);
         const inside = (x, y) => x >= column && y >= row && x < column + columns && y < row + rows;
         const last = [room.property("width") / CELL - 1, room.property("height") / CELL - 1];
         const at = (x, y) => inside(x, y) ? chosen : layer.tileAt(x, y);
@@ -396,6 +422,7 @@ zero5.push(function (z5) {
                 if (tile !== layer.tileAt(x, y)) changes.push([x, y, tile]);
             }
         if (changes.length) map.macro(terrain ? "画地形" : "擦地形", () => {
+            if (added) map.addTileset(added);
             const edit = layer.edit();
             for (const [x, y, tile] of changes) edit.setTile(x, y, tile);
             edit.apply();
@@ -602,8 +629,12 @@ zero5.push(function (z5) {
         dropLost(map);
         const done = drag;
         drag = null;
-        if (done && done.cells) paint(map, done.room, mode.slice(PAINT.length), ...done.cells);
-        else if (done && done.moved) move(map, done.object, done.at.x, done.at.y);
+        if (done && done.cells) {
+            const terrain = mode.slice(PAINT.length), draw = () => paint(map, done.room, terrain, ...done.cells);
+            // Opens a tab for a moment, which has to wait until the mouse was handled.
+            if (lacking(map, terrain)) Qt.callLater(draw);
+            else draw();
+        } else if (done && done.moved) move(map, done.object, done.at.x, done.at.y);
         refresh();
     }
 
