@@ -15,6 +15,9 @@ const CELL := 16
 # Terrain characters of `cells`, one per 16 px cell. H is a ladder; its top cell
 # is also a one-way step.
 const CELL_KINDS := {".": 0, "#": 0x1, "H": 0x800f, "<": 0x2001, ">": 0x4001, "^": 17, "x": 0x401}
+# A guard entry is a foot point or these three: half its patrol range in px and the
+# ticks before its first shot. The values here are those of a bare foot point.
+const GUARD := {"at": Vector2.ZERO, "patrol": 12, "cooldown": 75}
 const FIELDS := {
 	"id": "",                 # stable name, unique in the route
 	"name": "",               # shown in the top bar and on exits
@@ -22,10 +25,10 @@ const FIELDS := {
 	"cells": [],              # or own terrain: rows of CELL_KINDS characters
 	"spawn": Vector2.ZERO,
 	"exit": Vector2.ZERO,
-	"exit_kind": NO_EXIT,     # NO_EXIT only in the last zone, the only one that can hold a boss
+	"exit_kind": NO_EXIT,     # only the last zone can do without; its exit or its boss ends the stage
 	"pads": [],               # added one-way steps: [centre x, top, width]
 	"ladders": [],            # added ladders: [centre x, top, height]
-	"guards": [],
+	"guards": [],             # foot points or entries like GUARD
 	"warp": [],               # floor vent and the place it leads to in the same zone
 	"boss": {},               # {"at": its origin}; the stage is clear when it falls
 	"view_right": 0,          # right end of the view, 0 for the map's own edge
@@ -91,6 +94,7 @@ func _init(spec: Dictionary) -> void:
 			_problems.append("%s must be a %s" % [key, type_string(typeof(FIELDS[key]))])
 		else:
 			_spec[key] = spec[key]
+	_spec.guards = _spec.guards.map(_guard)
 	_freeze(_spec)
 	if _problems.is_empty(): _check()
 
@@ -113,7 +117,12 @@ func _check() -> void:
 	if _problems: return
 	if size.x < SCREEN.x * CELL or size.y < SCREEN.y * CELL: _problems.append("smaller than one screen")
 	var area := Rect2(Vector2.ZERO, size).grow(1)
-	var points := guards + warp + [spawn]
+	var points := warp + [spawn]
+	for guard in guards:
+		if guard is Dictionary and guard.size() == GUARD.size() and _is_number(guard.patrol) and guard.patrol >= 1 and guard.cooldown is int and guard.cooldown >= 0:
+			points.append(guard.at)
+		else:
+			_problems.append("guard %s" % [guard])
 	if exit_kind != NO_EXIT: points.append(exit)
 	if boss: points.append(boss.get("at") if boss.size() == 1 else boss)
 	for point in points:
@@ -131,6 +140,11 @@ func _check() -> void:
 		if not _is_number(left) or left < 0 or left > size.x - SCREEN.x * CELL: _problems.append("floor view from %s" % [left])
 	for entry in hints:
 		if not entry is Dictionary or not _is_hint(entry): _problems.append("hint %s" % [entry])
+
+# Every guard gets all of GUARD. Anything else is left for _check to report.
+static func _guard(entry: Variant) -> Variant:
+	if entry is Vector2: return GUARD.merged({"at": entry}, true)
+	return GUARD.merged(entry, true) if entry is Dictionary else entry
 
 static func _is_number(value: Variant) -> bool:
 	return value is int or value is float

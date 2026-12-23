@@ -370,7 +370,7 @@ func _definition_errors() -> void:
 			["outside the zone", {"spawn": Vector2(500, 144)}],
 			["outside the zone", {"guards": [Vector2(360, 200)]}],
 			["id used twice", {"id": "end"}],
-			["only the last zone has no exit", {"exit_kind": Zone.NO_EXIT}],
+			["only the last zone can do without an exit", {"exit_kind": Zone.NO_EXIT}],
 			["warp needs two points", {"warp": [Vector2(40, 144)]}],
 			["one floor per 160 px", {"floors": [0, 0]}],
 			["exit_kind 99", {"exit_kind": 99}],
@@ -395,7 +395,13 @@ func _definition_errors() -> void:
 	_check(found.size() == 1 and found[0].contains("outside the zone"), "unknown boss field: %s" % [found])
 	var tail := last.merged({"exit_kind": Exit.HALL}, true)
 	found = Route.new([good, tail]).problems
-	_check(found.size() == 1 and found[0].contains("only the last zone has no exit"), "last zone with an exit: %s" % [found])
+	_check(found.is_empty(), "the last zone may end the stage with an exit: %s" % [found])
+	for guard: Variant in [{"at": Vector2(500, 144)}, {"patrol": 0}, {"cooldown": 1.5}, {"cooldown": -1}, {"range": 5}, [360, 144]]:
+		found = Route.new([good.merged({"guards": [guard]}, true), last]).problems
+		_check(found.size() == 1 and found[0].contains(str(500 if guard is Dictionary and guard.has("at") else "guard")), "guard %s: %s" % [guard, found])
+	var guards: Array = Zone.new(good.merged({"guards": [Vector2(360, 144), {"at": Vector2(300, 144), "patrol": 7.5, "cooldown": 0}]}, true)).guards
+	_check(guards == [{"at": Vector2(360, 144), "patrol": 12, "cooldown": 75}, {"at": Vector2(300, 144), "patrol": 7.5, "cooldown": 0}],
+			"guards %s" % [guards])
 
 # --- 5. read-only -------------------------------------------------------------
 

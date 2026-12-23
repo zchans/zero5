@@ -71,11 +71,22 @@ func _ready() -> void:
 	var view := preload("res://scripts/runtime/stage_view.gd").new()
 	view.present.connect(_present)
 	add_child(view)
+	if _open(): _enter(0)
+	else: set_physics_process(false)
+
+# Whether there is a route that can be played.
+func _open() -> bool:
 	for problem in route.problems: push_error("Stage route: " + problem)
-	if route.problems or not door_art.read() or not Map.Guard.load_frames():
-		_invalid_data()
-		return
-	_enter(0)
+	if route.problems.is_empty() and not _missing_art(): return true
+	_invalid_data()
+	return false
+
+# The local material that the zones of this route need and that is not there.
+func _missing_art() -> String:
+	var zones := range(route.size()).map(route.zone)
+	if zones.any(func(z): return Passage.is_door(z.exit_kind)) and not door_art.read(): return "门"
+	if zones.any(func(z): return not z.guards.is_empty()) and not Map.Guard.load_frames(): return "守卫"
+	return ""
 
 func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 	camera.offset = Vector2.ZERO
@@ -121,6 +132,7 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 		backdrop.canvas = rear
 	map.build(world)
 	passage = Passage.new()
+	passage.last = route.is_last(zone)
 	passage.setup(here, zone, route.entry_kind(zone), from_x, door_art)
 	world.add_child(passage)
 	camera.offset.x = passage.camera_shift()
@@ -148,13 +160,13 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 	if from_x >= 0 and Passage.is_door(passage.incoming):
 		# _scroll places the player in the seam and walks it in.
 		passage.entry_open = true
-	for feet in here.guards:
+	for spec in here.guards:
 		var guard := preload("res://scripts/factory_guard.gd").new()
-		guard.position = feet
-		guard.patrol_distance = 12
+		guard.position = spec.at
+		guard.patrol_distance = spec.patrol
 		world.add_child(guard)
 		guard.set_player_target(player)
-		guard.cooldown_ticks = 75
+		guard.cooldown_ticks = spec.cooldown
 	if here.boss:
 		boss = Hellbat.new()
 		if not boss.art.read():
@@ -210,11 +222,7 @@ func _physics_process(_delta: float) -> void:
 			return
 	if boss:
 		if not _retrying and boss.hp == 0:
-			clear = true
-			Hellbat.clear_room_projectiles(world, true)
-			world.process_mode = PROCESS_MODE_DISABLED
-			music.stop()
-			hud.queue_redraw()
+			_finish_stage()
 		return
 	var warp := route.zone(zone).warp
 	if warp and absf(feet.x - warp[0].x) < WARP_REACH and absf(feet.y - warp[0].y) <= 1 and player.is_on_floor():
@@ -234,6 +242,14 @@ func _physics_process(_delta: float) -> void:
 	gate_ticks = gate_ticks + 1 if passage.reached(player) else 0
 	if gate_ticks == Passage.HOLD:
 		_cross.call_deferred(world.get_instance_id())
+
+func _finish_stage() -> void:
+	clear = true
+	Hellbat.clear_room_projectiles(world, true)
+	_hold(world, true)
+	player.process_mode = PROCESS_MODE_DISABLED
+	music.stop()
+	hud.queue_redraw()
 
 func _door_step() -> void:
 	match door_phase:
@@ -266,6 +282,9 @@ func _door_step() -> void:
 # side of the seam, so both share one door while the camera crosses it.
 func _scroll(source_id: int) -> void:
 	if source_id != world.get_instance_id() or door_phase != Door2D.OPEN or gate_ticks == 0: return
+	if route.is_last(zone):
+		_finish_stage()
+		return
 	var left_world := world
 	var left_passage := passage
 	var left_player := player
@@ -334,6 +353,9 @@ func _cross(source_id: int) -> void:
 	# A retry can invalidate a queued crossing during the same physics tick.
 	if source_id != world.get_instance_id() or player.death_ticks or passage.locked: return
 	if Passage.is_door(passage.outgoing) or gate_ticks != Passage.HOLD: return
+	if route.is_last(zone):
+		_finish_stage()
+		return
 	var screen_x := player.position.x - camera.get_screen_center_position().x + 120
 	_enter(zone+1, screen_x)
 
@@ -488,6 +510,7 @@ func _draw_machinery(atlas: Texture2D) -> void:
 func _tips() -> Array[String]:
 	if passage.near_exit:
 		if _locked(): return ["击破守卫开门"]
+		if route.is_last(zone): return ["出口就在前面", "出口"]
 		var next := route.zone(zone+1).name
 		match passage.outgoing:
 			Passage.Kind.LADDER: return ["上行至" + next]
@@ -517,7 +540,8 @@ func _draw_hud() -> void:
 	UI.text(hud,back,Vector2(back_x,12),9,UI.MUTED)
 	if clear:
 		UI.panel(hud,Rect2(34,46,172,68))
-		UI.text(hud,"修理工厂通关",Vector2(83,65),12,UI.ACCENT)
+		var result := route.title + "通关"
+		UI.text(hud,result,Vector2(maxf(40,119-ceilf(UI.width_of(result,12)/2)),65),12,UI.ACCENT,160)
 		UI.text(hud,"用时 %02d:%02d    重试 %d" % [elapsed/3600,elapsed/60%60,retries],Vector2(64,83),9)
 		var choices := "%s 重试    %s 返回标题" % [InputPrompts.result_retry_label(),InputPrompts.result_title_label()]
 		UI.text(hud,choices,Vector2(minf(64,202-ceilf(UI.width_of(choices,9))),101),9)

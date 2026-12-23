@@ -1,0 +1,136 @@
+extends RefCounted
+
+# Turns a level into the zones the stage plays, so that levels and the factory
+# share one flow. A new kind of object or terrain needs an entry here; until then
+# a level that holds one is refused instead of played without it.
+const Loader := preload("res://scripts/runtime/level_loader.gd")
+const Route := preload("res://scripts/runtime/stage_route.gd")
+const Zone := preload("res://scripts/runtime/stage_zone.gd")
+const TERRAIN := {"solid": "#"}  # characters of stage_zone.gd
+const TEMPLATES := {"factory_guard": "res://scripts/factory_guard.gd"}
+const STYLES := {"hall": Zone.Exit.HALL, "shutter": Zone.Exit.SHUTTER, "lock": Zone.Exit.LOCK, "drop": Zone.Exit.DROP,
+	"bend": Zone.Exit.BEND, "ladder": Zone.Exit.LADDER, "boss": Zone.Exit.BOSS}
+# Properties of each kind: the values to choose from, or a type and the least value.
+const KINDS := {
+	"player_start": {},
+	"guard": {"template": TEMPLATES, "patrol": [TYPE_FLOAT, 1], "cooldown": [TYPE_INT, 0]},
+	"pad": {},
+	"exit": {"style": STYLES, "target": [TYPE_STRING, ""]},
+}
+const PAD_HEIGHT := 6
+
+var source: String
+var route: Route
+var problems := PackedStringArray()
+var notes := PackedStringArray()
+var _starts := {}  # object id -> [room, foot point]
+var _exits := {}   # room id -> exit
+
+static func open(path: String) -> RefCounted:
+	var loader := Loader.read(path)
+	if loader.problems.is_empty(): return build(loader.level, loader.source)
+	var refused := new()
+	refused.source = loader.source
+	refused.problems = loader.problems
+	return refused
+
+static func build(level: Dictionary, name := "") -> RefCounted:
+	var builder := new()
+	builder.source = name
+	builder._build(level)
+	return builder
+
+func _say(place: String, text: String) -> String:
+	return "%s：%s：%s" % [source, place, text]
+
+func _build(level: Dictionary) -> void:
+	_properties(level.properties, {}, "关卡")
+	for room: Dictionary in level.rooms:
+		_properties(room.properties, {}, "房间 " + room.id)
+		for part: Dictionary in room.terrain:
+			if not TERRAIN.has(part.kind):
+				problems.append(_say("房间 " + room.id, "这个版本的游戏还没有地形 %s" % part.kind))
+		for item: Dictionary in room.objects: _object(item, room)
+	_check_target(level.start, "关卡", "start")
+	for id in _exits:
+		if _exits[id].properties.get("target"): _check_target(_exits[id].properties.target, _exits[id].id, "target")
+	if problems: return
+	var specs := _chain(level)
+	if problems: return
+	var made := Route.new(specs, level.name)
+	for problem in made.problems: problems.append(_say("关卡", problem))
+	if made.problems.is_empty(): route = made
+
+func _object(item: Dictionary, room: Dictionary) -> void:
+	if not KINDS.has(item.kind):
+		problems.append(_say(item.id, "这个版本的游戏还没有类型 %s" % item.kind))
+		return
+	_properties(item.properties, KINDS[item.kind], item.id)
+	if (item.kind == "pad") != item.has("size"):
+		problems.append(_say(item.id, "缺少 size" if item.kind == "pad" else "%s 是一个点，不能有 size" % item.kind))
+	elif item.kind == "pad" and item.size.y != PAD_HEIGHT:
+		problems.append(_say(item.id, "踏板的高固定为 %d，现在是 %d" % [PAD_HEIGHT, item.size.y]))
+	if item.kind == "player_start": _starts[item.id] = [room, item.at]
+	if item.kind == "exit":
+		if _exits.has(room.id): problems.append(_say(item.id, "一个房间目前只能有一个出口，已有 %s" % _exits[room.id].id))
+		else: _exits[room.id] = item
+
+# Reports what is missing, unknown or of the wrong type. Numbers become what the zone expects.
+func _properties(values: Dictionary, specs: Dictionary, place: String) -> void:
+	for key: String in specs:
+		if not values.has(key): problems.append(_say(place, "缺少属性 %s" % key))
+	for key: String in values:
+		var shown := Loader.shown(values[key])
+		if not specs.has(key):
+			problems.append(_say(place, "这个版本的游戏还没有属性 %s" % key))
+		elif specs[key] is Dictionary:
+			if not values[key] is String or not specs[key].has(values[key]):
+				problems.append(_say(place, "%s 可选 %s，现在是 %s" % [key, "、".join(specs[key].keys()), shown]))
+		else:
+			var value: Variant = Loader.convert_to(values[key], specs[key][0])
+			if value == null: problems.append(_say(place, "%s 应为%s，现在是 %s" % [key, Loader.TYPE_NAMES[specs[key][0]], shown]))
+			elif value < specs[key][1]: problems.append(_say(place, "%s 至少为 %s，现在是 %s" % [key, specs[key][1], shown]))
+			else: values[key] = value
+
+func _check_target(id: Variant, place: String, field: String) -> void:
+	if not _starts.has(id): problems.append(_say(place, "%s 要填一个出生点的完整编号，找不到 %s" % [field, Loader.shown(id)]))
+
+# The rooms in the order they are played, from the start through each exit.
+func _chain(level: Dictionary) -> Array:
+	var specs := []
+	var played := {}
+	var at: String = level.start
+	while at:
+		var room: Dictionary = _starts[at][0]
+		var way: Dictionary = _exits.get(room.id, {})
+		played[room.id] = true
+		specs.append(_zone(room, _starts[at][1], way))
+		at = way.properties.target if way else ""
+		if at and played.has(_starts[at][0].id):
+			problems.append(_say(way.id, "target 通往已经走过的房间 %s，目前只能一路向前" % _starts[at][0].id))
+			break
+	for room: Dictionary in level.rooms:
+		if not played.has(room.id): notes.append(_say("房间 " + room.id, "没有出口通到这里，试玩时不会出现"))
+	return specs
+
+func _zone(room: Dictionary, start: Vector2i, way: Dictionary) -> Dictionary:
+	var size: Vector2i = room.size / Zone.CELL
+	var rows := []
+	for y in size.y: rows.append(".".repeat(size.x))
+	for part: Dictionary in room.terrain:
+		var from: Vector2i = part.rect.position / Zone.CELL
+		var to: Vector2i = part.rect.end / Zone.CELL
+		for y in range(from.y, to.y):
+			rows[y] = rows[y].left(from.x) + TERRAIN[part.kind].repeat(to.x - from.x) + rows[y].substr(to.x)
+	var spec := {"id": room.id, "name": room.name, "cells": rows, "spawn": Vector2(start), "pads": [], "guards": []}
+	for item: Dictionary in room.objects:
+		match item.kind:
+			"pad": spec.pads.append([item.at.x + item.size.x / 2.0, item.at.y, item.size.x])
+			"guard": spec.guards.append({"at": Vector2(item.at), "patrol": item.properties.patrol, "cooldown": item.properties.cooldown})
+	if way:
+		spec.exit = Vector2(way.at)
+		spec.exit_kind = STYLES[way.properties.style]
+		spec.hints = [{"text": ["向左前进"], "x": Vector2(way.at.x, INF)}]
+	else:
+		spec.hints = [{"text": ["这里没有出口"]}]
+	return spec
