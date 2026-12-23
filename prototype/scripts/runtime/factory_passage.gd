@@ -72,7 +72,9 @@ func setup(size: Vector2i, number: int, came: Dictionary, out: Dictionary, from_
 	if out:
 		goal = out.at
 		outgoing = out.kind
-	locked = outgoing == Kind.LOCK
+	# Until update_gate() runs, which it does not while the view moves on.
+	var gate: String = way.get("gate", "style")
+	locked = gate == "shut" or gate == "style" and outgoing == Kind.LOCK
 	if incoming in [Kind.HALL, Kind.BEND] and spawn.x * 2 > width: side = 1
 	# A shut leaf is solid. It is also the lock of the guarded room.
 	if is_door(incoming): _add_leaf_body(entry_seam())
@@ -135,7 +137,8 @@ func update_gate(feet: Vector2, sealed: bool) -> void:
 		locked = sealed
 		queue_redraw()
 	near_exit = absf(feet.x - goal.x) <= 60 and absf(feet.y - goal.y) <= 52
-	armed = armed or not mouth(way, width).has_point(feet)
+	# A jump does not count as going away.
+	armed = armed or not mouth(way, width).grow_side(SIDE_TOP, 64).has_point(feet)
 
 func reached(player: FeelPlayer) -> bool:
 	if outgoing < 0 or locked or not armed or player.death_ticks: return false

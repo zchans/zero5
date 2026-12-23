@@ -268,7 +268,7 @@ func _physics_process(_delta: float) -> void:
 	var out := _reached()
 	if out < 0:
 		gate_ticks = 0
-	elif Passage.is_door(passages[out].outgoing):
+	elif Passage.is_door(passages[out].outgoing) and passages[out].way.to != zone:
 		# Touching the leaf pauses the room. Only the player keeps processing,
 		# for its door pose and the retry key.
 		passage = passages[out]
@@ -396,7 +396,7 @@ func _cross(source_id: int, out := 0) -> void:
 	# A retry can invalidate a queued crossing during the same physics tick.
 	if source_id != world.get_instance_id() or player.death_ticks or passages[out].locked: return
 	var way := passages[out].way
-	if Passage.is_door(way.kind) or gate_ticks != Passage.HOLD: return
+	if gate_ticks != Passage.HOLD: return
 	if way.to < 0:
 		passage = passages[out]
 		_finish_stage()
