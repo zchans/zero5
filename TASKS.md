@@ -54,7 +54,7 @@
 | ED06 | P2 | 已完成 | Claude | 关卡检查与画面标记 | scripts/runtime/layout_checks.gd、tests/factory_density.gd、../tools/tiled/diagnostics.js [任务书](tasks/EDITOR.md#ed06) | ED03、ED04 | 下移、遮挡和同屏堆怪能定位，分层不误报，盲跳显示缺口或待实测 | 中 | 2026-12-23T06:26:36Z |
 | ED07 | P2 | 已完成 | Claude | AI 选区上下文与提案校验 | ../tools/level/context.py、../tools/level/proposal.py [任务书](tasks/EDITOR.md#ed07) | ED02 | 允许限定范围的增删改，拒绝越界、改锁、过期、非法路径和脚本，源图不变 | 中 | 2026-12-23T11:09:53Z |
 | ED08 | P2 | 已完成 | Claude | 方案对比、选择和撤销 | ../tools/tiled/review.js、../tools/tiled/apply.js [任务书](tasks/EDITOR.md#ed08) | ED04、ED06、ED07 | 可预览两案、按组采纳、重新校验和整组撤销，冲突或失败不留半次编辑 | 中 | 2026-12-23T12:00:48Z |
-| ED09 | P2 | 待领取 | — | 自然语言委托与试玩反馈 | ../tools/tiled/assistant.js、../tools/level/assistant.py [任务书](tasks/EDITOR.md#ed09) | ED05、ED08 | 面板内发出要求、自动预览回复，按失败回放再提案，离线仍能编辑 | 中 | — |
+| ED09 | P2 | 进行中 | Claude | 自然语言委托与试玩反馈 | ../tools/tiled/assistant.js、../tools/level/assistant.py [任务书](tasks/EDITOR.md#ed09) | ED05、ED08 | 面板内发出要求、自动预览回复，按失败回放再提案，离线仍能编辑 | 中 | — |
 | ED10 | P2 | 待领取 | — | 首版人机协作验收 | ../tools/tests/test_editor_flow.py、tests/editor_demo_test.gd [任务书](tasks/EDITOR.md#ed10) | ED09 | 人工搭两屏、AI 调怪、试玩、撤销、存盘重开一致，留实机步骤和自动回放 | 中 | — |
 | ED11 | P2 | 待领取 | — | 多房间布局与通道 | scripts/runtime/level_passages.gd、../tools/tiled/rooms.js [任务书](tasks/EDITOR.md#ed11) | ED10 | 三房间含分支、封锁和梯井，重排不改连接，孤口和不可达区可定位 | 中 | — |
 | ED12 | P2 | 待领取 | — | 遭遇组、波次与事件 | scripts/runtime/level_events.gd、../tools/tiled/events.js [任务书](tasks/EDITOR.md#ed12) | ED11 | 进区刷怪、清场开门、首领阶段和重试可回放，循环触发受限 | 大 | — |
