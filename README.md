@@ -1029,6 +1029,7 @@ Boss“Protocol Castor and Pollux”：
 - Zero 取得“Worker”“Guard”“Unregistered”三种临时标签。
 - Worker 可开维护门，Guard 不受炮台攻击，Unregistered 能通过离线区域。
 - 标签只改变设施权限，不改变 Zero 的能力或人格。
+- 中段是一场换标签的遭遇战，本关不设小头目。场上一名执法兵和一座带护罩的标签炮台，两座终端随时可用。带守卫标签时炮台不开火，但打不开维护门。换成工人能进门关掉护罩电源，炮台随即恢复攻击。击破两者后出口打开。
 - 玩家最终破坏的是强制标签写入器，不是身份档案本身。
 
 Boss“Grand Registrar”：
