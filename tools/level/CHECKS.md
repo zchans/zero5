@@ -26,7 +26,8 @@
 
 | 检查 | 规则 | 结果 |
 | --- | --- | --- |
-| 守卫 | 脚下有地面，身体不埋进地形。玩家过来的那一边，离守卫 56 至 96 px 内有能站稳的地方，巡逻超过 12 px 的按超出的距离往外移。在那里站着和跑着射击，子弹都要和守卫重叠至少 4 px，中间没有地形。巡逻的两端和中间都查 | 不合规则 |
+| 守卫 | 脚下有地面，身体不埋进地形。玩家过来的那一边，离守卫 56 至 96 px 内有能站稳的地方，巡逻超过 12 px 的按超出的距离往外移。在那里站着和跑着射击，子弹都要和守卫重叠至少 4 px，中间没有地形和踏板。巡逻的两端和中间都查。踏板只挡子弹，不挡身体，可以站在下面 | 不合规则 |
+| 重叠 | 两名守卫的巡逻范围连身体相交，会走到一处，看起来只有一名。几名互相连着时合成一条 | 风险 |
 | 同屏 | 一屏里最多 2 名守卫，按身体算，不同楼层但不在同一屏的不算。先看着他们巡逻 3 秒，遇到了就是不合规则。没遇到但巡逻范围可能凑到一起，是风险。房间里每个取景位置都算，镜头实际未必走到。守卫不同的几处拥挤各报一条 | 不合规则或风险 |
 | 落点 | 从进房间的地方出发，算出靠跑、跳、冲刺和下穿踏板能到的地面。离地前要看得见 24 px 宽的落脚处和上方 30 px。总是先走看得见的路，只报绕不开的盲跳 | 风险，试玩过才下结论 |
 | 出口 | 出口旁边有地面，而且能走到。门可以跳着碰到，梯井出口不查 | 悬空是不合规则，走不到是风险 |
@@ -74,7 +75,7 @@ python3 tools/level/check.py levels/demo.tmj --record build/play/<目录>/record
 | `records` | 用到的试玩记录 |
 | `findings` | 每一条结果，不合规则在前 |
 
-每条 `findings` 都有 `rule`、`level`、`room`、`objects` 对象的完整编号、`title`、`lines` 和 `text`。`rule` 是 `guard`、`crowd`、`blind`、`exit`、`spawn` 或 `note` 导入时的提示，`level` 是 `fail`、`risk` 或 `note`。除 `note` 外还有 `at` 位置和 `marks` 要画的方框，写成 `[种类, x, y, 宽, 高]`，坐标从房间左上角算起。能实测的才有 `played`，空的就是还没试过，否则里面有 `record` 和 `tick`。`verdict` 把每条带 `played` 的风险算作待实测。
+每条 `findings` 都有 `rule`、`level`、`room`、`objects` 对象的完整编号、`title`、`lines` 和 `text`。`rule` 是 `guard`、`close`、`crowd`、`blind`、`exit`、`spawn` 或 `note` 导入时的提示，`level` 是 `fail`、`risk` 或 `note`。除 `note` 外还有 `at` 位置和 `marks` 要画的方框，写成 `[种类, x, y, 宽, 高]`，坐标从房间左上角算起。能实测的才有 `played`，空的就是还没试过，否则里面有 `record` 和 `tick`。`verdict` 把每条带 `played` 的风险算作待实测。
 
 - 规则只在 [layout_checks.gd](../../prototype/scripts/runtime/layout_checks.gd) 里写一份，工厂测试和本工具都用它。工厂测试的口径更严：只试第一个射击位置，窄于 24 px 的落脚处一律算看不全。改阈值要重跑[工厂布局测试](../../prototype/FACTORY_LAYOUT_AUDIT.md)和[跳跃测试](../../prototype/FACTORY_JUMP_AUDIT.md)。运行游戏的代码不引用测试目录。
 - 新规则在 [check_stage.gd](../../prototype/editor/check_stage.gd) 里加一次 `_found`，再在 [check.py](check.py) 里加同名的 `about_…` 写说明。面板和画布标记不用改。
