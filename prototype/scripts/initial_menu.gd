@@ -294,21 +294,21 @@ func _draw_left_panel() -> void:
 		var disabled := idx == 0 and not _has_save
 		if is_selected:
 			draw_rect(row_rect, Color("124b74"))
-			UI.draw_list_cursor(self, Vector2(row_rect.position.x + 2.0, row_rect.position.y + 2.0), _tick, UI.GREEN_HP)
+			draw_rect(Rect2(row_rect.position.x + 1.0, row_rect.position.y + 1.0, row_rect.size.x - 2.0, 1.0), UI.CYAN_BRIGHT)
 			MENU_ART.draw_bracket_cursor(self, row_rect, _tick, true)
-		var color := UI.MUTED if disabled else (UI.METAL_LIGHT if is_selected else UI.TEXT)
-		var max_w := 100.0
+		var color := UI.MUTED if disabled else (UI.GOLD if is_selected else UI.TEXT)
+		var max_w := 102.0
 		if disabled:
 			max_w = 64.0
 		elif idx == archive_idx and unread > 0:
-			max_w = 78.0
-		UI.text_shadow(self, MENU_ITEMS[idx], Vector2(row_rect.position.x + 11.0, row_rect.position.y + 9.0), 9, color, max_w)
+			max_w = 80.0
+		UI.text_shadow(self, MENU_ITEMS[idx], Vector2(row_rect.position.x + 8.0, row_rect.position.y + 9.0), 9, color, max_w)
 		if disabled:
 			var tag := "暂无存档"
-			UI.text_shadow(self, tag, Vector2(row_rect.end.x - 2.0 - UI.width_of(tag, 7), row_rect.position.y + 9.0), 7, UI.MUTED)
+			UI.text_shadow(self, tag, Vector2(row_rect.end.x - 4.0 - UI.width_of(tag, 7), row_rect.position.y + 9.0), 7, UI.MUTED)
 		elif idx == archive_idx and unread > 0:
 			var badge := "NEW"
-			UI.text_shadow(self, badge, Vector2(row_rect.end.x - 2.0 - UI.width_of(badge, 7), row_rect.position.y + 9.0), 7, UI.GOLD)
+			UI.text_shadow(self, badge, Vector2(row_rect.end.x - 4.0 - UI.width_of(badge, 7), row_rect.position.y + 9.0), 7, UI.GOLD)
 
 	if MENU_ITEMS.size() > VISIBLE_ROWS:
 		UI.scrollbar(self, SCROLLBAR_TRACK, selected_index, VISIBLE_ROWS, MENU_ITEMS.size())

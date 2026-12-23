@@ -502,15 +502,16 @@ static func draw_circuit_link(canvas: CanvasItem, a: Vector2, b: Vector2, double
 	var y1 := roundi(b.y)
 	if x0 == x1 and y0 == y1:
 		return
-	var col: Color = UI.CYAN_BRIGHT if active else UI.CYAN_MID
+	var col: Color = UI.CYAN_BRIGHT if active else Color("165a82")
+	var pad_col: Color = UI.CYAN_BRIGHT if active else UI.CYAN_MID
 	var adx := absi(x1 - x0)
 	var ady := absi(y1 - y0)
 	var sh_ox := 0 if adx >= ady else 1
 	var sh_oy := 1 if adx >= ady else 0
-	_draw_circuit_pass(canvas, x0, y0, x1, y1, double_arrow, UI.OUTLINE, sh_ox, sh_oy)
-	_draw_circuit_pass(canvas, x0, y0, x1, y1, double_arrow, col, 0, 0)
+	_draw_circuit_pass(canvas, x0, y0, x1, y1, double_arrow, UI.OUTLINE, UI.OUTLINE, sh_ox, sh_oy)
+	_draw_circuit_pass(canvas, x0, y0, x1, y1, double_arrow, col, pad_col, 0, 0)
 
-static func _draw_circuit_pass(canvas: CanvasItem, x0: int, y0: int, x1: int, y1: int, double_arrow: bool, color: Color, ox: int, oy: int) -> void:
+static func _draw_circuit_pass(canvas: CanvasItem, x0: int, y0: int, x1: int, y1: int, show_node: bool, color: Color, pad_color: Color, ox: int, oy: int) -> void:
 	var dx := x1 - x0
 	var dy := y1 - y0
 	var adx := absi(dx)
@@ -521,83 +522,29 @@ static func _draw_circuit_pass(canvas: CanvasItem, x0: int, y0: int, x1: int, y1
 		var lx := mini(x0, x1)
 		var rx := maxi(x0, x1)
 		var span := rx - lx
-		if span >= 28:
-			var jog := 2 if span >= 40 else 1
-			var wing := floori(float(span) * 0.35)
-			var j0 := lx + wing
-			var j1 := rx - wing
-			if j1 - j0 > jog * 2:
-				_px(canvas, lx + ox, y0 + oy, j0 - lx + 1, 1, color)
-				for s in range(1, jog):
-					_px(canvas, j0 + s + ox, y0 - s + oy, 1, 1, color)
-				_px(canvas, j0 + jog + ox, y0 - jog + oy, (j1 - jog) - (j0 + jog) + 1, 1, color)
-				for s in range(1, jog):
-					_px(canvas, j1 - s + ox, y0 - s + oy, 1, 1, color)
-				_px(canvas, j1 + ox, y0 + oy, rx - j1 + 1, 1, color)
-			else:
-				_px(canvas, lx + ox, y0 + oy, span + 1, 1, color)
-		else:
-			_px(canvas, lx + ox, y0 + oy, span + 1, 1, color)
-		var h_depth := 3 if (span >= 8 or (not double_arrow and span >= 5)) else 2
-		_draw_arrow_h(canvas, x1 + ox, y0 + oy, sx, h_depth, color)
-		if double_arrow:
-			_draw_arrow_h(canvas, x0 + ox, y0 + oy, -sx, h_depth, color)
+		_px(canvas, lx + ox, y0 + oy, span + 1, 1, color)
+		# Crisp 2x3 terminal solder pads at slot edges.
+		_px(canvas, lx + ox, y0 - 1 + oy, 1, 3, pad_color)
+		_px(canvas, rx + ox, y0 - 1 + oy, 1, 3, pad_color)
+		if show_node and span >= 14:
+			var mid_x := lx + (span >> 1)
+			_px(canvas, mid_x - 1 + ox, y0 - 1 + oy, 3, 3, pad_color)
 		return
 	if adx == 0:
 		var ty := mini(y0, y1)
 		var by := maxi(y0, y1)
-		var span := by - ty
-		_px(canvas, x0 + ox, ty + oy, 1, span + 1, color)
-		var v_depth := 3 if (span >= 8 or (not double_arrow and span >= 5)) else 2
-		_draw_arrow_v(canvas, x0 + ox, y1 + oy, sy, v_depth, color)
-		if double_arrow:
-			_draw_arrow_v(canvas, x0 + ox, y0 + oy, -sy, v_depth, color)
+		_px(canvas, x0 + ox, ty + oy, 1, by - ty + 1, color)
 		return
-	if adx == ady:
-		_draw_diag_45(canvas, x0 + ox, y0 + oy, sx, sy, adx, color)
-		var d_depth := 3 if (adx >= 6 or (not double_arrow and adx >= 3)) else 2
-		_draw_arrow_diag(canvas, x1 + ox, y1 + oy, sx, sy, d_depth, color)
-		if double_arrow:
-			_draw_arrow_diag(canvas, x0 + ox, y0 + oy, -sx, -sy, d_depth, color)
-		return
-	if adx > ady:
-		if double_arrow and adx >= ady + 8:
-			var flat := floori(float(adx - ady) * 0.5)
-			var d_start_x := x0 + sx * flat
-			var d_end_x := d_start_x + sx * ady
-			_draw_hline(canvas, x0 + ox, d_start_x + ox, y0 + oy, color)
-			_draw_diag_45(canvas, d_start_x + ox, y0 + oy, sx, sy, ady, color)
-			_draw_hline(canvas, d_end_x + ox, x1 + ox, y1 + oy, color)
-			_draw_arrow_h(canvas, x1 + ox, y1 + oy, sx, 3, color)
-			_draw_arrow_h(canvas, x0 + ox, y0 + oy, -sx, 3, color)
-		else:
-			var elbow_x := x0 + sx * ady
-			_draw_diag_45(canvas, x0 + ox, y0 + oy, sx, sy, ady, color)
-			_draw_hline(canvas, elbow_x + ox, x1 + ox, y1 + oy, color)
-			var b_depth := 3 if absi(x1 - elbow_x) >= 4 else 2
-			_draw_arrow_h(canvas, x1 + ox, y1 + oy, sx, b_depth, color)
-			if double_arrow:
-				var a_depth := 3 if ady >= 3 else 2
-				_draw_arrow_diag(canvas, x0 + ox, y0 + oy, -sx, -sy, a_depth, color)
-		return
-	if double_arrow and ady >= adx + 8:
-		var flat := floori(float(ady - adx) * 0.5)
-		var d_start_y := y0 + sy * flat
-		var d_end_y := d_start_y + sy * adx
-		_draw_vline(canvas, x0 + ox, y0 + oy, d_start_y + oy, color)
-		_draw_diag_45(canvas, x0 + ox, d_start_y + oy, sx, sy, adx, color)
-		_draw_vline(canvas, x1 + ox, d_end_y + oy, y1 + oy, color)
-		_draw_arrow_v(canvas, x1 + ox, y1 + oy, sy, 3, color)
-		_draw_arrow_v(canvas, x0 + ox, y0 + oy, -sy, 3, color)
-	else:
-		var elbow_y := y0 + sy * adx
-		_draw_diag_45(canvas, x0 + ox, y0 + oy, sx, sy, adx, color)
-		_draw_vline(canvas, x1 + ox, elbow_y + oy, y1 + oy, color)
-		var b_depth := 3 if absi(y1 - elbow_y) >= 4 else 2
-		_draw_arrow_v(canvas, x1 + ox, y1 + oy, sy, b_depth, color)
-		if double_arrow:
-			var a_depth := 3 if adx >= 3 else 2
-			_draw_arrow_diag(canvas, x0 + ox, y0 + oy, -sx, -sy, a_depth, color)
+	# Clean orthogonal PCB trace with 2px chamfered elbow (vertical from start, then horizontal into target).
+	var chamfer := mini(2, mini(adx, ady))
+	var v_end := y1 - sy * chamfer
+	_draw_vline(canvas, x0 + ox, y0 + oy, v_end + oy, color)
+	_draw_diag_45(canvas, x0 + ox, v_end + oy, sx, sy, chamfer, color)
+	var h_start := x0 + sx * chamfer
+	_draw_hline(canvas, h_start + ox, x1 + ox, y1 + oy, color)
+	# Subtle terminal pads at endpoints.
+	_px(canvas, x0 - 1 + ox, y0 + oy, 3, 1, pad_color)
+	_px(canvas, x1 + ox, y1 - 1 + oy, 1, 3, pad_color)
 
 static func _draw_hline(canvas: CanvasItem, x0: int, x1: int, y: int, color: Color) -> void:
 	var lx := mini(x0, x1)
@@ -612,21 +559,6 @@ static func _draw_vline(canvas: CanvasItem, x: int, y0: int, y1: int, color: Col
 static func _draw_diag_45(canvas: CanvasItem, x0: int, y0: int, sx: int, sy: int, steps: int, color: Color) -> void:
 	for i in range(0, steps + 1):
 		_px(canvas, x0 + sx * i, y0 + sy * i, 1, 1, color)
-
-static func _draw_arrow_h(canvas: CanvasItem, tx: int, ty: int, sx: int, depth: int, color: Color) -> void:
-	for k in range(0, depth):
-		_px(canvas, tx - sx * k, ty - k, 1, k * 2 + 1, color)
-
-static func _draw_arrow_v(canvas: CanvasItem, tx: int, ty: int, sy: int, depth: int, color: Color) -> void:
-	for k in range(0, depth):
-		_px(canvas, tx - k, ty - sy * k, k * 2 + 1, 1, color)
-
-static func _draw_arrow_diag(canvas: CanvasItem, tx: int, ty: int, sx: int, sy: int, depth: int, color: Color) -> void:
-	for k in range(0, depth):
-		_px(canvas, tx - sx * k, ty, 1, 1, color)
-		_px(canvas, tx, ty - sy * k, 1, 1, color)
-	if depth >= 3:
-		_px(canvas, tx - sx, ty - sy, 1, 1, color)
 
 static func _normalize_chip_slot(slot: String) -> String:
 	match slot.strip_edges().to_lower():

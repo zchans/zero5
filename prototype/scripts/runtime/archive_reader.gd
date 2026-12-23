@@ -248,9 +248,11 @@ func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
 
 	var new_hover := ""
 	if _reading:
-		if READ_PREV_RECT.has_point(pos) or LEFT_TAB_RECT.has_point(pos):
+		var can_prev := _page_index > 0
+		var can_next := _page_index + 1 < current_page_count()
+		if can_prev and (READ_PREV_RECT.has_point(pos) or LEFT_TAB_RECT.has_point(pos)):
 			new_hover = "read_prev"
-		elif READ_NEXT_RECT.has_point(pos) or RIGHT_TAB_RECT.has_point(pos):
+		elif can_next and (READ_NEXT_RECT.has_point(pos) or RIGHT_TAB_RECT.has_point(pos)):
 			new_hover = "read_next"
 		elif READ_BACK_RECT.has_point(pos):
 			new_hover = "read_back"
@@ -345,9 +347,11 @@ func _handle_list_click(pos: Vector2) -> void:
 
 
 func _handle_reading_click(pos: Vector2) -> void:
-	if READ_PREV_RECT.has_point(pos) or LEFT_TAB_RECT.has_point(pos):
+	var can_prev := _page_index > 0
+	var can_next := _page_index + 1 < current_page_count()
+	if READ_PREV_RECT.has_point(pos) or (can_prev and LEFT_TAB_RECT.has_point(pos)):
 		_turn_page(-1)
-	elif READ_NEXT_RECT.has_point(pos) or RIGHT_TAB_RECT.has_point(pos):
+	elif READ_NEXT_RECT.has_point(pos) or (can_next and RIGHT_TAB_RECT.has_point(pos)):
 		_turn_page(1)
 	elif READ_BACK_RECT.has_point(pos):
 		_exit_reading()
@@ -490,13 +494,19 @@ func _draw() -> void:
 
 	var left_key := "LB" if InputPrompts.gamepad else "Q"
 	var right_key := "RB" if InputPrompts.gamepad else "E"
-	var left_tab := "上一页"
-	var right_tab := "下一页"
-	if not _reading and not cats.is_empty():
+	var left_tab := ""
+	var right_tab := ""
+	if _reading:
+		var total_pages := current_page_count()
+		if _page_index > 0:
+			left_tab = "上一页"
+		if _page_index + 1 < total_pages:
+			right_tab = "下一页"
+	elif not cats.is_empty():
 		left_tab = str(cats[posmod(_category_index - 1, cats.size())]["short_label"])
 		right_tab = str(cats[posmod(_category_index + 1, cats.size())]["short_label"])
 
-	UI.chassis_frame(self, Rect2(Vector2.ZERO, VIEW_SIZE), left_tab, right_tab, left_key, right_key)
+	UI.chassis_frame(self, Rect2(Vector2.ZERO, VIEW_SIZE), left_tab, right_tab, left_key if not left_tab.is_empty() else "", right_key if not right_tab.is_empty() else "")
 
 	var total := ArchiveCatalog.total_count()
 	var unread := ArchiveCatalog.unread_count()
@@ -551,11 +561,11 @@ func _draw_list_view(cats: Array[Dictionary]) -> void:
 			var entry_read := ArchiveCatalog.is_read(str(entry["id"]))
 			if selected:
 				draw_rect(row_rect, UI.SELECTED)
-				UI.draw_list_cursor(self, Vector2(row_rect.position.x + 1, row_rect.position.y + 4), _tick, UI.GREEN_HP)
+				draw_rect(Rect2(row_rect.position.x + 1.0, row_rect.position.y + 1.0, row_rect.size.x - 2.0, 1.0), UI.CYAN_BRIGHT)
 				RmzMenuArt.draw_bracket_cursor(self, row_rect.grow(-1.0), _tick, true)
-			RmzMenuArt.draw_disk_icon(self, Vector2(row_rect.position.x + 9, row_rect.position.y + 1), entry_read, selected)
+			RmzMenuArt.draw_disk_icon(self, Vector2(row_rect.position.x + 6, row_rect.position.y + 1), entry_read, selected)
 			var title := str(entry.get("title", ""))
-			UI.text_shadow(self, title, Vector2(row_rect.position.x + 25, row_rect.position.y + 11), 8, UI.TEXT if selected else UI.MUTED, 71)
+			UI.text_shadow(self, title, Vector2(row_rect.position.x + 22, row_rect.position.y + 11), 8, UI.GOLD if selected else UI.MUTED, 74)
 	UI.scrollbar(self, SCROLLBAR_TRACK, sel_idx, VISIBLE_ROWS, entries.size())
 
 	# Right pane: RMZ3 metallic-trimmed preview card
@@ -607,8 +617,8 @@ func _draw_list_view(cats: Array[Dictionary]) -> void:
 	var confirm_hint := _confirm_label()
 	var cancel_hint := _cancel_label()
 	var list_options: Array[String] = [
-		"↑↓ 选择  ←→ 分类  %s 阅读  %s 返回" % [confirm_hint, cancel_hint],
-		"↑↓ 选择  %s 阅读  %s 返回" % [confirm_hint, cancel_hint],
+		"↑/↓ 选择  ←/→ 分类  %s 阅读  %s 返回" % [confirm_hint, cancel_hint],
+		"↑/↓ 选择  %s 阅读  %s 返回" % [confirm_hint, cancel_hint],
 		"%s 阅读  %s 返回" % [confirm_hint, cancel_hint],
 	]
 	var controls := UI.fit(list_options, 220.0, 8)
@@ -645,9 +655,9 @@ func _draw_reading_view() -> void:
 	draw_line(Vector2(16, 111), Vector2(224, 111), UI.CYAN_DARK, 1.0)
 	var has_prev := page_idx > 0
 	var has_next := page_idx + 1 < page_total
-	_draw_action_button(READ_PREV_RECT, "◀ 上一页", has_prev, _hover_target == "read_prev")
-	_draw_action_button(READ_BACK_RECT, "返回列表", true, _hover_target == "read_back")
-	_draw_action_button(READ_NEXT_RECT, "下一页 ▶", has_next, _hover_target == "read_next")
+	_draw_action_button(READ_PREV_RECT, "上一页", has_prev, _hover_target == "read_prev", -1)
+	_draw_action_button(READ_BACK_RECT, "返回列表", true, _hover_target == "read_back", 0)
+	_draw_action_button(READ_NEXT_RECT, "下一页", has_next, _hover_target == "read_next", 1)
 
 	# Page dots centered above navigation bar if multiple pages
 	if page_total > 1:
@@ -662,7 +672,7 @@ func _draw_reading_view() -> void:
 	var cancel_hint := _cancel_label()
 	var confirm_action := "下一页" if has_next else "返回"
 	var read_options: Array[String] = [
-		"←→ 翻页  %s %s  %s 返回列表" % [confirm_hint, confirm_action, cancel_hint],
+		"←/→ 翻页  %s %s  %s 返回列表" % [confirm_hint, confirm_action, cancel_hint],
 		"%s %s  %s 返回列表" % [confirm_hint, confirm_action, cancel_hint],
 		"%s %s  %s 返回" % [confirm_hint, confirm_action, cancel_hint],
 	]
@@ -670,14 +680,25 @@ func _draw_reading_view() -> void:
 	UI.text_shadow(self, controls, Vector2(10, 141), 8, UI.MUTED, 220)
 
 
-func _draw_action_button(rect: Rect2, label: String, enabled: bool, hovered: bool) -> void:
+func _draw_action_button(rect: Rect2, label: String, enabled: bool, hovered: bool, arrow_dir: int = 0) -> void:
 	var fill := UI.SELECTED if (enabled and hovered) else UI.PANEL_DARK
 	var border := UI.GOLD if (enabled and hovered) else (UI.CYAN_MID if enabled else UI.METAL_DARK)
-	var text_color := UI.TEXT if (enabled and hovered) else (UI.CYAN_BRIGHT if enabled else UI.METAL_MID)
+	var text_color := UI.TEXT if (enabled and hovered) else (UI.CYAN_BRIGHT if enabled else UI.METAL_SHADE)
 	draw_rect(rect, fill)
 	draw_rect(rect, border, false, 1.0)
 	var w := UI.width_of(label, 8)
-	UI.text_shadow(self, label, Vector2(rect.position.x + roundf((rect.size.x - w) * 0.5), rect.position.y + 10), 8, text_color)
+	var arrow_gap := 6.0 if arrow_dir != 0 else 0.0
+	var content_w := w + arrow_gap
+	var start_x := rect.position.x + roundf((rect.size.x - content_w) * 0.5)
+	var cy := rect.position.y + 7.0
+	if arrow_dir < 0:
+		UI.draw_mini_arrow(self, Vector2(start_x + 1.0, cy), -1, text_color)
+		UI.text_shadow(self, label, Vector2(start_x + arrow_gap, rect.position.y + 10), 8, text_color)
+	elif arrow_dir > 0:
+		UI.text_shadow(self, label, Vector2(start_x, rect.position.y + 10), 8, text_color)
+		UI.draw_mini_arrow(self, Vector2(start_x + w + 4.0, cy), 1, text_color)
+	else:
+		UI.text_shadow(self, label, Vector2(start_x, rect.position.y + 10), 8, text_color)
 
 
 func _category_has_unread(category_id: String) -> bool:

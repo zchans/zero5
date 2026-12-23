@@ -65,6 +65,7 @@ tools/godot-4.7/Godot_v4.7-stable_linux.x86_64 --headless --fixed-fps 60 --path 
 | UX01 提示 | 修改键位，切换手柄，依次检查抓梯、下穿、重试提示及 HUD 宽度。 | [绑定和提示对照表](prototype/INPUT_PROMPTS.md)，注明真实设备与模拟输入的区别。 |
 | UI01 菜单与资料 | 对照原作菜单素材与 240×160 画风规范，重做开始页面、暂停菜单、终端对话及游戏内资料阅读器；接入修理工厂与海堤接力暂停菜单；保留便携包像素回退与双包隔离。 | `scripts/runtime/rmz_menu_art.gd`、`scripts/runtime/archive_data.gd`、`scripts/runtime/archive_reader.gd`、`tests/menu_ui_upgrade_test.gd` 及更新后的标题/暂停菜单与实拍截屏复核。 |
 | UI02 三部位装甲 | 装备页改为原作 7 槽位左右双列电路连线排布，新增头/胸/脚三部位 16 枚芯片目录、原作图标复用、配置持久化、实机效果与芯片选择弹窗，开始页面同步显示当前装甲。 | `scripts/runtime/armor_chips.gd`、更新后的 `game_settings.gd`、`player.gd`、`pickup.gd`、`rmz_menu_art.gd`、`settings_menu.gd`、`initial_menu.gd`、`tests/menu_ui_upgrade_test.gd`（98 项）及实拍截屏复核。 |
+| UI03 菜单逻辑与箭头梳理 | 去除装备页生硬双向/斜向箭头改为原作风格 PCB 电路走线与 90° 倒角折线；统一全菜单为单层四角括号光标；移除装备方案槽与底部页签冲突的 `[Q]` 键帽；新增 3×5 像素切换箭头替换系统页/资料阅读器大号 Unicode 三角；隐藏资料阅读器首/末页无效页签并规范方向提示。 | 更新后的 `ui_style.gd`、`rmz_menu_art.gd`、`initial_menu.gd`、`archive_reader.gd`、`settings_menu.gd` 及全页实拍复核与全套回归。 |
 | AUD01 音频 | 图形模式连续进出标题、工厂和首领房，再退出进程，比较声音与资源释放日志。 | [次数、平台、退出日志和复测步骤](prototype/AUDIO_RELEASE.md)。无声模式不能证明听感。 |
 | [PERF01 耗时](prototype/PERFORMANCE.md#切区耗时2026-12-22) | 固定设备、渲染方式和构建，分开记录首次载入、切区、重试，多次采样。 | [15 区统计与最慢三区](prototype/PERFORMANCE.md#最慢三区与复现条件)、`tools/profile_factory_enter.py`。首次进入最慢为 01、15、04 区，重试最慢为 01 区，其后 08、04、11 区十分接近。原因与优化建议已列出，未改游戏代码。 |
 | OPS02 Windows | 在 Windows 新克隆上恢复，运行源码启动脚本，再对照快照预构建入口。 | 系统版本、命令、两种入口的菜单和版本差异，更新 `../CLOUD_START.md`。 |
