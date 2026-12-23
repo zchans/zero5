@@ -169,7 +169,8 @@ def about_spawn(finding, _names, _rooms):
 def about_close(finding, names, _rooms):
     pairs = ["%s 和 %s 的巡逻范围连身体重叠 %d px" % (names[one], names[other], math.ceil(common)) for one, other, common in finding["pairs"]]
     return "%s 会叠在一起" % "、".join(names[item] for item in finding["objects"]), [
-        ("估算", "%s。走到同一处时看起来只有一名，子弹却一样多。拉开这么远，或缩小巡逻半径" % "，".join(pairs))]
+        ("估算", "%s。走到同一处时看起来只有一名，子弹却一样多。%s，或缩小巡逻半径" % (
+            "，".join(pairs), "至少再拉开 %d px" % math.ceil(finding["pairs"][0][2]) if len(pairs) == 1 else "每一对都要再拉开这么多"))]
 
 
 def about_crowd(finding, names, _rooms):
