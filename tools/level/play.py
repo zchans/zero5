@@ -42,12 +42,16 @@ class CannotPlay(Exception):
 
 # --- before the game ---------------------------------------------------------------
 
-def new_session():
-    """A folder named after the time. Older ones beyond KEEP are removed."""
-    SESSIONS.mkdir(parents=True, exist_ok=True)
-    old = sorted(path for path in SESSIONS.iterdir() if SESSION_NAME.fullmatch(path.name) and path.is_dir())
-    for path in old[:max(0, len(old) - KEEP + 1)]:
+def tidy():
+    """Keeps the newest sessions. Only folders with such a name are ever removed."""
+    old = sorted(path for path in SESSIONS.glob("*") if SESSION_NAME.fullmatch(path.name) and path.is_dir())
+    for path in old[:-KEEP]:
         shutil.rmtree(path, ignore_errors=True)
+
+
+def new_session():
+    """A folder named after the time."""
+    SESSIONS.mkdir(parents=True, exist_ok=True)
     while True:
         path = SESSIONS / datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:19]
         try:
@@ -200,35 +204,39 @@ def play(map_path, base, source, entrance="", session=None, replay=None, headles
     return result
 
 
-def told(result):
-    """The result for people to read, as lines."""
-    lines = []
-    if "ending" in result:
-        lines.append("试玩结束  %s，从 %s 出发，%s" % (result["level"], result["entrance"], ENDINGS.get(result["ending"], "意外退出")))
-    if "ticks" in result:
-        lines.append("%.1f 秒，%s，重试 %d 次，从入口重来 %d 次，受击 %d 次，阵亡 %d 次" % (
-            result["ticks"] / TICKS, "过关" if result["cleared"] else "没有过关", result["retries"], result["restarts"],
-            len(result["hits"]), len(result["deaths"])))
-        for hit in result["hits"]:
-            lines.append("  第 %d 帧  %s，%s，剩 %d 点，脚点 %g, %g" % (hit["tick"], hit["room"],
-                         cause(hit), hit["hp"], *hit["player"]))
-        for death in result["deaths"]:
-            lines.append("  第 %d 帧  %s，阵亡，%s" % (death["tick"], death["room"], cause(death)))
-        lines += ["  " + note for note in result.get("notes", [])]
-        if "difference" in result:
-            other = result["difference"]
-            lines.append("与原记录一致" if not other else "从第 %d 帧起与原记录不同，%s 原为 %s，现为 %s" % (
-                other["tick"], other["what"], other["before"], other["after"]))
-        lines.append("%s\n记录  %s" % (result["digest"], result["record"]))
-    if not result["ok"]:
-        lines.append("没有正常试玩，%d 处错误" % len(result["errors"]))
-        lines += ["  " + validate.describe(error) for error in result["errors"]]
-    return lines
-
-
 def cause(line):
     text = CAUSES.get(line["cause"], line["cause"])
     return text % (line["by"] or "不明对象") if "%s" in text else text
+
+
+def tell(result):
+    """Adds a `text` for people to the result and to everything that it lists."""
+    if "ending" in result:
+        result["text"] = "%s，%.1f 秒%s，重试 %d 次，受击 %d 次，阵亡 %d 次" % (
+            ENDINGS.get(result["ending"], "意外退出"), result["ticks"] / TICKS, "过关" if result["cleared"] else "",
+            result["retries"] + result["restarts"], len(result["hits"]), len(result["deaths"]))
+        for hit in result["hits"]:
+            hit["text"] = "第 %d 帧，%s，剩 %d 点" % (hit["tick"], cause(hit), hit["hp"])
+        for death in result["deaths"]:
+            death["text"] = "第 %d 帧阵亡，%s" % (death["tick"], cause(death))
+    else:
+        result["text"] = "没有开始试玩，%d 处错误" % len(result["errors"])
+    for error in result.get("errors", []):
+        error["text"] = validate.describe(error)
+
+
+def told(result):
+    lines = [result["text"]]
+    for part in ("errors", "hits", "deaths"):
+        lines += ["  " + line["text"] for line in result.get(part, [])]
+    lines += ["  " + note for note in result.get("notes", [])]
+    if "difference" in result:
+        other = result["difference"]
+        lines.append("与原记录一致" if not other else "从第 %d 帧起与原记录不同，%s 原为 %s，现为 %s" % (
+            other["tick"], other["what"], other["before"], other["after"]))
+    if "record" in result:
+        lines.append("入口  %s\n摘要  %s\n记录  %s" % (result["entrance"], result["digest"], result["record"]))
+    return "\n".join(lines)
 
 
 def main(argv=None):
@@ -236,7 +244,7 @@ def main(argv=None):
     parser.add_argument("map", metavar="MAP", help="地图文件，可以是草稿的副本，- 表示从标准输入读取")
     parser.add_argument("--from", dest="entrance", default="", metavar="ID", help="从哪个出生点开始，如 hall.start，默认是关卡起点")
     parser.add_argument("--base", type=Path, help="图块集路径相对的目录，默认是地图所在目录")
-    parser.add_argument("--name", default="stdin", help="从标准输入读取时，索引里记录的来源名")
+    parser.add_argument("--name", help="索引里记录的来源名，默认是地图的位置")
     parser.add_argument("--session", type=Path, help="试玩目录，默认在 build/play 里新建")
     parser.add_argument("--replay", type=Path, metavar="RECORD", help="用一份记录里的按键代替玩家，并逐帧对照")
     parser.add_argument("--headless", action="store_true", help="不开窗口，尽快跑完，只能与 --replay 同用")
@@ -250,13 +258,15 @@ def main(argv=None):
     if stdin and args.tied:
         parser.error("地图从标准输入读取时不能用 --tied")
     base = args.base or (Path() if stdin else Path(args.map).parent)
-    source = validate.public(args.name) if Path(args.name).is_absolute() else args.name
-    result = play(args.map, base, source if stdin else validate.public(args.map), args.entrance, args.session,
-                  args.replay, args.headless, args.tied)
+    name = args.name or args.map
+    source = "stdin" if name == "-" else validate.public(name) if Path(name).is_absolute() or name == args.map else name
+    result = play(args.map, base, source, args.entrance, args.session, args.replay, args.headless, args.tied)
+    tell(result)
+    tidy()
     if args.json:
         print(json.dumps(result, ensure_ascii=False))
     else:
-        print("\n".join(told(result)), file=sys.stdout if result["ok"] else sys.stderr)
+        print(told(result), file=sys.stdout if result["ok"] else sys.stderr)
     return 0 if result["ok"] else 1
 
 
