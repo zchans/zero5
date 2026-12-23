@@ -39,12 +39,17 @@ def digest(level_text):
     return "sha256:" + hashlib.sha256(level_text.encode("utf-8")).hexdigest()
 
 
+def text_of(level):
+    """The level file of a validate.Level."""
+    return _layout(level.data, top=True) + "\n"
+
+
 def _build(data, base, source):
     """(level text, index as a dict)"""
     level, errors = validate.check(data, base)
     if errors:
         raise validate.MapError(errors)
-    level_text = _layout(level.data, top=True) + "\n"
+    level_text = text_of(level)
     return level_text, {"format": INDEX_FORMAT, "schema_version": INDEX_VERSION, "level": level.data["id"],
                         "digest": digest(level_text), "source": validate.utf8_safe(source),
                         "rooms": level.rooms, "objects": level.objects}
