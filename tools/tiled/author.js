@@ -224,7 +224,7 @@ zero5.push(function (z5) {
         const named = [];
         for (const id of gone)
             for (const place of z5.references(map, id))
-                if (!gone.some(other => place.startsWith(other + " "))) named.push(id + " 被" + place + "使用");
+                if (!gone.some(other => place.startsWith(other + " "))) named.push(id + " 用在 " + place);
         if (named.length && !z5.ask(named.join("\n") + "\n\n删除后要重新指定，否则不能导出。仍要删除吗？")) return false;
         map.macro("删除 " + objects.length + " 个对象", () => map.removeObjects(objects));
         say("已删除 " + gone.join("、"));
@@ -656,7 +656,7 @@ zero5.push(function (z5) {
     }
 
     function problems(map) {
-        const found = z5.broken.slice();
+        const found = z5.broken.concat(z5.stray(map));
         for (const group of z5.unsized(map)) found.push("房间 " + (group.name || "（无名）") + " 没有宽和高");
         for (const room of z5.rooms(map))
             for (const key in z5.registry().layers)
@@ -668,7 +668,7 @@ zero5.push(function (z5) {
         if (wrong.between.length) found.push(wrong.between.length + " 个对象的坐标不是整数");
         const missing = (id, where) => {
             const target = id && z5.find(map, id);
-            if (id && !(target && target.className === "player_start")) found.push(where + " 指向的 " + id + " 不存在");
+            if (id && !(target && target.className === "player_start")) found.push(where + " " + id + " 不存在");
         };
         if (!z5.rooms(map).some(room => z5.objects(room).some(object => object.className === "player_start")))
             found.push("还没有出生点，摆一个就会成为关卡起点");
@@ -681,7 +681,7 @@ zero5.push(function (z5) {
                     || object.y > room.property("height") - Math.max(1, object.height))) found.push(z5.fullId(object) + " 在房间外");
                 if (!kind) found.push(room.name + " 里有没登记的对象 " + (object.name || object.className || "（无名）"));
                 for (const key in kind ? kind.properties : {})
-                    if (kind.properties[key].ref) missing(z5.value(object, key), z5.fullId(object));
+                    if (kind.properties[key].ref) missing(z5.value(object, key), z5.fullId(object) + " 通往的");
             }
         return found;
     }
@@ -849,7 +849,12 @@ zero5.push(function (z5) {
             field("横坐标", "x", 0);
             field(kind.anchor === "feet" ? "脚底高度" : "台面高度", "y", 0);
             if (kind.shape !== "point") field("宽", "width", kind.min_width || 1);
-            for (const key in kind.properties) widgets.push(input(map, object, key, kind.properties[key]));
+            let lists = 0;  // two in a row, else their texts are cut
+            for (const key in kind.properties) {
+                const spec = kind.properties[key];
+                if ((spec.values || spec.ref) && lists++ && lists % 2) panel.addNewRow();
+                widgets.push(input(map, object, key, spec));
+            }
             for (const widget of widgets) widget.enabled = !z5.locked(object.layer);
         }
         panel.newRowMode = Dialog.ManualRows;
@@ -894,6 +899,7 @@ zero5.push(function (z5) {
             });
         }
         panel.show();
+        panel.raise();
         z5.reload();  // a module may have been added
         build();
         if (map && z5.rooms(map).length) tiled.trigger("Zero5Author");

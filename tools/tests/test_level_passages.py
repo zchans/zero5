@@ -168,6 +168,14 @@ def cut_off():
     return data
 
 
+def climbed():
+    """A ladder from the floor of the vault up to y 32, half behind the top bar of the game."""
+    data = junction()
+    ladder(data, "vault", 27, range(2, 12))
+    add_exit(data, "vault", "high", "ladder", 440, 32)
+    return data
+
+
 def hanging(ceiling):
     """A ladder that ends 64 px over the floor of the vault, open or behind a ceiling. All come
     in on the floor."""
@@ -191,7 +199,7 @@ def hanging(ceiling):
 
 @functools.cache
 def checked(name):
-    data = {"sample": junction, "ways_out": ways_out, "cut_off": cut_off,
+    data = {"sample": junction, "ways_out": ways_out, "cut_off": cut_off, "climbed": climbed,
             "open": lambda: hanging(False), "ceiling": lambda: hanging(True)}[name]()
     game.REPO.joinpath("levels").mkdir(exist_ok=True)
     path = game.REPO / "levels" / (name + "-passages.tmj")
@@ -225,6 +233,10 @@ class Check(unittest.TestCase):
     def test_ladder_exit_without_a_ladder(self):
         self.assertEqual(checked("ways_out")[0], 1)
         self.expect("ladder", "fail", ["vault.bare"], [200, 32])
+
+    def test_top_of_a_ladder_is_no_landing(self):
+        code, result = checked("climbed")
+        self.assertEqual((code, [f for f in result["findings"] if f["rule"] in ("blind", "exit")]), (0, []))
 
     def test_ladder_that_nobody_can_reach(self):
         self.expect("climb", "risk", ["vault.high"], [440, 16], rule="exit")

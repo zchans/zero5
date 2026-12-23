@@ -607,7 +607,7 @@ later("panel_buttons", () => {
     select(m, "intro.exit"); a.show(m);
     return out;
 });
-const problem = "intro.exit 指向的 intro.gone 不存在";
+const problem = "intro.exit 通往的 intro.gone 不存在";
 later("", () => { last.shown = [problem in widgets]; pick("通往", 0); });
 later("", () => { last.shown.push(problem in widgets); tiled.trigger("Save"); widgets["横坐标"].value = 100; last.undo(); });
 later("panel_problems", () => ({ shown: last.shown, undone: widgets["横坐标"].value }));
@@ -676,7 +676,7 @@ later("words", () => {
     m = last;
     m.macro("lost", () => obj(m, "intro.exit").setProperty("target", "intro.gone"));
     a.show(m);
-    return [widgets["intro.exit 指向的 intro.gone 不存在"].minimumWidth];
+    return [widgets["intro.exit 通往的 intro.gone 不存在"].minimumWidth];
 });
 var m;
 // A dialog that is laid out only after it was first asked to be low, and until then cannot be
@@ -832,7 +832,7 @@ class Authoring(InTiled, unittest.TestCase):
     def test_missing_spawn_or_start(self):
         none = "还没有出生点，摆一个就会成为关卡起点"
         self.assertEqual(self.record("spawns"), {
-            "fine": [], "unchosen": ["还没有选关卡起点"], "wrong": ["关卡起点 指向的 intro.gone 不存在"],
+            "fine": [], "unchosen": ["还没有选关卡起点"], "wrong": ["关卡起点 intro.gone 不存在"],
             "none": [none], "neither": [none]})
 
     def test_panel_shrinks_with_what_it_shows(self):

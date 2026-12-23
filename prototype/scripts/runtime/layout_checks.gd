@@ -381,6 +381,8 @@ static func ways(world: Node2D, size: Vector2i, player: FeelPlayer, start: Vecto
 			var way := {"ground": to, "source": level, "from": Vector2(attempt[0], attempt[3] if attempt.size() > 3 else level.y),
 				"to": Vector2(land.x, to.y).round(), "gap": maxi(0, maxi(to.from - level.to, level.from - to.to))}
 			way.missing = measure(view_of.call(way.from - foot), Vector2i(to.from, to.to), attempt[0], Vector2i(way.to))
+			# On to the top of a ladder one climbs, there is no landing.
+			if way.from.distance_to(way.to) < 1: way.missing.merge({"missing_x": way.missing.narrow, "above": 0, "below": 0}, true)
 			if not edges[here].has(there) or _better(way, edges[here][there]): edges[here][there] = way
 			if not edges.has(there):
 				edges[there] = {}

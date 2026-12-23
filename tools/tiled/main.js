@@ -207,6 +207,14 @@ var zero5 = zero5 || [];
     const sized = layer => ["width", "height"].every(key => typeof layer.property(key) === "number" && layer.property(key) > 0);
     z5.rooms = map => map.layers.filter(layer => roomGroup(layer) && sized(layer));
     z5.unsized = map => map.layers.filter(layer => roomGroup(layer) && !sized(layer));
+    // Layers that slipped out of their room, or rooms into another, when moved in Tiled's list.
+    z5.stray = map => {
+        const found = map.layers.filter(layer => !roomGroup(layer))
+            .map(layer => "「" + layer.name + "」不在任何房间里，用撤销退回，或在 Layers 里拖回房间");
+        for (const room of map.layers.filter(roomGroup)) for (const layer of room.layers)
+            if (roomGroup(layer)) found.push("房间「" + layer.name + "」掉进了房间「" + room.name + "」，用撤销退回，或在 Layers 里拖出来");
+        return found;
+    };
     z5.layer = (room, name) => room.layers.find(layer => layer.className === name) || null;
     z5.roomOf = function (layer) {
         while (layer && layer.parentLayer) layer = layer.parentLayer;

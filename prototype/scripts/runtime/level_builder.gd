@@ -124,5 +124,6 @@ func _zone(room: Dictionary, ways: Array, start: Vector2) -> Dictionary:
 			"guard": spec.guards.append({"at": Vector2(item.at), "patrol": item.properties.patrol, "cooldown": item.properties.cooldown})
 	if ways.is_empty(): spec.hints = [{"text": ["这里没有出口"]}]
 	elif ways.size() > 1: spec.hints = [{"text": ["这里有 %d 个出口" % ways.size(), "%d 个出口" % ways.size()]}]
+	elif ways[0].kind == Zone.Exit.LADDER: spec.hints = [{"text": ["爬梯子离开"]}]
 	elif not Passages.Passage.is_door(ways[0].kind): spec.hints = [{"text": ["向左前进"], "x": Vector2(ways[0].at.x, INF)}]
 	return spec

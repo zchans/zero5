@@ -156,7 +156,7 @@ func _look_at_all() -> void:
 		var home := _reach(ends.map(func(end: Array) -> int: return end[0]), doors.map(func(door: Array) -> Array: return [door[1], door[0]]))
 		for i: int in entered:
 			if i not in home: _fault("stuck", "risk", i, [], null, "进来以后到不了终点", "从这里出去的路都到不了通关的出口")
-	else: _fault("endless", "note", -1, [], null, "没有能通关的出口", "走出没有填通往的出口才会通关")
+	else: _fault("endless", "note", -1, [], null, "走得到的房间里没有能通关的出口", "走出没有填通往的出口才会通关")
 	for item in spare:
 		_fault("unused", "note", known.find(item.id.get_slice(".", 0)), [item.id], Vector2(item.at), "没有出口通到这个出生点", "不连也可以，选中它能从这里试玩")
 

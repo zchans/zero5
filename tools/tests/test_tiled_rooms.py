@@ -123,6 +123,30 @@ run("nothing", () => {
     tried("from_nothing", m => go(m, P(room(m, "hub"), 100, 50), LEDGE(m)));
     return out;
 });
+// Undo by its key while the button is held: what was undone stays so, and nothing is connected.
+run("undo_while_held", () => ["hover", "release"].map(first => {
+    const m = junction();
+    go(m, HUB_UP(m), LEDGE(m));
+    half(m, HUB_EAST(m), LEDGE(m));
+    m.undo();
+    if (first === "hover") c.hover(m, ...LEDGE(m));
+    const status = c.status();
+    c.release(m);
+    const after = [target(m, "hub.up"), target(m, "hub.east")];
+    m.redo();
+    return { status, after, end: c.status(), redone: target(m, "hub.up") };
+}));
+run("stray", () => {
+    const m = junction(), texts = [z.stray(m).length];
+    const shaft = room(m, "shaft"), vault = room(m, "vault");
+    m.macro("nest", () => { m.removeLayer(shaft); vault.addLayer(shaft); });
+    texts.push(z.stray(m), a.problems(m).filter(text => text.includes("掉进")).length);
+    m.undo();
+    const ground = z.layer(room(m, "shaft"), "terrain");
+    m.macro("out", () => { room(m, "shaft").removeLayer(ground); m.addLayer(ground); });
+    texts.push(z.stray(m));
+    return texts;
+});
 run("short_drag", () => [3, 5].map(by => {
     const m = junction(), shaft = room(m, "shaft");
     add(m, shaft, "player_start", "near", 62, 304);
@@ -535,6 +559,12 @@ class Dragging(Base):
             self.assertEqual((same, modified), (True, False), name)
             self.assertTrue(status, name)
 
+    def test_undo_while_the_button_is_held(self):
+        for record in self.record("undo_while_held"):
+            self.assertEqual((record["after"], record["redone"]), (["shaft.foot", "vault.west"], "vault.ledge"), record)
+            self.assertIn("已取消", record["end"])
+        self.assertIn("已取消", self.record("undo_while_held")[0]["status"])
+
     def test_less_than_4_px_is_a_click(self):
         short, long = self.record("short_drag")
         self.assertEqual(short, ["hub.landing", "hub.landing"])
@@ -566,6 +596,14 @@ class Order(Base):
         self.assertEqual(exits(later), exits(before))
         self.assertEqual(exits(before), first["targets"])
         self.assertEqual(later["start"], before["start"])
+
+
+class Layers(Base):
+    def test_layers_that_slipped_out_of_their_room(self):
+        before, nested, listed, out = self.record("stray")
+        self.assertEqual((before, len(nested), listed, len(out)), (0, 1, 1, 1))
+        self.assertIn("「梯井」掉进了房间「仓库」", nested[0])
+        self.assertIn("「地形」不在任何房间里", out[0])
 
 
 class Deleting(Base):

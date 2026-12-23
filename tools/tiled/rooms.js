@@ -21,18 +21,19 @@ zero5.push(function (z5) {
         wait: { color: 0xffd23f, text: "清掉守卫才开" },
         shut: { color: 0xff4a4a, text: "封闭", gap: 10 },
         end: { color: 0xffffff, text: "" },
-        broken: { color: 0xff4a4a, text: "断开了", gap: 10 }
+        broken: { color: 0xff4a4a, text: "目标不存在", gap: 10 }
     };
     // Numbers in the picture: five rows of three px, each digit here holds the bits of one.
     const GLYPHS = ["75557", "26227", "71747", "71717", "55711", "74717", "74757", "71111", "75757", "75717"];
 
-    let drag = null;          // { exit, x, y, to }, positions on the canvas
+    let drag = null;          // { exit, x, y, to, map }, positions on the canvas; `map` is the content
     let status = "", page = 0;
     let seen = "", shown = "", base = null, baseKey = "";
 
     const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
     const openMap = () => tiled.activeAsset && tiled.activeAsset.isTileMap ? tiled.activeAsset : null;
     const named = object => object.name || object.property("id");
+    const placed = object => z5.roomOf(object.layer).name + " · " + named(object);
     const size = room => [room.property("width"), room.property("height")];
 
     // --- the table ------------------------------------------------------------------
@@ -109,16 +110,16 @@ zero5.push(function (z5) {
         const fault = (why, text, here, ways = [], object = null) =>
             faults.push({ why, text, room: here ? here.id : "", ids: object ? [z5.fullId(object)] : ways.map(way => way.id) });
         const ways = [].concat(...rooms.map(here => here.ways)), played = [].concat(...order.map(here => here.ways));
-        for (const way of ways) if (way.state === "broken") fault("broken", way.id + " 通往的 " + way.target + " 不存在", way.here, [way]);
+        for (const way of ways) if (way.state === "broken") fault("broken", placed(way.exit) + " 通往的 " + way.target + " 不存在", way.here, [way]);
         if (!order.length) {
             fault("start", "还没有关卡起点，在关卡面板（F8）里选一个，才看得出房间的先后", null);
             return faults;
         }
-        for (const way of played) if (way.style === "ladder" && lacksLadder(way)) fault("ladder", way.id + " 没有梯子可以爬", way.here, [way]);
+        for (const way of played) if (way.style === "ladder" && lacksLadder(way)) fault("ladder", placed(way.exit) + " 没有梯子可以爬", way.here, [way]);
         for (const here of order) for (const spawn of here.spawns) {
             if (!played.some(way => way.to && way.to.object === spawn && DOORS.includes(way.style))) continue;
             const far = spawn.x > DOOR_ROOM[1];
-            if (far || spawn.x < DOOR_ROOM[0]) fault(far ? "far" : "near", z5.fullId(spawn) + " 离门太" + (far ? "远" : "近") + "，横坐标要在 " + DOOR_ROOM.join("～") + " 之间", here, [], spawn);
+            if (far || spawn.x < DOOR_ROOM[0]) fault(far ? "far" : "near", placed(spawn) + " 离门太" + (far ? "远" : "近") + "，横坐标要在 " + DOOR_ROOM.join("～") + " 之间", here, [], spawn);
         }
         for (const here of rooms) if (!here.number) fault("unreachable", "没有出口通到" + here.room.name, here);
         const out = here => here.ways.filter(way => way.to && !way.shut).map(way => way.to.here);
@@ -131,19 +132,19 @@ zero5.push(function (z5) {
             here.ways.forEach((way, i) => {
                 for (const other of here.ways.slice(i + 1)) {
                     const [x, y, w, h] = mouth(way.exit), [u, v, s, t] = mouth(other.exit);
-                    if (x < u + s && u < x + w && y < v + t && v < y + h) fault("overlap", way.id + " 和 " + other.id + " 叠在一起", here, [way, other]);
+                    if (x < u + s && u < x + w && y < v + t && v < y + h) fault("overlap", placed(way.exit) + " 和 " + named(other.exit) + " 叠在一起", here, [way, other]);
                 }
             });
         const ends = played.filter(way => way.state === "end" && way.here.entered);
-        if (ends.length > 1) for (const way of ends) fault("end", "从 " + way.id + " 出去就通关，共有 " + ends.length + " 处", way.here, [way]);
-        if (!ends.length) fault("endless", "没有能通关的出口", null);
+        if (ends.length > 1) for (const way of ends) fault("end", "从 " + placed(way.exit) + " 出去就通关，共有 " + ends.length + " 处", way.here, [way]);
+        if (!ends.length) fault("endless", "走得到的房间里没有能通关的出口", null);
         else {
             const home = reach(ends.map(way => way.here), here => entered.filter(from => out(from).includes(here)));
             for (const here of entered) if (!home.includes(here)) fault("stuck", "进了" + here.room.name + "就到不了终点", here);
         }
         const used = played.map(way => way.target).concat(start);
         for (const here of order) for (const spawn of here.spawns)
-            if (!used.includes(z5.fullId(spawn))) fault("unused", "没有出口通到出生点 " + z5.fullId(spawn), here, [], spawn);
+            if (!used.includes(z5.fullId(spawn))) fault("unused", "没有出口通到出生点 " + placed(spawn), here, [], spawn);
         return faults;
     }
 
@@ -282,8 +283,14 @@ zero5.push(function (z5) {
     function say(text) {
         status = text;
         if (tool) tool.statusInfo = text;
-        refresh();
+        renew();
         return false;
+    }
+
+    // The panel of the levels shows exits as well.
+    function renew() {
+        refresh();
+        z5.author.refresh();
     }
 
     const free = layer => !z5.locked(layer) || say("「" + layer.name + "」已锁定，先在关卡面板或图层栏解锁");
@@ -329,6 +336,7 @@ zero5.push(function (z5) {
         Object.assign(drag, { x, y, room, to: null, at: null, no: "" });
         if (port && port.className === "player_start") drag.to = port;
         else if (port) drag.no = port.id === drag.exit.id ? "" : "这是出口。松开在出生点上，或在空处新建一个";
+        else if (!room) drag.no = "这里在房间外面，松开不会连接";
         else if (room && room === z5.roomOf(drag.exit.layer)) drag.no = "松开在出生点上，或在另一个房间里。挪动出口用关卡面板";
         else if (room) {
             const kind = z5.registry().kinds.player_start;
@@ -339,13 +347,17 @@ zero5.push(function (z5) {
         tool.statusInfo = status;
     }
 
-    // Undo can take away the exit or its room while the button is held.
+    // The keys for undo work while the button is held, and can take away the exit itself.
+    // Returns whether the drag has ended with that.
     function dropLost(map) {
-        if (drag && !(drag.exit.layer && z5.rooms(map).includes(z5.roomOf(drag.exit.layer)))) drag = null;
+        if (!drag || content(map) === drag.map) return false;
+        drag = null;
+        say("地图变了，这次拖动已取消");
+        return true;
     }
 
     function hover(map, x, y) {
-        dropLost(map);
+        const lost = dropLost(map);
         if (drag) {
             // The first pixels of a drag do nothing, so a click only selects.
             drag.moved = drag.moved || Math.hypot(x - drag.from[0], y - drag.from[1]) >= 4;
@@ -354,8 +366,8 @@ zero5.push(function (z5) {
         const before = seen, room = anchor(map);
         draw(map, room && [x - room.offset.x, y - room.offset.y]);
         if (seen === before) return;
-        if (!drag) status = "";  // that was about something else
-        refresh();
+        if (!drag && !lost) status = "";  // that was about something else
+        renew();
     }
 
     function press(map, button, x, y) {
@@ -369,7 +381,7 @@ zero5.push(function (z5) {
         if (room) z5.author.select(map, room, port ? [port] : []);
         else map.selectedObjects = [];
         if (port && port.className === "exit" && free(port.layer)) {
-            drag = { exit: port, from: [x, y], x, y, moved: false };
+            drag = { exit: port, from: [x, y], x, y, moved: false, map: content(map) };
             say(z5.fullId(port) + "　按住拖到出生点上，或拖到另一个房间的空处");
         } else if (!port) say("从一个出口拖起");
         else if (port.className === "player_start") say(z5.fullId(port) + "　要连到这里，从出口拖过来");
@@ -433,7 +445,7 @@ zero5.push(function (z5) {
                 if (!panel.visible()) return watch(false);
                 if (!map || drag || content(map) === seen) return;
                 status = "";  // that was about something else
-                refresh();
+                renew();
                 if (z5.inHand(tool)) draw(map);
             });
             if (on) timer.start(); else timer.stop();
@@ -456,7 +468,15 @@ zero5.push(function (z5) {
         return named(way.exit) + "（" + style + (text ? "，" + text : "") + "）→ " + to;
     }
 
-    const short = (text, most = 34) => text.length > most ? text.slice(0, most - 1) + "…" : text;
+    // In half widths, as Chinese characters are twice as wide.
+    function short(text, most = 54) {
+        let wide = 0;
+        for (let i = 0; i < text.length; i++) {
+            wide += text.charCodeAt(i) > 0x2000 ? 2 : 1;
+            if (wide > most) return text.slice(0, i - 1) + "…";
+        }
+        return text;
+    }
 
     function build({ dialog, button, label, row }) {
         const map = openMap();
@@ -467,21 +487,33 @@ zero5.push(function (z5) {
             const high = (axis, i) => Math.max(...rooms.map(room => room.offset[axis] + size(room)[i]));
             const [x, y] = [low("x"), low("y")];
             z5.overview(x - MARGIN, y - MARGIN, high("x", 0) - x + 2 * MARGIN, high("y", 1) - y + 2 * MARGIN);
+            z5.take("Zero5Rooms", tool);  // the picture belongs to it
         }, !!map && z5.rooms(map).length > 0);
         // The keys for these do nothing while the panel has the focus.
-        button("撤销", () => { map.undo(); refresh(); }, !!map);
-        button("重做", () => { map.redo(); refresh(); }, !!map);
+        button("撤销", () => { map.undo(); renew(); }, !!map);
+        button("重做", () => { map.redo(); renew(); }, !!map);
         row();
-        if (status) label(status);
-        if (!map) return label("没有打开地图");
+        if (map) fill(map, dialog, button, label, row);
+        else label("没有打开地图");
+        // At the end, so that nothing moves away under the mouse.
+        dialog.addSeparator();
+        row();
+        label(status || "从出口拖到出生点上");
+    }
+
+    function fill(map, dialog, button, label, row) {
         seen = content(map);
         const { rooms, faults } = read(map);
+        for (const text of z5.stray(map)) label(text);
         if (!rooms.length) return label("这张地图里还没有房间");
         chosenExit(map, dialog, button, row);
         dialog.addSeparator(faults.length ? "看一下这 " + faults.length + " 处" : "连接都对得上");
         row();
         for (const { text, ids, room } of faults.slice(0, WRONG)) {
-            button(short(text), () => show(map, ids.length ? { ids } : { room }), ids.length > 0 || !!room);
+            button(short(text), () => {
+                status = text;
+                show(map, ids.length ? { ids } : { room });
+            }, ids.length > 0 || !!room);
             row();
         }
         if (faults.length > WRONG) label("另有 " + (faults.length - WRONG) + " 处");
@@ -495,7 +527,10 @@ zero5.push(function (z5) {
             row();
             for (const way of here.ways) {
                 button("　" + short(words(way)), () => show(map, { ids: [way.id] }));
-                if (way.to) button("看对面", () => show(map, { ids: [way.target] }));
+                if (way.to) {
+                    const other = button("看对面", () => show(map, { ids: [way.target] }));
+                    other.minimumWidth = other.maximumWidth = 80;
+                }
                 row();
             }
         }
@@ -508,14 +543,19 @@ zero5.push(function (z5) {
         }
     }
 
-    // The exit that is selected, with what its connection depends on.
+    // The exit that is selected, with what its connection depends on. Without one its place
+    // stays, so that the list below does not move.
     function chosenExit(map, dialog, button, row) {
-        const exit = map.selectedObjects.length === 1 && map.selectedObjects[0];
-        if (!exit || exit.className !== "exit" || !z5.roomOf(exit.layer)) return;
-        dialog.addSeparator("选中 " + z5.fullId(exit));
+        const one = map.selectedObjects.length === 1 && map.selectedObjects[0];
+        const exit = one && one.className === "exit" && z5.roomOf(one.layer) ? one : null;
+        dialog.addSeparator(exit ? "选中 " + placed(exit) : "没有选中出口");
         row();
         for (const key of ["style", "gate"]) {
-            const spec = z5.kind(exit).properties[key];
+            const spec = z5.registry().kinds.exit.properties[key];
+            if (!exit) {
+                dialog.addComboBox(spec.label, ["—"]).enabled = false;
+                continue;
+            }
             const widget = dialog.addComboBox(spec.label, spec.values.map(value => spec.labels[value]));
             widget.currentIndex = spec.values.indexOf(z5.value(exit, key));
             widget.enabled = !z5.locked(exit.layer);
@@ -524,10 +564,10 @@ zero5.push(function (z5) {
                 if (value === undefined || value === z5.value(exit, key)) return;
                 map.macro("修改" + named(exit) + "的" + spec.label, () => z5.setValue(exit, key, value));
                 if (z5.inHand(tool)) draw(map);
-                refresh();
+                renew();
             });
         }
-        button("断开", () => { connect(map, exit, null); draw(map); }, z5.value(exit, "target") !== "" && !z5.locked(exit.layer));
+        button("断开", () => { connect(map, exit, null); draw(map); }, !!exit && z5.value(exit, "target") !== "" && !z5.locked(exit.layer));
         row();
     }
 

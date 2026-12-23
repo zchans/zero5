@@ -890,6 +890,8 @@ func _tips_and_faults() -> void:
 		if not await _open(_gated(case[0], case[1], true)): return
 		var tips: Array = stage._tips()
 		_check(not stage.passage.near_exit and (tips == ["击破守卫解锁"]) == case[2], "tip of %s, gate %s: %s" % [case[0], case[1], tips])
+	if not await _open(_write("climb", _level([_room("a", [_spawn("a", "start", 40), _exit("a", "up", "ladder", 200)], 240, 192)], "climb"))): return
+	_check(stage._tips() == ["爬梯子离开"], "tip where only a ladder leads on: %s" % [stage._tips()])
 	for case: Array in [[23, "near"], [121, "far"]]:
 		var got := _fault_list(_level([_room("a", [_spawn("a", "start", 40), _exit("a", "on", "shutter", 202, "b.start"),
 				_exit("a", "two", "boss", 202, "b.start", "style", 80)]), _room("b", [_spawn("b", "start", case[0]), _exit("b", "exit", "hall", 200)])], case[1]))
