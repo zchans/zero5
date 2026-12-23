@@ -7,3 +7,4 @@ assets_local/
 tools/godot-4.7/
 tools/godot-4.7-windows/
 __pycache__/
+*.tiled-session

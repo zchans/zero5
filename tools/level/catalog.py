@@ -34,7 +34,7 @@ TABLES = {
                "runtime": dict, "properties": dict}, {"height": int, "min_width": int}),
 }
 PROPERTY = ({"label": str, "type": str, "edit": str},
-            {"format": str, "unit": str, "min": NUMBER, "max": NUMBER, "step": int, "values": (list, str),
+            {"format": str, "unit": str, "min": NUMBER, "max": NUMBER, "step": int, "values": (list, str), "labels": dict,
              "ref": str, "default": object, "required": bool})
 OWNERS = ("level", "room")  # what "extend" may name besides a kind
 
@@ -108,6 +108,9 @@ def _property(at, spec, data, found):
         wrong.append("only a number can have limits, and step must be positive")
     if "values" in spec and (not isinstance(spec["values"], list) or not spec["values"]):
         wrong.append("values must be a list that is not empty")
+    if "labels" in spec and (not isinstance(spec.get("values"), list) or set(spec["labels"]) != set(spec["values"])
+                             or not all(isinstance(text, str) and text for text in spec["labels"].values())):
+        wrong.append("labels must name every one of the values")
     if ("default" in spec) == spec.get("required", False):
         wrong.append("needs either a default or required")
     if not wrong and "default" in spec:

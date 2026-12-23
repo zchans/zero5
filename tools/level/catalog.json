@@ -82,7 +82,9 @@
       "preview": {"color": "#ffd24a"},
       "runtime": {"source": "prototype/scripts/runtime/factory_passage.gd", "offset": [0, 0]},
       "properties": {
-        "style": {"label": "出口样式", "type": "string", "values": ["hall", "shutter", "lock", "drop", "bend", "ladder", "boss"], "default": "hall", "edit": "human"},
+        "style": {"label": "出口样式", "type": "string", "values": ["hall", "shutter", "lock", "drop", "bend", "ladder", "boss"],
+          "labels": {"hall": "普通通道", "shutter": "二维门", "lock": "封锁门", "drop": "下落口", "bend": "折返通道", "ladder": "梯井出口", "boss": "首领门"},
+          "default": "hall", "edit": "human"},
         "target": {"label": "通往", "type": "string", "ref": "player_start", "default": "", "edit": "human"}
       }
     }
