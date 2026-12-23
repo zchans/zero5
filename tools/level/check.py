@@ -206,7 +206,7 @@ def about_note(finding, names, rooms):
 def tell(result):
     """Adds a `text` for people to the result and to everything that it lists."""
     if "findings" in result:
-        pending = sum(finding["level"] == "risk" and not finding["played"] for finding in result["findings"])
+        pending = sum(finding["level"] == "risk" and finding.get("played") == {} for finding in result["findings"])
         result["verdict"] = "fail" if not result["ok"] else "pending" if pending else "pass"
         counts = ["%d %s%s" % (count, "条" if key == "note" else "处", label) for key, label in LEVELS.items()
                   if (count := sum(finding["level"] == key for finding in result["findings"]))]

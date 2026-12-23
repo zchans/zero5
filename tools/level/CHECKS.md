@@ -65,12 +65,12 @@ python3 tools/level/check.py levels/demo.tmj --record build/play/<目录>/record
 
 | 字段 | 内容 |
 | --- | --- |
-| `verdict` | `fail` 有不合规则，`pending` 还有风险没有实测，`pass` 都没有。`ok` 为真就是没有 `fail` |
+| `verdict` | `fail` 有不合规则，`pending` 还有风险要实测才知道，`pass` 是其余情况。`ok` 为真就是没有 `fail` |
 | `rooms` | 每个房间的 `id`、`guards` 守卫数。有守卫时另有 `most` 巡逻时同屏最多几名，`potential` 按巡逻范围最多几名，`ticks` 看了多少帧 |
 | `records` | 用到的试玩记录 |
 | `findings` | 每一条结果，不合规则在前 |
 
-每条 `findings` 都有 `rule`、`level`、`room`、`objects` 对象的完整编号、`title`、`lines` 和 `text`。`rule` 是 `guard`、`crowd`、`blind`、`exit`、`spawn` 或 `note` 导入时的提示，`level` 是 `fail`、`risk` 或 `note`。除 `note` 外还有 `at` 位置和 `marks` 要画的方框，写成 `[种类, x, y, 宽, 高]`，坐标从房间左上角算起。`played` 是实测的证据，空的就是没有，里面有 `record` 和 `tick`。
+每条 `findings` 都有 `rule`、`level`、`room`、`objects` 对象的完整编号、`title`、`lines` 和 `text`。`rule` 是 `guard`、`crowd`、`blind`、`exit`、`spawn` 或 `note` 导入时的提示，`level` 是 `fail`、`risk` 或 `note`。除 `note` 外还有 `at` 位置和 `marks` 要画的方框，写成 `[种类, x, y, 宽, 高]`，坐标从房间左上角算起。能实测的才有 `played`，空的就是还没试过，否则里面有 `record` 和 `tick`。
 
 - 规则只在 [layout_checks.gd](../../prototype/scripts/runtime/layout_checks.gd) 里写一份，工厂测试和本工具都用它。改阈值要重跑[工厂布局测试](../../prototype/FACTORY_LAYOUT_AUDIT.md)和[跳跃测试](../../prototype/FACTORY_JUMP_AUDIT.md)。运行游戏的代码不引用测试目录。
 - 新规则在 [check_stage.gd](../../prototype/editor/check_stage.gd) 里加一次 `_found`，再在 [check.py](check.py) 里加同名的 `about_…` 写说明。面板和画布标记不用改。

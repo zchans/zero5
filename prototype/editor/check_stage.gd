@@ -28,7 +28,9 @@ func _ready() -> void:
 		var lines := []
 		for text in FileAccess.get_file_as_string(path).split("\n", false):
 			var line: Variant = JSON.parse_string(text)
-			if line is Dictionary: lines.append(line)
+			if not line is Dictionary: continue
+			if line.has("tick"): line.tick = int(line.tick)  # JSON only knows floats
+			lines.append(line)
 		records.append(lines)
 	_check.call_deferred()
 
