@@ -37,11 +37,14 @@ func _open() -> bool:
 	for problem in problems: printerr(problem)
 	return false
 
-# Ids of the objects of one kind in the current room, in the order of the file.
-func _ids(kind: String) -> Array:
+# The objects of one kind in the current room, in the order of the file.
+func _objects(kind: String) -> Array:
 	var id := route.zone(zone).id
 	var room: Dictionary = loaded.level.rooms.filter(func(r: Dictionary) -> bool: return r.id == id)[0]
-	return room.objects.filter(func(o: Dictionary) -> bool: return o.kind == kind).map(func(o: Dictionary) -> String: return o.id)
+	return room.objects.filter(func(o: Dictionary) -> bool: return o.kind == kind)
+
+func _ids(kind: String) -> Array:
+	return _objects(kind).map(func(o: Dictionary) -> String: return o.id)
 
 func _tips() -> Array[String]:
 	var here := route.zone(zone)

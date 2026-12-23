@@ -131,7 +131,8 @@ static func lane(muzzle: Vector2, target: Rect2, side: int) -> Rect2:
 # there and `side` where the player comes from. In the result, `stand` is the centre
 # of the shooting player or INF, `overlap` the least per kind of shot, and `failed`
 # holds what is wrong, each with the guard's x: "floor", "buried", "idle" and "run".
-static func patrol(space: PhysicsDirectSpaceState2D, player: FeelPlayer, feet: Vector2, box: Rect2, radius: float, side := -1) -> Dictionary:
+# Factory rooms are held to the `strict` rule: the first place to stand has to do.
+static func patrol(space: PhysicsDirectSpaceState2D, player: FeelPlayer, feet: Vector2, box: Rect2, radius: float, side := -1, strict := false) -> Dictionary:
 	var result := {"stand": Vector2.INF, "overlap": {}, "failed": {}, "samples": 0}
 	var reach := ceili(radius)
 	for i in range(0, 2 * reach + 1):
@@ -141,16 +142,16 @@ static func patrol(space: PhysicsDirectSpaceState2D, player: FeelPlayer, feet: V
 		if not floor_at(space, Vector2(x, feet.y)): result.failed.get_or_add("floor", {"x": x})
 		if not is_clear(space, Rect2(box.position + Vector2(dx, 0), box.size).grow(-0.1)): result.failed.get_or_add("buried", {"x": x})
 	var first := {}
-	for stand in stands(space, player._body_shape.size, feet, radius, side):
-		var shots := _shots(space, player, stand, box, reach, side)
+	for stand in stands(space, player._body_shape.size, feet, 0.0 if strict else radius, side):
+		var shots := _shots(space, player, stand, box, reach, side, strict)
 		if first.is_empty() or shots.failed.is_empty(): first = shots
-		if shots.failed.is_empty(): break
+		if strict or shots.failed.is_empty(): break
 	result.stand = first.get("stand", Vector2.INF)
 	result.overlap = first.get("overlap", {})
 	result.failed.merge(first.get("failed", {}))
 	return result
 
-static func _shots(space: PhysicsDirectSpaceState2D, player: FeelPlayer, stand: Vector2, box: Rect2, reach: int, side: int) -> Dictionary:
+static func _shots(space: PhysicsDirectSpaceState2D, player: FeelPlayer, stand: Vector2, box: Rect2, reach: int, side: int, strict: bool) -> Dictionary:
 	var result := {"stand": stand, "overlap": {}, "failed": {}}
 	for kind: String in KINDS:
 		var muzzle := stand + player.buster_muzzle_local_position(kind, -side)
@@ -161,7 +162,7 @@ static func _shots(space: PhysicsDirectSpaceState2D, player: FeelPlayer, stand: 
 		# From the near end of the patrol to the far one, as long as the guard is in view.
 		for i in range(-reach, reach + 1):
 			var target := Rect2(box.position + Vector2(-side * i, 0), box.size)
-			if absf(target.get_center().x - stand.x) > Rules.WIDTH / 2: break
+			if not strict and absf(target.get_center().x - stand.x) > Rules.WIDTH / 2: break
 			var way := lane(muzzle, target, side)
 			if way.size.x <= 0 or not is_clear(space, way):
 				result.failed[kind] = {"why": "blocked", "x": target.get_center().x, "muzzle": muzzle, "lane": way,
@@ -251,15 +252,17 @@ const SPEEDS := [0.0, 60.0, -60.0, FeelTuning.RUN_SPEED, -FeelTuning.RUN_SPEED, 
 const TAKE_OFF := 16  # px between two places that are tried on the same ground
 const PAD_DEPTH := 9  # clear of a one-way step that is dropped through
 
-# All ground of a room: {"y", "from", "to"} and whether it is `open` from below.
+# All ground of a room: {"y", "from", "to"} and the `solid` pieces of it, from x to x.
+# Between those it is a step that one can drop through.
 static func surfaces(world: Node2D, width: int) -> Array[Dictionary]:
-	var heights := {}  # y -> whether all pieces are one-way
+	var heights := {}  # y -> its solid pieces
 	for body in world.get_children():
 		if not body is StaticBody2D or not (body.collision_layer & 1): continue
 		for col in body.get_children():
 			if not col is CollisionShape2D or col.disabled: continue
-			var y: float = (col.global_transform * col.shape.get_rect()).position.y
-			heights[y] = col.one_way_collision and heights.get(y, true)
+			var rect: Rect2 = col.global_transform * col.shape.get_rect()
+			var solid: Array = heights.get_or_add(rect.position.y, [])
+			if not col.one_way_collision: solid.append(Vector2(rect.position.x, rect.end.x))
 	var found: Array[Dictionary] = []
 	for y: float in heights:
 		var cells := _row(world, width, y)
@@ -267,7 +270,8 @@ static func surfaces(world: Node2D, width: int) -> Array[Dictionary]:
 		while i < width:
 			if cells[i] == 1:
 				var span := _run(cells, i)
-				found.append({"y": y, "from": span.x, "to": span.y, "open": heights[y]})
+				found.append({"y": y, "from": span.x, "to": span.y,
+					"solid": heights[y].filter(func(piece: Vector2) -> bool: return piece.x < span.y and piece.y > span.x)})
 				i = span.y
 			else: i += 1
 	return found
@@ -280,7 +284,7 @@ static func flight(player: FeelPlayer, at: Vector2, speed: Vector2, bottom: floa
 		speed.y = minf(speed.y + FeelTuning.GRAVITY / FeelTuning.PHYSICS_FPS, FeelTuning.MAX_FALL_SPEED)
 		if step.x and player.test_move(Transform2D(0, at), Vector2(step.x, 0), hit): step.x = hit.get_travel().x
 		at.x += step.x
-		if player.test_move(Transform2D(0, at), Vector2(0, step.y), hit):
+		if step.y and player.test_move(Transform2D(0, at), Vector2(0, step.y), hit):
 			at.y += hit.get_travel().y
 			if step.y > 0: return at
 			speed.y = 0
@@ -289,9 +293,10 @@ static func flight(player: FeelPlayer, at: Vector2, speed: Vector2, bottom: floa
 
 # Follows running, jumping and dashing from ground to ground, without climbing walls.
 # `view_of` gives the view's corner for a standing player's centre. The result holds
-# the ground that was reached, each with the way there that shows most of the landing:
-# {"ground", "from" and "to" (feet), "gap" (px across to the ground), "missing" (see
-# measure)}. The first has no way.
+# the ground that was reached in the order of getting to know it, each with its way:
+# {"ground", "source" (the ground it starts from), "from" and "to" (feet), "gap" (px
+# between the two), "missing" (see measure)}. The first is where the player starts and
+# has no way.
 static func ways(world: Node2D, size: Vector2i, player: FeelPlayer, start: Vector2, view_of: Callable) -> Array[Dictionary]:
 	var ground := surfaces(world, size.x)
 	var space := player.get_world_2d().direct_space_state
@@ -301,40 +306,61 @@ static func ways(world: Node2D, size: Vector2i, player: FeelPlayer, start: Vecto
 		for i in ground.size():
 			if absf(ground[i].y - feet.y) < 1 and feet.x + body.x / 2 > ground[i].from and feet.x - body.x / 2 < ground[i].to: return i
 		return -1
-	var first := flight(player, start, Vector2.ZERO, size.y)
-	var reached := {}  # index of the ground -> way
-	var waiting: Array[int] = []
-	if first.is_finite() and under.call(first + foot) >= 0:
-		waiting.append(under.call(first + foot))
-		reached[waiting[0]] = {"ground": ground[waiting[0]]}
+	var first: int = under.call(flight(player, start, Vector2.ZERO, size.y) + foot)
+	if first < 0: return []
+	var edges := {first: {}}  # index of the ground -> {index of the next: best way}
+	var waiting: Array[int] = [first]
 	while waiting:
 		var here: int = waiting.pop_front()
 		var level: Dictionary = ground[here]
-		var tries := []  # [where the feet leave, centre, speed]
-		var places := range(level.from, level.to, TAKE_OFF)
-		places.append(level.to)
-		for x: int in places:
-			var center := Vector2(x, level.y) - foot
-			if not is_clear(space, Rect2(center - body / 2, body).grow(-0.1)): continue
-			for speed: float in SPEEDS: tries.append([x, center, Vector2(speed, FeelTuning.JUMP_VELOCITY)])
-			if level.open: tries.append([x, center + Vector2(0, PAD_DEPTH), Vector2.ZERO])
-		for speed: float in SPEEDS:
-			if speed: tries.append([level.to if speed > 0 else level.from, Vector2((level.to if speed > 0 else level.from) + signf(speed) * (body.x / 2 + 0.1), level.y) - foot, Vector2(speed, 0)])
-		for attempt: Array in tries:
+		for attempt: Array in _tries(space, body, level):
 			var land := flight(player, attempt[1], attempt[2], size.y)
-			if not land.is_finite(): continue
-			var there: int = under.call(land + foot)
+			var there: int = under.call(land + foot) if land.is_finite() else here
 			if there < 0 or there == here: continue
-			var way := {"ground": ground[there], "from": Vector2(attempt[0], level.y), "to": Vector2(land.x, ground[there].y).round()}
-			way.gap = maxi(0, maxi(ground[there].from - attempt[0], attempt[0] - ground[there].to))
-			way.missing = measure(view_of.call(way.from - foot), Vector2i(ground[there].from, ground[there].to), attempt[0], Vector2i(way.to))
-			if not reached.has(there): waiting.append(there)
-			elif not reached[there].has("missing") or not _better(way, reached[there]): continue
-			reached[there] = way
-	var found: Array[Dictionary] = []
-	found.assign(reached.values())
+			var to := ground[there]
+			var way := {"ground": to, "source": level, "from": Vector2(attempt[0], level.y), "to": Vector2(land.x, to.y).round(),
+				"gap": maxi(0, maxi(to.from - level.to, level.from - to.to))}
+			way.missing = measure(view_of.call(way.from - foot), Vector2i(to.from, to.to), attempt[0], Vector2i(way.to))
+			if not edges[here].has(there) or _better(way, edges[here][there]): edges[here][there] = way
+			if not edges.has(there):
+				edges[there] = {}
+				waiting.append(there)
+	# Always goes on with the landing that is seen best, so that one out of view is
+	# only taken where there is no other way on.
+	var found: Array[Dictionary] = [{"ground": ground[first]}]
+	var known := {first: true}
+	while known.size() < edges.size():
+		var best := {}
+		var next := -1
+		for here: int in known:
+			for there: int in edges[here]:
+				if known.has(there) or best and not _better(edges[here][there], best): continue
+				best = edges[here][there]
+				next = there
+		known[next] = true
+		found.append(best)
 	return found
+
+# What is tried from this ground: [x of the feet, the centre where the flight begins, speed].
+static func _tries(space: PhysicsDirectSpaceState2D, body: Vector2, level: Dictionary) -> Array:
+	var tries := []
+	var half := body / 2
+	# The centre can hang over the ledge by almost half the body.
+	var places := range(level.from, level.to, TAKE_OFF)
+	places.append_array([level.to, level.from - floori(half.x), level.to + floori(half.x)])
+	for x: int in places:
+		var center := Vector2(x, level.y - half.y)
+		if not is_clear(space, Rect2(center - half, body).grow(-0.1)): continue
+		for speed: float in SPEEDS: tries.append([x, center, Vector2(speed, FeelTuning.JUMP_VELOCITY)])
+		if not level.solid.any(func(piece: Vector2) -> bool: return x + half.x > piece.x and x - half.x < piece.y):
+			tries.append([x, center + Vector2(0, PAD_DEPTH), Vector2.ZERO])
+	for speed: float in SPEEDS:
+		if not speed: continue
+		var edge: int = level.to if speed > 0 else level.from
+		var center := Vector2(edge + signf(speed) * (half.x + 0.1), level.y - half.y)
+		if is_clear(space, Rect2(center - half, body).grow(-0.1)): tries.append([edge, center, Vector2(speed, 0)])
+	return tries
 
 static func _better(way: Dictionary, than: Dictionary) -> bool:
 	var less := hidden(way.missing) - hidden(than.missing)
-	return less < 0 or less == 0 and [way.gap, absf(way.to.x - way.from.x)] < [than.gap, absf(than.to.x - than.from.x)]
+	return less < 0 or less == 0 and absf(way.to.x - way.from.x) < absf(than.to.x - than.from.x)

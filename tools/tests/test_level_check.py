@@ -103,6 +103,17 @@ def gap(end):
     return bare(40, 10, [(0, 9, 12), (end, 9, 40)], (600, 144))
 
 
+def spread():
+    """Three guards who only meet in one view at the ends of their long patrols."""
+    data = bare(40, 10, [(0, 9, 40)], (600, 144), keep=["guard-a", "guard-b"])
+    add_guard(data, "guard-c")
+    for name, x in (("guard-a", 150), ("guard-c", 320), ("guard-b", 490)):
+        guard = game.find(room_of(data), name)
+        guard.update(x=x, y=144)
+        game.setp(guard, "patrol", 90, "float")
+    return data
+
+
 def two_rooms():
     """The demo and a copy of it that no exit leads to, with four guards there."""
     data = game.demo()
@@ -125,7 +136,7 @@ SAMPLES = {
     "demo": game.demo, "lowered": lowered, "blocked": lambda: walled(6, 7, 8),
     "stacked": lambda: stacked("guard-c", "guard-d"), "layers": floors,
     "gap128": lambda: gap(20), "gap192": lambda: gap(24),
-    "rooms": two_rooms,
+    "rooms": two_rooms, "spread": spread,
     "drop160": lambda: bare(40, 20, [(0, 9, 20), (0, 19, 40)], (600, 304)),
 }
 
@@ -336,6 +347,61 @@ class Rooms(unittest.TestCase):
         self.assertTrue(all(item.startswith("side.") for item in crowd["objects"]), crowd)
 
 
+@needs_game
+class Ways(unittest.TestCase):
+    """Where the search for ways through a room went wrong before."""
+
+    def found(self, data):
+        return check(game.save(data), "--json")[1]
+
+    def test_low_block_does_not_stop_the_check(self):
+        self.assertEqual(self.found(bare(30, 10, [(0, 9, 30), (10, 7, 16)], (464, 144)))["findings"], [])
+
+    def test_step_beyond_a_blind_drop_does_not_excuse_it(self):
+        lower = [(0, 9, 20), (0, 19, 40)] + [(30, row, 32) for row in (17, 18)]
+        finding = only(self, self.found(bare(40, 20, lower, (600, 304))), "blind", "risk")
+        self.assertEqual(finding["from"][1], 144)
+
+    def test_drops_through_a_pad_level_with_solid_ground(self):
+        shaft = [(0, 9, 12), (0, 19, 30)] + [(15, row, 16) for row in range(18)]
+        data = bare(30, 20, shaft, (100, 304), keep=["pad-1"])
+        game.find(room_of(data), "pad-1").update(x=192, y=144, width=48)
+        finding = only(self, self.found(data), "blind", "risk")
+        self.assertEqual((finding["from"][1], finding["to"][1]), (144, 304))
+        self.assertTrue(192 <= finding["from"][0] <= 240, finding)
+
+    def test_exit_in_the_air(self):
+        data = game.demo()
+        game.find(room_of(data), "exit")["y"] = 40
+        result = self.found(data)
+        finding = only(self, result, "exit", "fail")
+        self.assertEqual((finding["objects"], result["verdict"]), (["intro.exit"], "fail"))
+        self.assertIn("悬空", finding["title"])
+
+    def test_guard_that_leaves_no_place_to_shoot(self):
+        data = game.demo()
+        game.find(room_of(data), "start")["x"] = 12
+        game.find(room_of(data), "guard-a")["x"] = 40
+        finding = only(self, self.found(data), "guard", "fail")
+        self.assertEqual((finding["objects"], finding["title"]), (["intro.guard-a"], "守卫 A：没有射击位置"))
+
+    def test_every_spawn_of_a_room(self):
+        data = game.demo()
+        other = copy.deepcopy(game.find(room_of(data), "start"))
+        other.update(id=data["nextobjectid"], x=250, y=152)
+        data["nextobjectid"] += 1
+        game.setp(other, "id", "again")
+        game.layer(room_of(data), "objects")["objects"].append(other)
+        self.assertEqual(only(self, self.found(data), "spawn", "fail")["objects"], ["intro.again"])
+
+    def test_room_whose_exit_leads_back_into_it(self):
+        data = two_rooms()
+        game.setp(game.find(data["layers"][1], "exit"), "target", "side.start")
+        result = self.found(data)
+        self.assertEqual({r["id"]: r["guards"] for r in result["rooms"]}, {"intro": 2, "side": 4}, result)
+        self.assertEqual([(f["rule"], f["room"]) for f in result["findings"]], [("crowd", "side"), ("note", "side")])
+
+
 # --- what playtests showed -----------------------------------------------------------
 
 def jump_keys():
@@ -375,8 +441,8 @@ class Evidence(unittest.TestCase):
         off, land = self.flight(run, finding)
         self.assertTrue(off[0] < 200 and land[0] > 312, (off, land))
         line = finding["lines"][-1]
-        self.assertTrue(line.startswith("实测　试玩第 %d 帧起跳，第 %d 帧落地"
-                                        % (finding["played"]["tick"], finding["played"]["landed"])), line)
+        self.assertTrue(line.startswith("实测　试玩 %s 第 %d 帧起跳，第 %d 帧落地"
+                                        % (run.session.name, finding["played"]["tick"], finding["played"]["landed"])), line)
         self.assertNotIn("待实测", finding["text"])
 
     def test_drop_that_was_played_is_a_note(self):
@@ -398,7 +464,7 @@ class Evidence(unittest.TestCase):
         view = {"type": "tick", "room": "intro", "on": "floor", "camera": [360, 0], "guards": {}}
         lines = [{key: value for key, value in {**view, **line}.items() if value is not None} for line in lines]
         path = game.folder("record") / "record.jsonl"
-        start = {"type": "start", "digest": game.exported(sample(name))[1]}
+        start = {"type": "start", "schema_version": 2, "digest": game.exported(sample(name))[1]}
         path.write_text("".join(json.dumps(line) + "\n" for line in [start, *lines]), encoding="utf-8")
         return path
 
@@ -407,12 +473,12 @@ class Evidence(unittest.TestCase):
         code, result = check(sample("stacked"), "--record", run.session / "record.jsonl", "--json")
         finding = only(self, result, "crowd", "fail")
         self.assertEqual((code, finding["played"]["count"], finding["played"]["tick"]), (1, 3, 0), finding)
-        self.assertEqual(finding["lines"][-1], "实测　试玩第 0 帧画面里有 3 名，是最多的一刻")
+        self.assertEqual(finding["lines"][-1], "实测　试玩 %s 第 0 帧画面里有 3 名，是最多的一刻" % run.session.name)
 
     def test_guard_that_was_defeated(self):
         record = self.written("blocked", {"tick": 41, "player": [140, 144]}, {"type": "defeat", "tick": 42, "id": "intro.guard-a"})
         finding = only(self, check(sample("blocked"), "--record", record, "--json")[1], "guard", "fail")
-        self.assertEqual(finding["lines"][-1], "实测　试玩第 42 帧时被击破")
+        self.assertEqual(finding["lines"][-1], "实测　试玩 %s 第 42 帧时被击破" % record.parent.name)
 
     def test_exit_that_was_reached(self):
         record = self.written("gap192", {"tick": 7, "player": [190, 144]}, {"tick": 8, "player": [300, 120], "on": None},
@@ -420,7 +486,31 @@ class Evidence(unittest.TestCase):
         code, result = check(sample("gap192"), "--record", record, "--json")
         finding = only(self, result, "exit", "note")
         self.assertEqual((code, result["verdict"]), (0, "pass"))
-        self.assertEqual(finding["lines"][-1], "实测　试玩第 9 帧到过出口所在的地面")
+        self.assertEqual(finding["lines"][-1], "实测　试玩 %s 第 7 帧离地，第 9 帧落在出口所在的地面" % record.parent.name)
+
+    def test_only_the_same_way_counts_as_played(self):
+        air = {"tick": 8, "player": [500, 280], "on": None}
+        landed = {"tick": 9, "player": [500, 304]}
+        for start, level in ([500, 304], "risk"), ([318, 144], "note"):
+            with self.subTest(start):
+                record = self.written("drop160", {"tick": 7, "player": start}, *[{**air, "tick": 8 + i, "camera": [300, 160]} for i in range(20)],
+                                      {**landed, "tick": 28, "camera": [300, 160]})
+                result = check(sample("drop160"), "--record", record, "--json")[1]
+                only(self, result, "blind", level)
+                self.assertEqual(result["verdict"], "pending" if level == "risk" else "pass")
+
+    def test_a_playtest_does_not_rule_out_a_crowd(self):
+        record = self.written("spread", {"tick": 3, "player": [40, 144], "guards": {"intro.guard-a": [168, 144]}, "camera": [0, 0]})
+        result = check(sample("spread"), "--record", record, "--json")[1]
+        finding = only(self, result, "crowd", "risk")
+        self.assertEqual((finding["played"]["count"], result["verdict"]), (1, "pending"))
+        self.assertEqual([line.split("　")[0] for line in finding["lines"]], ["估算", "实测", "待实测"])
+
+    def test_record_of_an_earlier_version_is_refused(self):
+        record = self.written("gap128", {"tick": 7, "player": [190, 144]})
+        record.write_text(record.read_text().replace('"schema_version": 2', '"schema_version": 1'))
+        code, result = check(sample("gap128"), "--record", record, "--json")
+        self.assertEqual((code, [e["code"] for e in result["errors"]]), (1, ["old_record"]), result)
 
     def test_newest_records_of_the_same_level_are_found(self):
         sessions = game.REPO / "build/play"
@@ -534,7 +624,7 @@ class Editor(unittest.TestCase):
         child, _temp = self.start(ours, game.engine_script(
             'echo $$ >"%s"; shift 3; exec "%s" --headless "$@"' % (started, game.ENGINE)))
         self.wait_for(started)
-        time.sleep(1)  # until it has connected
+        time.sleep(2)  # until it has connected
         engine = started.read_text().strip()
         self.assertTrue(running(engine), "the engine ended too early for this test")
         child.kill()

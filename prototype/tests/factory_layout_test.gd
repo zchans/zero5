@@ -155,7 +155,7 @@ func _shot_cases(box: Rect2, feet: Vector2, player: FeelPlayer) -> void:
 
 # Factory patrols on this route are approached from the left.
 func _audit_patrol(g: Guard, box: Rect2, label: String) -> Vector2:
-	var found := Checks.patrol(stage.world.get_world_2d().direct_space_state, stage.player, g.origin, box, g.patrol_distance)
+	var found := Checks.patrol(stage.world.get_world_2d().direct_space_state, stage.player, g.origin, box, g.patrol_distance, -1, true)
 	patrol_samples += found.samples
 	print(label, " stand=", found.stand, " min_overlap=", found.overlap)
 	_check(found.stand.is_finite(), label + " no supported firing position")

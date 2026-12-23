@@ -106,7 +106,8 @@ func _land(stage: Node, now: Dictionary, x: float, half: float) -> void:
 		else: falls += 1
 		if missing:
 			blind_descents += 1
-			var lead := Checks.lead(_views, span, roundi(_flight.feet.x), dest)
+			# Ground that is too narrow for a landing never counts as seen here.
+			var lead := -1 if result.narrow else Checks.lead(_views, span, roundi(_flight.feet.x), dest)
 			info += " DESCENT_OUT_OF_VIEW lead=%d" % lead
 			_check(lead >= DESCENT_LEAD, info)
 	print("LAND ", info)

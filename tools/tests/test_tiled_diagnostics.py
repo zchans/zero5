@@ -354,7 +354,7 @@ class Panel(Checking, unittest.TestCase):
         short = lambda title: title if len(title) <= 30 else title[:29] + "…"
         self.assertEqual(record["buttons"], [LEVELS[level] + "　" + short(title) for level, title in record["entries"][:5]])
         titles = " ".join(title for _, title in record["entries"])
-        for part in ("子弹被地形挡住", "守卫", "脚下没有地面", "看不见 (336, 144) 的落点"):
+        for part in ("子弹被地形挡住", "守卫", "脚下没有地面", "看不见 (320, 144) 的落点"):
             self.assertIn(part, titles)
 
     def check_click(self, name, selected):

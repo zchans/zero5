@@ -26,20 +26,26 @@ import validate  # noqa: E402
 DRAFTS = validate.ROOT / "build/check"  # where the editor puts its copies
 LIMIT = 120      # seconds
 RECORDS = 5      # the newest that are looked at
+RECORD_VERSION = 2  # of play_stage.gd; earlier ones do not tell when the player stood
 LEVELS = {"fail": "不合规则", "risk": "风险", "note": "提示"}
 SHOTS = {"idle": "站射", "run": "跑射"}
 
 
-def digest_of(record):
+def start_of(record):
     first = next(iter(play.read_record(record)), {})
-    return first.get("digest") if first.get("type") == "start" else None
+    return first if first.get("type") == "start" else {}
+
+
+def usable(record, digest):
+    start = start_of(record)
+    return start.get("digest") == digest and start.get("schema_version") == RECORD_VERSION
 
 
 def records_of(digest):
     """Playtests of this very level, the newest first."""
     found = sorted((path for path in play.SESSIONS.glob("*/record.jsonl")
                     if play.SESSION_NAME.fullmatch(path.parent.name)), reverse=True)
-    return [path for path in found if digest_of(path) == digest][:RECORDS]
+    return [path for path in found if usable(path, digest)][:RECORDS]
 
 
 def check(map_path, base, source, records=None, tied=False, folder=None):
@@ -49,8 +55,10 @@ def check(map_path, base, source, records=None, tied=False, folder=None):
         return result
     try:
         for record in records or []:
-            if digest_of(record) != result["digest"]:
+            if start_of(record).get("digest") != result["digest"]:
                 raise play.CannotPlay("other_level", "%s 不是这份地图的试玩记录" % record)
+            if not usable(record, result["digest"]):
+                raise play.CannotPlay("old_record", "%s 是旧格式的试玩记录，没有写玩家何时落地，请重新试玩" % record)
         records = records or records_of(result["digest"])
         with tempfile.TemporaryDirectory(prefix="zero5-check-", dir=folder) as folder:
             folder = Path(folder).resolve()
@@ -58,12 +66,16 @@ def check(map_path, base, source, records=None, tied=False, folder=None):
             answer = folder / "check.json"
             arguments = ["--level=" + (folder / "level.json").as_posix(), "--out=" + answer.as_posix()]
             arguments += ["--record=" + record.resolve().as_posix() for record in records]
+            code = None
             try:
                 code, _ = play.run_game("res://editor/check_stage.tscn", arguments, folder, tied, headless=True, settings=False, limit=LIMIT)
             except subprocess.TimeoutExpired:
-                raise play.CannotPlay("timeout", "检查超过 %d 秒没有结束" % LIMIT) from None
+                pass
+            log = (folder / "game.log").read_text(encoding="utf-8", errors="replace").strip().splitlines()
+            if code is None:
+                errors = [line for line in log if "ERROR" in line]
+                raise play.CannotPlay("timeout", "检查超过 %d 秒没有结束%s" % (LIMIT, "：" + errors[0] if errors else ""))
             if not answer.is_file():
-                log = (folder / "game.log").read_text(encoding="utf-8", errors="replace").strip().splitlines()
                 raise play.CannotPlay("crashed", "检查意外中断，代码 %d：%s" % (code, log[-1] if log else ""))
             found = json.loads(answer.read_text(encoding="utf-8"))
         if found["problems"]:
@@ -93,7 +105,7 @@ def spot(point):
 
 
 def when(played):
-    return "第 %d 帧" % played["tick"]
+    return "试玩 %s 第 %d 帧" % (Path(played["record"]).parent.name, played["tick"])
 
 
 def called(names):
@@ -145,7 +157,7 @@ def about_guard(finding, _names, _rooms):
             parts.append("%s，子弹到不了 x=%d 处的守卫，中间有地形" % (shots, round(failed[kinds[0]]["x"])))
     lines = [("估算", "。".join(parts))]
     if finding["played"]:
-        lines.append(("实测", "试玩%s时被击破" % when(finding["played"])))
+        lines.append(("实测", "%s时被击破" % when(finding["played"])))
     return titles[0], lines
 
 
@@ -165,8 +177,10 @@ def about_crowd(finding, names, _rooms):
         lines = [("估算", "%s，最多允许 2 名。只在巡逻恰好凑到一起时发生，观察守卫巡逻 %.0f 秒没有遇到" % (view, seconds))]
     if finding["locked"]:
         lines.append(("说明", "这个房间要清空守卫才放行，人数单独列出，不算不合规则"))
-    lines.append(("实测", "试玩%s画面里有 %d 名，是最多的一刻" % (when(finding["played"]), finding["played"]["count"]))
-                 if finding["played"] else ("待实测", "还没有这份地图的试玩记录"))
+    if finding["played"]:
+        lines.append(("实测", "%s画面里有 %d 名，是最多的一刻" % (when(finding["played"]), finding["played"]["count"])))
+    if finding["level"] == "risk":
+        lines.append(("待实测", "还没有在试玩里遇到"))
     return "同屏 %d 名守卫" % finding["count"] if "tick" in finding else "巡逻时可能同屏 %d 名守卫" % finding["count"], lines
 
 
@@ -179,11 +193,11 @@ def about_blind(finding, _names, _rooms):
     drop = round(end[1] - start[1])
     way = "，".join(["从 %s 到 %s" % (spot(start), spot(end))] + ["缺口宽 %d px" % finding["gap"]] * bool(finding["gap"])
                    + ["落差 %d px" % drop] * (drop > 0) + ["升高 %d px" % -drop] * (drop < 0))
-    lines = [("估算", "%s。离地时镜头里看不全落点，%s。没有别的走法能先看到它" % (way, cut(finding["missing"])))]
+    lines = [("估算", "%s。离地时镜头里看不全落点，%s。试过的跑、跳、冲刺和下穿都不能先看到它" % (way, cut(finding["missing"])))]
     if not played:
-        lines.append(("待实测", "试玩时走一次这里再检查，会显示实际帧数"))
+        lines.append(("待实测", "试玩时照这样走一次再检查，会显示实际帧数"))
     else:
-        moves = "试玩%s%s，第 %d 帧落地" % (when(played), "起跳" if played["jump"] else "离开地面", played["landed"])
+        moves = "%s%s，第 %d 帧落地" % (when(played), "起跳" if played["jump"] else "离开地面", played["landed"])
         sight = "落点全程可见" if not any(played["missing"].values()) else \
             "落地时仍看不全" if played["lead"] < 0 else "落地前 %d 帧才看全落点" % played["lead"]
         rule = "起跳时就要看见" if played["jump"] else "至少要 14 帧"
@@ -192,10 +206,12 @@ def about_blind(finding, _names, _rooms):
 
 
 def about_exit(finding, _names, _rooms):
+    if finding["why"] == "floor":
+        return "悬空，走不到", [("估算", "站在地面上才能离开，出口 %s 上下 6 px 内没有地面" % spot(finding["at"]))]
     parts = ["隔 %d px" % finding["gap"]] * bool(finding["gap"])
     parts += ["%s %d px" % (("高", finding["rise"]) if finding["rise"] > 0 else ("低", -finding["rise"]))] * bool(finding["rise"])
     lines = [("估算", "靠跑、跳和冲刺到不了出口所在的地面，最近的地方是 %s，%s。没有算蹬墙" % (spot(finding["from"]), "，".join(parts) or "中间有墙"))]
-    lines.append(("实测", "试玩第 %d 帧到过出口所在的地面" % finding["played"]["landed"]) if finding["played"] else ("待实测", "试玩时走到出口再检查，这一条会变成提示"))
+    lines.append(("实测", "%s离地，第 %d 帧落在出口所在的地面" % (when(finding["played"]), finding["played"]["landed"])) if finding["played"] else ("待实测", "试玩时走到出口再检查，这一条会变成提示"))
     return "可能走不到", lines
 
 
@@ -211,7 +227,7 @@ def about_note(finding, names, rooms):
 def tell(result):
     """Adds a `text` for people to the result and to everything that it lists."""
     if "findings" in result:
-        pending = sum(finding["level"] == "risk" and finding.get("played") == {} for finding in result["findings"])
+        pending = sum(finding["level"] == "risk" and "played" in finding for finding in result["findings"])
         result["verdict"] = "fail" if not result["ok"] else "pending" if pending else "pass"
         counts = ["%d %s%s" % (count, "条" if key == "note" else "处", label) for key, label in LEVELS.items()
                   if (count := sum(finding["level"] == key for finding in result["findings"]))]
