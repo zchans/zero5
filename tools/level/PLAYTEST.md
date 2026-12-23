@@ -29,7 +29,7 @@ python3 tools/level/play.py levels/demo.tmj --replay build/play/<目录>/record.
 
 ## 试玩目录
 
-每次在 `build/play/<时间>/` 新建一个，不进 Git。只保留最近 20 个，想留下的记录要自己复制出来。
+每次在 `build/play/<时间>/` 新建一个，不进 Git。只保留最近 20 个，没有结束的多留一天，想留下的记录要自己复制出来。
 
 | 文件 | 内容 |
 | --- | --- |
