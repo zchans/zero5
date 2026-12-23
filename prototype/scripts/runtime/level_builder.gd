@@ -36,7 +36,7 @@ static func open(path: String) -> RefCounted:
 
 static func build(level: Dictionary, name := "") -> RefCounted:
 	var builder := new()
-	builder.source = name
+	builder.source = name.get_file()
 	builder._build(level)
 	return builder
 
@@ -53,7 +53,8 @@ func _build(level: Dictionary) -> void:
 		for item: Dictionary in room.objects: _object(item, room)
 	_check_target(level.start, "关卡", "start")
 	for id in _exits:
-		if _exits[id].properties.get("target"): _check_target(_exits[id].properties.target, _exits[id].id, "target")
+		var target: Variant = _exits[id].properties.get("target")
+		if target is String and target: _check_target(target, _exits[id].id, "target")
 	if problems: return
 	var specs := _chain(level)
 	if problems: return
@@ -92,7 +93,7 @@ func _properties(values: Dictionary, specs: Dictionary, place: String) -> void:
 			elif value < specs[key][1]: problems.append(_say(place, "%s 至少为 %s，现在是 %s" % [key, specs[key][1], shown]))
 			else: values[key] = value
 
-func _check_target(id: Variant, place: String, field: String) -> void:
+func _check_target(id: String, place: String, field: String) -> void:
 	if not _starts.has(id): problems.append(_say(place, "%s 要填一个出生点的完整编号，找不到 %s" % [field, Loader.shown(id)]))
 
 # The rooms in the order they are played, from the start through each exit.

@@ -1,6 +1,6 @@
 # 关卡类型表与坐标约定
 
-地图用 [Tiled](https://www.mapeditor.org/) 编辑，存为 `levels/*.tmj`。地图里能放什么、每个属性的默认值和范围，都登记在 [catalog.json](catalog.json)。样例是 [levels/demo.tmj](../../levels/demo.tmj)，图块为原创灰盒。检查和导出的命令见[导出说明](EXPORT.md)，游戏加载由 ED03 完成。
+地图用 [Tiled](https://www.mapeditor.org/) 编辑，存为 `levels/*.tmj`。地图里能放什么、每个属性的默认值和范围，都登记在 [catalog.json](catalog.json)。样例是 [levels/demo.tmj](../../levels/demo.tmj)，图块为原创灰盒。检查和导出的命令见[导出说明](EXPORT.md)，在游戏里打开见[试玩说明](PLAY.md)。
 
 请用 Tiled 1.12.2。旧版 1.8.2 保存时会丢掉图层的 `class`，地图随即失效，其他版本没有试过。
 
@@ -77,12 +77,3 @@ python3 -B -m unittest discover -s tools/tests -p 'test_level_*.py'
 ## 现有元素
 
 [ELEMENTS.md](ELEMENTS.md) 列出游戏里全部可摆放或可配置的元素，标明哪些已能写进地图、哪些还不能，以及由哪项任务接入。
-
-## 交给 ED03
-
-导出文件的字段见[导出说明](EXPORT.md)。
-
-- [stage_zone.gd](../../prototype/scripts/runtime/stage_zone.gd) 的守卫只有坐标，巡逻半径和冷却由场景统一写成 12 和 75。样例的 `intro.guard-b` 用了 8 和 90，需要先扩展接口。
-- 样例只有一个房间，出口没有目标，表示走到出口就过关。现有[路线](../../prototype/scripts/runtime/stage_route.gd)不允许末区带出口，也没有这种过关方式。
-- 工厂场景启动时必须读到本地的门和守卫素材，缺少时回到标题。样例地图本身不含私有素材，用 `factory_guard` 模板试玩时仍需要它。
-- 巡逻半径至少为 1，因为 0 会让守卫每帧转身。需要站定的守卫由 ED15 接入。朝向也还没有登记。

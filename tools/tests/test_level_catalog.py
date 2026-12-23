@@ -78,12 +78,13 @@ class CatalogTest(unittest.TestCase):
         self.assertIn('"%s": 0x1,' % data["terrain"]["solid"]["cell"], zone)
         lab = (ROOT / "prototype/scripts/repair_lab.gd").read_text(encoding="utf-8")
         guard = data["kinds"]["guard"]["properties"]
-        self.assertIn("guard.patrol_distance = %d\n" % guard["patrol"]["default"], lab)
-        self.assertIn("guard.cooldown_ticks = %d\n" % guard["cooldown"]["default"], lab)
+        self.assertIn('"patrol": %d, "cooldown": %d}\n' % (guard["patrol"]["default"], guard["cooldown"]["default"]), zone)
+        self.assertIn("guard.patrol_distance = spec.patrol\n", lab)
+        self.assertIn("guard.cooldown_ticks = spec.cooldown\n", lab)
         kinds = data["kinds"]
         self.assertEqual([kinds[k]["runtime"]["offset"] for k in ("player_start", "guard", "pad", "exit")],
                          [[0, -15], [0, 0], [0, 3], [0, 0]])
-        for line in ("player.position = here.spawn-Vector2(0,15)\n", "guard.position = feet\n",
+        for line in ("player.position = here.spawn-Vector2(0,15)\n", "guard.position = spec.at\n",
                      "pad.position = Vector2(spec[0],spec[1]+3)\n"):
             self.assertIn(line, lab)
         pad = (ROOT / "prototype/scripts/one_way_platform.gd").read_text(encoding="utf-8")

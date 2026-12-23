@@ -7,6 +7,7 @@
 | [stage_zone.gd](scripts/runtime/stage_zone.gd) | 一个区的只读定义，列出全部字段、默认值和检查规则 |
 | [stage_route.gd](scripts/runtime/stage_route.gd) | 区的先后顺序，相邻两区共用前一区的出口类型 |
 | [factory_zones.gd](scripts/runtime/factory_zones.gd) | 修理工厂 15 区的数据 |
+| [level_builder.gd](scripts/runtime/level_builder.gd) | 把 Tiled 导出的关卡翻成分区定义，见[关卡试玩](../tools/level/PLAY.md) |
 
 [场景](scripts/repair_lab.gd)、[地图](scripts/runtime/factory_map.gd)和[通道](scripts/runtime/factory_passage.gd)只从这里读取各区差异。
 
@@ -42,7 +43,7 @@ var stage = load("res://scenes/repair_lab.tscn").instantiate()
 stage.route = Route.new(Factory.SPECS.slice(0,1) + [NEW] + Factory.SPECS.slice(1))
 ```
 
-路线要在场景进入节点树之前设好。门牌编号、顶栏区数和前后区的提示随路线自动更新。
+`Route.new` 的第二个参数是结算画面显示的关卡名，默认「修理工厂」。路线要在场景进入节点树之前设好。门牌编号、顶栏区数和前后区的提示随路线自动更新。
 
 ## 字段
 
@@ -53,9 +54,9 @@ stage.route = Route.new(Factory.SPECS.slice(0,1) + [NEW] + Factory.SPECS.slice(1
 | `id`、`name` | 稳定且不重复的编号，以及顶栏和出口显示的名称 |
 | `screens` | 原版画面编号的矩阵，0 表示空格。需要本地素材 |
 | `cells` | 自制地形，每个字符代表一个 16 px 格，与 `screens` 二选一 |
-| `spawn`、`exit`、`exit_kind` | 出生点、出口和通往下一区的方式。末区不填出口 |
+| `spawn`、`exit`、`exit_kind` | 出生点、出口和通往下一区的方式。只有末区可以没有出口，末区的出口走到就过关 |
 | `pads`、`ladders` | 附加的单向踏板和梯子，格式为 `[中心 x, 顶面 y, 宽或高]` |
-| `guards` | 守卫的位置。巡逻半径 12 px 与首次冷却 75 帧由场景统一设定 |
+| `guards` | 守卫的脚底位置，巡逻半径 12 px，首次冷却 75 帧。要改时写成 `{"at": Vector2(184,144), "patrol": 8, "cooldown": 90}` |
 | `warp` | 区内传送，依次为入口和落点 |
 | `boss`、`view_right` | 首领位置，以及镜头右边界。0 表示到地图边缘 |
 | `floors` | 镜头按 160 px 整层停靠时，各层的左边界，从上到下 |
@@ -88,7 +89,7 @@ stage.route = Route.new(Factory.SPECS.slice(0,1) + [NEW] + Factory.SPECS.slice(1
 - 在 01 与 02 区之间插入一个两屏测试区，用真实按键走完踩刺、重试、上踏板、击破守卫和过门。
 - 另用六个新区组成一条路线，覆盖其余字段，并走过梯井、下落口、短廊、侧弯和封锁门五种出口，最后击破首领通关。加上前一项的二维门，只有首领门未在新区中测试。首领用直接伤害击破，不经过射击。
 - 在工厂 15 区前插入一个新区，各区内容除编号和 01 区的入口外完全不变。
-- 28 种错误定义逐一被指出。
+- 34 种错误定义逐一被指出。
 
 ## 限制
 
@@ -96,7 +97,7 @@ stage.route = Route.new(Factory.SPECS.slice(0,1) + [NEW] + Factory.SPECS.slice(1
 - 二维门总是装在本区右边缘，与 `exit` 的横坐标无关。
 - 首领的飞行高度和冲刺终点仍写在 [factory_hellbat.gd](scripts/factory_hellbat.gd) 中，只适合原首领房的尺寸。
 - 两种背景动画的位置写在 `factory_backdrop.gd` 中，用于其他区时位置不变。
-- 路线只能依次向前。没有首领的末区暂时没有通关条件。
-- 结算画面固定显示「修理工厂通关」。在结算画面选重试会重新载入场景，回到工厂原路线。阵亡重试不受影响。
-- 二维门和守卫仍使用本地素材，缺少素材时整个场景无法进入。
+- 路线只能依次向前。末区既没有首领也没有出口时无法过关。
+- 工厂场景在结算画面选重试会重新载入场景，回到工厂原路线。阵亡重试不受影响。
+- 二维门和守卫仍使用本地素材。路线里有门或守卫而素材缺失时，场景无法进入。
 - 旧数组 `ZONES`、`PADS`、`PATROLS` 和 `LINKS` 保留为由新数据生成的只读视图，仅供现有测试使用，新代码不要引用。

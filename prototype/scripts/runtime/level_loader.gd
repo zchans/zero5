@@ -135,7 +135,7 @@ func _fields(data: Variant, wanted: Dictionary, place: String, optional := {}) -
 		else: out[key] = value
 	return out
 
-# The value as this type, or null if it is something else.
+# The value as this type, or null if it is something else. Whole numbers in a dictionary become int.
 static func convert_to(value: Variant, type: int) -> Variant:
 	match type:
 		TYPE_INT:
@@ -148,7 +148,10 @@ static func convert_to(value: Variant, type: int) -> Variant:
 			var n: Array = value.map(convert_to.bind(TYPE_INT))
 			if n.has(null): return null
 			return Vector2i(n[0], n[1]) if type == TYPE_VECTOR2I else Rect2i(n[0], n[1], n[2], n[3])
-	return value if typeof(value) == type else null
+	if typeof(value) != type: return null
+	if value is Dictionary:
+		for key in value: value[key] = _plain(value[key])
+	return value
 
 # A value as it stands in the file, where whole numbers have no point.
 static func shown(value: Variant) -> String:
