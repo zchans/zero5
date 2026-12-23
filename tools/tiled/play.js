@@ -45,8 +45,8 @@ zero5.push(function (z5) {
 
     // --- the game -------------------------------------------------------------------
 
-    // `draft` is a file to play instead of the map, such as a plan for it.
-    function start(map, draft = "") {
+    // `draft` is a file to play instead of the map, such as a plan for it, and `name` what it is called.
+    function start(map, draft = "", name = "") {
         const from = entrance(map);
         const run = z5.run({
             program: "play.py", name: "试玩程序", folder: "play", map, draft,
@@ -58,7 +58,8 @@ zero5.push(function (z5) {
         });
         stop();
         runs.push(newest = run);
-        say("正在试玩" + (draft ? "方案" : "") + "，从 " + (from || "关卡起点") + " 出发");
+        newest.name = name;
+        say("正在试玩" + name + "，从 " + (from || "关卡起点") + " 出发");
     }
 
     const stop = () => runs.forEach(run => run.stop());
@@ -70,7 +71,7 @@ zero5.push(function (z5) {
         const moments = found.concat((result.notes || []).map(text => ({ text })));
         last = { map: run.map, result, moments, index: 0 };
         if (tiled.openAssets.includes(run.map) && tiled.activeAsset !== run.map) tiled.activeAsset = run.map;
-        say(result.text);
+        say((run.name ? run.name + "　" : "") + result.text);
         if (found.length && !panel.visible()) panel.show();
     }
 
@@ -88,7 +89,7 @@ zero5.push(function (z5) {
 
     // --- panel --------------------------------------------------------------------------
 
-    const panel = z5.panel({ title: "Zero5 试玩", at: [376, 440], width: 380, build, failed: say });  // right of the level panel
+    const panel = z5.panel({ title: "Zero5 试玩", at: [444, 440], width: 380, build, failed: say });  // right of the panels for levels and plans
     const { refresh } = panel;
     let shown = "";
     const active = () => tiled.activeAsset && tiled.activeAsset.isTileMap ? tiled.activeAsset : null;

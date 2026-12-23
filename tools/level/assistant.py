@@ -61,7 +61,7 @@ PROMPT = """你在帮关卡设计者调整一款横版射击游戏里的守卫�
 - 只回复一个 JSON 对象，前后不加别的文字。照「回复格式」分行缩进，不要写成一行，这样括号才容易配对。request_id 照抄。
 - 只能动 objects 里的对象，而且只能做各自 allowed 里列出的事。refused 写着不能做的原因。kinds 里 add 为 true 的类型可以新增，编号不能和 used_ids 重复。
 - before 照抄说明里现在的值，一个数都不能差。
-- 每个方案各自从现在的地图出发，两个方案互不相干。
+- 每个方案各自从现在的地图出发，两个方案互不相干。人看到的名字是方案 A 和方案 B，顺序和 plans 相同，explanation 里也这样叫，title 里不用写。
 - findings 是关卡检查的结果，空列表表示没有发现问题。
 - groups 里每组是可以单独采纳的一步改动。ops 里的 op 只有下面几种，除 op 外只能有列出的字段：
 %(operations)s
@@ -130,6 +130,7 @@ def playtest(path, room, digests):
         problems.add("other-level", "这次试玩的不是现在的地图，也不是上次的方案，请重新试玩" if start else "读不到试玩记录")
         problems.stop()
     ticks = {line["tick"]: line for line in lines if line["type"] == "tick" and line.get("room") == room}
+    begun = [line["tick"] for line in lines if line["type"] == "room"]  # nothing of an earlier try is told
     hits = []
     for line in lines:
         if line["type"] in ("hit", "death") and line["tick"] - 1 in ticks:
@@ -142,10 +143,12 @@ def playtest(path, room, digests):
         problems.add("no-hit", "这次试玩在这个房间里没有受伤，没有失败的地方可看")
         problems.stop()
     for hit in hits[:HITS]:
+        since = max((tick for tick in begun if tick <= hit["tick"]), default=0)
+        hit["ticks_in_room"] = hit["tick"] - since
         hit["before"] = [{key: ticks[at][key] for key in ("tick", "held", "player", "on", "camera", "guards", "shots") if key in ticks[at]}
-                         for at in range(hit["tick"] - BEFORE, hit["tick"], STEP) if at in ticks]
+                         for at in range(hit["tick"] - BEFORE, hit["tick"], STEP) if at >= since and at in ticks]
     return {"map": digests[start["digest"]], "cleared": any(line["type"] == "clear" for line in lines),
-            "hits_in_room": len(hits), "hits": hits[:HITS], "note": "tick 是 60 Hz 的帧号，player 和 guards 是脚点，camera 是画面左上角"}
+            "hits_in_room": len(hits), "hits": hits[:HITS], "note": "tick 是 60 Hz 的帧号，ticks_in_room 是这次进房间或重来后过了多少帧，player 和 guards 是脚点，camera 是画面左上角"}
 
 
 def describe(draft, ask, request_id, source, tied):
@@ -166,6 +169,8 @@ def describe(draft, ask, request_id, source, tied):
         told["findings"] = "没有检查"
     if "previous" in ask:
         old = answered(ask["previous"])
+        if old["selection"]["room"] != selection["room"]:
+            refuse("other-request", "上次的回复说的是另一个房间，请重新提出两案")
         told["previous"] = {"explanation": old["explanation"], "plans": [
             {"label": plan["label"], **{key: plan[key] for key in ("title", "expected", "untested")}, "groups": plan["proposal"]["groups"]}
             for plan in old["plans"]]}
@@ -175,10 +180,11 @@ def describe(draft, ask, request_id, source, tied):
         plan, groups = ask["tried"]["plan"], "、".join(ask["tried"]["groups"])
         taken = ask["tried"]["digest"] == draft.digest
         digests[ask["tried"]["digest"]] = "现在的地图，已经采纳了上次方案 %s 的 %s" % (plan, groups) if taken else \
-            "上次方案 %s 的 %s 改过的地图，现在的地图里没有这些改动" % (plan, groups)
+            "上次方案 %s 的 %s 改过的地图，和现在的地图不完全相同" % (plan, groups)
+        shares.insert(-1, "试的是上次方案 %s 的 %s" % (plan, groups))
     if "record" in ask:
         told["playtest"] = playtest(ask["record"], selection["room"], digests)
-        shares.insert(-1, "试玩中 %d 次受击前 1 秒的按键、玩家、守卫和子弹的位置" % len(told["playtest"]["hits"]))
+        shares.insert(-1, "试玩中 %d 次受击的原因，和前 1 秒的按键、玩家、守卫、子弹和画面的位置" % len(told["playtest"]["hits"]))
     example = {**REPLY, "request_id": request_id, "plans": [] if ask["ask"] == "explain" else [{**REPLY["plans"][0], "groups": answer["example"]["groups"]}]}
     prompt = PROMPT % {
         "task": ASKS[ask["ask"]],
@@ -267,8 +273,9 @@ def run_agent(command, folder, stopped, limit, end, turn=""):
 # --- the reply ---------------------------------------------------------------------------------
 
 def json_in(text):
-    """The object that a reply holds. There may be words, a code fence or a bracket too many around it."""
-    end = 0
+    """The last object in a reply that answers a request. There may be words, a code fence or a
+    bracket too many around it, and before it the format that was asked for."""
+    end, found_one = 0, None
     for start in [found.start() for found in re.finditer("{", text)][:50]:
         if start < end:
             continue  # inside an object that is not the reply
@@ -277,8 +284,10 @@ def json_in(text):
         except (ValueError, RecursionError):
             continue
         if "request_id" in node:
-            return context.parse(text[start:end].encode("utf-8", "replace"), "回复", MOST)  # it is stricter
-    refuse("no-json", "回复里没有约定的 JSON")
+            found_one = text[start:end]
+    if found_one is None:
+        refuse("no-json", "回复里没有约定的 JSON")
+    return context.parse(found_one.encode("utf-8", "replace"), "回复", MOST)  # it is stricter
 
 
 def read_text(path):

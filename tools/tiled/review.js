@@ -20,7 +20,7 @@ zero5.push(function (z5) {
     let page = 0;
     let status = "";
     let adopted = null;      // { content, text } right after a plan was put into the map
-    let tried = {};          // digest of a compared level -> { request, label, groups }
+    let tried = {};          // digest of a compared level -> { request, room, label, groups }
     let state = "", looked = 0;  // of the map: "same" as it was compared, "adopted" or "changed"
 
     // --- comparing --------------------------------------------------------------------
@@ -80,7 +80,7 @@ zero5.push(function (z5) {
                 const groups = result.plans[i].proposal.groups || [];
                 if (!plan.wanted && groups.length) plan.wanted = groups.map(group => group.id);
                 const { digest, changes } = result.plans[i].proposal;
-                if (digest && changes.length) tried[digest] = { request: review.request, label: plan.label, groups: plan.wanted };
+                if (digest && changes.length) tried[digest] = { request: review.request, room: review.selection.room, label: plan.label, groups: plan.wanted };
             });
             watch(true);
             if (!review.seen) {
@@ -314,7 +314,7 @@ zero5.push(function (z5) {
 
     // --- panel ------------------------------------------------------------------------------
 
-    const panel = z5.panel({ title: "Zero5 方案", at: [16, 60], width: 420, build, failed: say });  // over the docks, so that the canvas stays free
+    const panel = z5.panel({ title: "Zero5 方案", at: [16, 100], width: 420, build, failed: say });  // over the docks, so that the canvas stays free
     const { refresh } = panel;
 
     function say(text) {
@@ -336,6 +336,7 @@ zero5.push(function (z5) {
         button("放弃方案", () => { if (z5.ask("放弃这些方案？地图不受影响")) discard(); }, !!review);
         button("AI 助手…", z5.assistant.show);
         row();
+        const news = z5.assistant.news();
         const { result } = last || {};
         const here = !!review && tiled.activeAsset === review.map;
         if (result && result.ok) {  // above all text, so that they stay in place
@@ -343,6 +344,7 @@ zero5.push(function (z5) {
             result.plans.forEach((plan, i) => button((i === shown ? "▶ " : "") + "方案 " + plan.label, () => view(i)));
             row();
         }
+        if (news) label("AI 助手　" + news);
         if (state === "adopted") label(adopted.text + (review.map.modified ? "，地图还没有保存" : ""));
         if (status || state !== "adopted") label(message() + (!status && here && shown >= 0 && result && result.ok ? "。鼠标移到画布上，会画出改动前后的位置" : ""));
         if (!result) return;
@@ -362,7 +364,7 @@ zero5.push(function (z5) {
             }
             const about = i => review.plans[i].about ? "（" + review.plans[i].about + "）" : "";
             result.plans.forEach((plan, i) => label("方案 " + plan.label + about(i) + "　" + conclusion(plan)));
-            if (result.played) label(["同样的按键跑一遍", "原稿　" + result.played.text].concat(
+            if (result.played) label(["同样的按键各跑一遍。按键不随走位调整，只供参考", "原稿　" + result.played.text].concat(
                 result.plans.filter(plan => plan.played).map(plan => "方案 " + plan.label + "　" + plan.played.text)).join("\n"));
             else label("用同一组按键对照：先按 F9 试玩原稿，或试玩一个方案，再点下面的按钮");
             button("用上次试玩的按键对照", () => compare(played()), here && !run && !!played());
@@ -407,7 +409,7 @@ zero5.push(function (z5) {
                 lines.push(word + "　" + LEVELS[finding.level] + "　" + (word === "多出" && finding.level === "fail" ? finding.text : finding.title));
         if (lines.length) label(list(lines));
         const index = shown;
-        button("试玩方案 " + plan.label, () => z5.play.start(review.map, plan.map), !!plan.map && free && !run && state === "same");
+        button("试玩方案 " + plan.label, () => z5.play.start(review.map, plan.map, "方案 " + plan.label), !!plan.map && free && !run && state === "same");
         button("采纳方案 " + plan.label, () => adopt(index), plan.ok && free && !run && state === "same");
         row();
     }
@@ -421,5 +423,5 @@ zero5.push(function (z5) {
     z5.action({ id: "Zero5Review", text: "比较 AI 方案…", anywhere: true, run: panel.show });
 
     z5.review = { open, load, compare, view, tick, adopt, discard, show: panel.show, running: () => !!run, last: () => last, status: message,
-        state: () => state, shown: () => shown, tried: digest => tried[digest], opened: () => review && review.plans.map(plan => plan.proposal), wanted: index => review && review.plans[index].wanted };
+        state: () => state, shown: () => shown, tried: (digest, room) => tried[digest] && tried[digest].room === room ? tried[digest] : null, visible: panel.visible, refresh, opened: () => review && review.plans.map(plan => [plan.proposal, plan.wanted]), wanted: index => review && review.plans[index].wanted };
 });

@@ -122,7 +122,7 @@ zero5.push(function (z5) {
 
     // --- panel --------------------------------------------------------------------------
 
-    const panel = z5.panel({ title: "Zero5 检查", at: [396, 420], width: 400, build, failed: say });  // next to the level panel; the edges of the playtest panel stay visible
+    const panel = z5.panel({ title: "Zero5 检查", at: [464, 420], width: 400, build, failed: say });  // next to them, too; the edges of the playtest panel stay visible
     const { refresh } = panel;
 
     function say(text) {

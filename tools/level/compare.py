@@ -115,8 +115,10 @@ def replay(path, source, record, folder, tied):
     play.tell(found)
     if not found["ok"]:
         return {"ok": False, "text": "，".join([found["text"]] + [error["text"] for error in found["errors"]])}
-    parts = [found["text"]] + [hit["text"].split("，剩")[0] for hit in found["hits"][:HITS]]
-    return {"ok": True, "text": "；".join(parts), **{key: found[key] for key in ("ticks", "cleared", "hits", "deaths")}}
+    ticks = "、".join(str(hit["tick"]) for hit in found["hits"][:HITS]) + "……" * (len(found["hits"]) > HITS)
+    parts = ["受击 %d 次" % len(found["hits"]) + ("（第 %s 帧）" % ticks if ticks else ""), "阵亡 %d 次" % len(found["deaths"]),
+             "通关" if found["cleared"] else "没有走到出口"]
+    return {"ok": True, "text": "，".join(parts), **{key: found[key] for key in ("ticks", "cleared", "hits", "deaths")}}
 
 
 def judge(entry, before, found, room):

@@ -6,6 +6,7 @@ import copy
 import importlib
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
@@ -337,6 +338,35 @@ class PermissionTest(unittest.TestCase):
         before = copy.deepcopy(data)
         context.build(context.Draft(data, FIXTURE), east())
         self.assertEqual(data, before)
+
+    def test_the_rules_tell_what_the_game_does(self):
+        scripts = ROOT / "prototype/scripts"
+        text = {name: (scripts / (name + ".gd")).read_text(encoding="utf-8") for name in ("rmz_classic_enemy", "factory_guard", "feel_tuning")}
+
+        def number(name, pattern):
+            found = re.findall(pattern, text[name])
+            self.assertEqual(len(found), 1, pattern)
+            return float(found[0])
+
+        enemy, tuning = (lambda pattern: number("rmz_classic_enemy", pattern)), (lambda pattern: number("feel_tuning", pattern))
+        aim, shot = enemy(r"_set_state\(&\"fire\", (\d+), 0\)"), enemy(r"HUNTER_SHOT_TICK := (\d+)")
+        pause = enemy(r"state_ticks <= 0:\n\t+cooldown_ticks = (\d+)\n\t+_set_state\(&\"patrol\"")
+        shots = enemy(r"MAX_HP := \[(\d+),") / tuning(r"BUSTER_NORMAL_DAMAGE := (\d+)")
+        told = "".join(context.RULES)
+        for words, value in {
+            "守卫以每秒 %g px": enemy(r"HUNTER_WALK_SPEED := ([\d.]+)"),
+            "左右相距不超过 %g px": number("factory_guard", r"minf\(max_x, (\d+)\)"),
+            "高低差不超过 %g px": number("factory_guard", r"minf\(max_y, (\d+)\)"),
+            "瞄准 %g 帧": aim - shot,
+            "上方 %g px": enemy(r"direction\) \* 13\.0, -([\d.]+)\)\)"),
+            "飞出，每秒 %g px": enemy(r"direction\) \* ([\d.]+), 0\), Vector2\(float\(direction\) \* 13"),
+            "至少隔 %g 帧": aim + pause,
+            "玩家每秒跑 %g px": tuning(r"RUN_SPEED := ([\d.]+)"),
+            "最快每 %g 帧一发": tuning(r"BUSTER_COOLDOWN_TICKS := (\d+)"),
+            "一发，每秒飞 %g px": tuning(r"BUSTER_NORMAL_SPEED := ([\d.]+)"),
+            "%g 发打倒": shots,
+        }.items():
+            self.assertIn(words % value, told)
 
 
 if __name__ == "__main__":
