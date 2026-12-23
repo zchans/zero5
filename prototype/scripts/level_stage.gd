@@ -47,8 +47,8 @@ func _ids(kind: String) -> Array:
 	return _objects(kind).map(func(o: Dictionary) -> String: return o.id)
 
 func _tips() -> Array[String]:
-	var here := route.zone(zone)
-	if Builder.lacks_ladder(here.exit_kind, here.cells): return ["出口缺少梯子"]
+	for out in passages:
+		if out.way and (out.near_exit or passages.size() == 1) and Builder.Passages.lacks_ladder(out.way, route.zone(zone)): return ["出口缺少梯子"]
 	return super()
 
 func _draw_hud() -> void:

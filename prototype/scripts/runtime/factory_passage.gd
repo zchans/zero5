@@ -1,7 +1,8 @@
 extends Node2D
 
-# One record per boundary, the exit kind of the zone being left. Both ends use
-# the same style and destination number.
+# One end or both of the ways that meet a zone, see stage_route.gd: how the player came
+# in, and one exit. Both ends of a way use its style and the number of the zone it leads
+# to. A zone with more exits has more of these, only the first with the entry.
 const Zone := preload("res://scripts/runtime/stage_zone.gd")
 const Kind := Zone.Exit
 # Exit kinds in route order, for tests that still index them.
@@ -21,15 +22,25 @@ const AMBER := Color("ffc461")
 const RED := Color("ff775c")
 const DIGITS := [0x7b6f,0x2492,0x73e7,0x73cf,0x5bc9,0x79cf,0x79ef,0x7249,0x7bef,0x7bcf]
 const FLAG := 0
+# Half width of where one stands to leave.
+const REACH := 16
+# A hall this close to the edge of its zone reaches up to it.
+const HALL := 80
 
+var way := {}  # the exit, empty without one
 var index: int
 var spawn: Vector2
 var goal: Vector2
 var width: int
 var incoming := -1
 var outgoing := -1
-# The exit of the last zone ends the stage, so it shows a flag, not a number.
-var last := false
+# The exit at the end of the stage shows a flag, not a number.
+var last: bool:
+	get: return way.is_empty() or way.to < 0
+# Where the hall that the player came through goes on, -1 left and 1 right.
+var side := -1
+# An exit does not take the player who arrives in front of it, until having left it once.
+var armed := true
 var opening := 0
 var locked := false
 var arrival := 0
@@ -49,22 +60,29 @@ var show_exit := true
 # Last drawn frame of each door, keyed by entry. Read by the door layout test.
 var drawn := {}
 
-func setup(zone: Zone, number: int, entry_kind: int, from_x: float, frames: Door) -> void:
+# `came` and `out` are the two ways, empty where there is none.
+func setup(size: Vector2i, number: int, came: Dictionary, out: Dictionary, from_x: float, frames: Door) -> void:
 	art = frames
 	index = number
-	spawn = zone.spawn
-	goal = zone.exit
-	width = zone.size.x
-	incoming = entry_kind
-	outgoing = zone.exit_kind
-	locked = outgoing == Kind.LOCK
+	way = out
+	width = size.x
+	if came:
+		spawn = came.arrives
+		incoming = came.kind
+	if out:
+		goal = out.at
+		outgoing = out.kind
+	# Until update_gate() runs, which it does not while the view moves on.
+	var gate: String = way.get("gate", "style")
+	locked = gate == "shut" or gate == "style" and outgoing == Kind.LOCK
+	if incoming in [Kind.HALL, Kind.BEND] and spawn.x * 2 > width: side = 1
 	# A shut leaf is solid. It is also the lock of the guarded room.
 	if is_door(incoming): _add_leaf_body(entry_seam())
 	if is_door(outgoing): _add_leaf_body(exit_seam())
 	if from_x >= 0 and incoming == Kind.HALL:
 		arrival = PAN
-		pan_distance = clampf(from_x - spawn.x, 0.0, 192.0)
-	elif from_x >= 0 and not is_door(incoming):
+		if side < 0 and spawn.x <= HALL: pan_distance = clampf(from_x - spawn.x, 0.0, 192.0)
+	elif from_x >= 0 and incoming >= 0 and not is_door(incoming):
 		arrival = PAN
 
 func _add_leaf_body(seam: Vector2) -> void:
@@ -100,6 +118,13 @@ func camera_shift() -> float:
 func touch_x() -> float:
 	return width - HOUSING - 8.5
 
+# Where the feet of a player who leaves are, a little generously. See reached().
+static func mouth(out: Dictionary, zone_width: int) -> Rect2:
+	if is_door(out.kind): return Rect2(zone_width - HOUSING - 8.5, out.at.y - 48, HOUSING + 8.5, 54)
+	if out.kind == Kind.LADDER: return Rect2(out.at.x - REACH, 0, REACH * 2, 52)
+	var tall := 24 if out.kind == Kind.DROP else 6
+	return Rect2(out.at - Vector2(REACH, tall), Vector2(REACH * 2, tall * 2))
+
 func update_gate(feet: Vector2, sealed: bool) -> void:
 	if arrival > 0:
 		arrival -= 1
@@ -112,9 +137,11 @@ func update_gate(feet: Vector2, sealed: bool) -> void:
 		locked = sealed
 		queue_redraw()
 	near_exit = absf(feet.x - goal.x) <= 60 and absf(feet.y - goal.y) <= 52
+	# A jump does not count as going away, nor does a double one, 103 px high.
+	armed = armed or not mouth(way, width).grow_side(SIDE_TOP, 112).has_point(feet)
 
 func reached(player: FeelPlayer) -> bool:
-	if outgoing < 0 or locked or player.death_ticks: return false
+	if outgoing < 0 or locked or not armed or player.death_ticks: return false
 	var feet := player.position + Vector2(0,15)
 	if is_door(outgoing):
 		# Touching the shut door, on the floor or in the air within the 64 px
@@ -123,10 +150,10 @@ func reached(player: FeelPlayer) -> bool:
 				and player.position.x >= touch_x() \
 				and feet.y >= goal.y-48 and feet.y < goal.y+6
 	if outgoing == Kind.LADDER:
-		return player.ladder != null and absf(feet.x - goal.x) < 16 and feet.y < 52
+		return player.ladder != null and absf(feet.x - goal.x) < REACH and feet.y < 52
 	if outgoing == Kind.DROP and player.ladder != null:
-		return absf(feet.x - goal.x) < 16 and absf(feet.y - goal.y) < 24
-	return player.is_on_floor() and absf(feet.x-goal.x) < 16 and absf(feet.y-goal.y) < 6
+		return absf(feet.x - goal.x) < REACH and absf(feet.y - goal.y) < 24
+	return player.is_on_floor() and absf(feet.x-goal.x) < REACH and absf(feet.y-goal.y) < 6
 
 func _draw() -> void:
 	if incoming >= 0:
@@ -134,12 +161,12 @@ func _draw() -> void:
 			Kind.DROP: _hatch(Vector2(spawn.x,20), 1, index+1)
 			Kind.LADDER: _hatch(spawn, -1, index+1)
 			Kind.SHUTTER, Kind.LOCK, Kind.BOSS: _seam_door(true)
-			_: _hall(spawn, -1, incoming, index+1, true)
+			_: _hall(spawn, side, incoming, index+1, true)
 	if outgoing < 0: return
-	var number := FLAG if last else index+2
+	var number := FLAG if last else int(way.to)+1
 	match outgoing:
-		Kind.LADDER: _hatch(Vector2(goal.x,20), -1, number)
-		Kind.DROP: _hatch(goal, 1, number)
+		Kind.LADDER: _hatch(Vector2(goal.x,20), -1, number, RED if locked else LIGHT)
+		Kind.DROP: _hatch(goal, 1, number, RED if locked else LIGHT)
 		Kind.SHUTTER, Kind.LOCK, Kind.BOSS: if show_exit: _seam_door(false)
 		_: _hall(goal, -1 if outgoing == Kind.BEND else 1, outgoing, number, false)
 
@@ -204,18 +231,18 @@ func _approach(left: int, top: int, floor_y: int, color: Color) -> void:
 	_box(left,floor_y,-left,7,RAIL)
 	_box(left,floor_y+1,-left,1,STEEL)
 
-func _hall(feet: Vector2, side: int, kind: int, number: int, entry: bool) -> void:
+func _hall(feet: Vector2, toward: int, kind: int, number: int, entry: bool) -> void:
 	var heavy := is_door(kind)
 	var blocked := locked and not entry
 	var color := RED if blocked or kind == Kind.BOSS else AMBER if heavy else LIGHT
 	var height := 64 if heavy else 38
 	var x := int(feet.x)
 	var y := int(feet.y)
-	var center := x + (side * 16 if entry else 0)
+	var center := x + (toward * 16 if entry else 0)
 	# The short corridor extends behind the camera while it catches up on entry.
 	# Its room-side edge stops at the jamb, as at the exit.
-	var left := (-192 if camera_shift() != 0 and entry else 0) if side < 0 else room_edge(center, side)
-	var right := room_edge(center, side) if side < 0 else width
+	var left := (-192 if camera_shift() != 0 and entry else _hall_end(x, -1)) if toward < 0 else room_edge(center, toward)
+	var right := room_edge(center, toward) if toward < 0 else _hall_end(x, 1)
 	var span := right-left
 	var top := y-height
 	if left < 0:
@@ -230,7 +257,7 @@ func _hall(feet: Vector2, side: int, kind: int, number: int, entry: bool) -> voi
 		_box(i,y-6,4,2,color)
 	_box(left,y-2,span,2,STEEL)
 	_box(left,y-2,span,1,EDGE)
-	var post := center - side*13
+	var post := center - toward*13
 	_box(post-3,top-2,7,height+2,DARK)
 	_box(post-2,top,5,height,STEEL)
 	_box(post-1,top+1,3,height-3,RAIL)
@@ -247,16 +274,21 @@ func _hall(feet: Vector2, side: int, kind: int, number: int, entry: bool) -> voi
 		draw_rect(Rect2(x-3,y-29,7,7),RED,false,2)
 		_box(x,y-22,1,3,DARK)
 	elif not heavy and (not entry or arrival):
-		var dir := 1 if entry else side
+		var dir := -toward if entry else toward
 		for i in 2:
 			for dy in range(-3,4):
 				_box(x + dir*(4+i*6-absi(dy)),y-19+dy,2,1,color)
 
-# The corridor box ends on the room side inside the jamb at both ends.
-static func room_edge(center: int, side: int) -> int:
-	return center - side*15
+# Halls in the middle of a zone, which only levels have, end after a while.
+func _hall_end(x: int, toward: int) -> int:
+	var edge := 0 if toward < 0 else width
+	return edge if absi(edge - x) <= HALL else x + toward * HALL
 
-func _hatch(at: Vector2, direction: int, number: int) -> void:
+# The corridor box ends on the room side inside the jamb at both ends.
+static func room_edge(center: int, toward: int) -> int:
+	return center - toward*15
+
+func _hatch(at: Vector2, direction: int, number: int, color := LIGHT) -> void:
 	var x := int(at.x)
 	var y := int(at.y)
 	_box(x-18,y-4,36,4,DARK)
@@ -266,9 +298,9 @@ func _hatch(at: Vector2, direction: int, number: int) -> void:
 		_box(x+dx,housing,4,19,RAIL)
 		_box(x+dx+1,housing+2,1,15,EDGE)
 	for dx in [-18,12]:
-		_box(x+dx,y-3,6,2,LIGHT)
+		_box(x+dx,y-3,6,2,color)
 	var base := y+8 if y == 20 else y-14
 	for i in 2:
 		for dx in range(-4,5):
-			_box(x+dx,base+direction*(i*5-absi(dx)),1,2,LIGHT)
-	_sign(x-25,base-2,number,LIGHT)
+			_box(x+dx,base+direction*(i*5-absi(dx)),1,2,color)
+	_sign(x-25,base-2,number,color)

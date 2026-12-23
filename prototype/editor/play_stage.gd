@@ -141,14 +141,14 @@ func _after() -> void:
 	tick += 1
 	if clear:
 		_cleared = true
-		_event("clear", {"by": _ids("exit")[0], "elapsed": elapsed, "retries": retries})
+		_event("clear", {"by": passage.way.id, "elapsed": elapsed, "retries": retries})
 	_take_orders()
 
 # --- what happens in the room -----------------------------------------------------
 
-func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
-	var entry := {"why": _why} if _why else {"why": "exit", "by": _ids("exit")[0]}
-	super(index, from_x, keep_old)
+func _enter(index: int, from_x := -1.0, keep_old := false, by := {}) -> void:
+	var entry := {"why": _why} if _why else {"why": "exit", "by": by.id}
+	super(index, from_x, keep_old, by)
 	_why = ""
 	_killer = {}
 	guards.clear()

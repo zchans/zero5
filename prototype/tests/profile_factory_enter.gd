@@ -23,9 +23,9 @@ const LIMIT := 900
 const STAGE_SOURCE := """
 extends "res://scripts/repair_lab.gd"
 var probe
-func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
+func _enter(index: int, from_x := -1.0, keep_old := false, by := {}) -> void:
 	var started := Time.get_ticks_usec()
-	super(index, from_x, keep_old)
+	super(index, from_x, keep_old, by)
 	probe.entered(index, (Time.get_ticks_usec() - started) / 1000.0, map)
 """
 const MAP_SOURCE := """

@@ -5,7 +5,7 @@
 | 文件 | 内容 |
 | --- | --- |
 | [stage_zone.gd](scripts/runtime/stage_zone.gd) | 一个区的只读定义，列出全部字段、默认值和检查规则 |
-| [stage_route.gd](scripts/runtime/stage_route.gd) | 区的先后顺序，相邻两区共用前一区的出口类型 |
+| [stage_route.gd](scripts/runtime/stage_route.gd) | 区的先后顺序，相邻两区共用前一区的出口类型。Tiled 关卡用它的子类 [level_passages.gd](scripts/runtime/level_passages.gd)，每区可有多个出口，见[连接房间](../tools/level/CONNECTIONS.md) |
 | [factory_zones.gd](scripts/runtime/factory_zones.gd) | 修理工厂 15 区的数据 |
 | [level_builder.gd](scripts/runtime/level_builder.gd) | 把 Tiled 导出的关卡翻成分区定义，见[关卡试玩](../tools/level/PLAY.md) |
 
@@ -97,7 +97,7 @@ stage.route = Route.new(Factory.SPECS.slice(0,1) + [NEW] + Factory.SPECS.slice(1
 - 二维门总是装在本区右边缘，与 `exit` 的横坐标无关。
 - 首领的飞行高度和冲刺终点仍写在 [factory_hellbat.gd](scripts/factory_hellbat.gd) 中，只适合原首领房的尺寸。
 - 两种背景动画的位置写在 `factory_backdrop.gd` 中，用于其他区时位置不变。
-- 路线只能依次向前。末区既没有首领也没有出口时无法过关。
+- 工厂的路线只能依次向前。末区既没有首领也没有出口时无法过关。
 - 工厂场景在结算画面选重试会重新载入场景，回到工厂原路线。阵亡重试不受影响。
 - 二维门和守卫仍使用本地素材。路线里有门或守卫而素材缺失时，场景无法进入。
 - 旧数组 `ZONES`、`PADS`、`PATROLS` 和 `LINKS` 保留为由新数据生成的只读视图，仅供现有测试使用，新代码不要引用。

@@ -92,7 +92,7 @@ tools/godot-4.7/Godot_v4.7-stable_linux.x86_64 --headless --fixed-fps 60 --path 
 
 | 阶段 | Agent 工作 | 能演示的结果 |
 | --- | --- | --- |
-| 路线和事件 | [ED11](tasks/EDITOR.md#ed11) 连通房间，[ED12](tasks/EDITOR.md#ed12) 接波次、封锁和首领阶段 | 重排房间不改变门的去向，只有本组敌人影响开门 |
+| 路线和事件 | [ED11](tasks/EDITOR.md#ed11) 已完成，见[连接房间](tools/level/CONNECTIONS.md)。[ED12](tasks/EDITOR.md#ed12) 接波次、封锁和首领阶段 | 重排房间不改变门的去向，只有本组敌人影响开门 |
 | 对象库 | [ED13](tasks/EDITOR.md#ed13) 接机关道具，[ED14](tasks/EDITOR.md#ed14) 接镜头视听，[ED15](tasks/EDITOR.md#ed15) 接角色与武器模板 | 用属性和连线改玩法，实例和模板互不误改 |
 | 组合与构建 | [ED16](tasks/EDITOR.md#ed16) 复用房间并约束 AI 布局。[ED17](tasks/EDITOR.md#ed17) 可从 ED10 后独立检查打包 | 相同端点可生成两条可试玩路线。正式包隔离草稿、提案和工具 |
 | 工厂接入 | [ED18](tasks/EDITOR.md#ed18) 单区比对并验证回退，[ED19](tasks/EDITOR.md#ed19) 分批迁移、复核性能与对象清单 | 15 区、14 处连接按旧基线回放。编辑器覆盖、项目适配和原始资料分别记录 |

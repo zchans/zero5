@@ -1837,6 +1837,11 @@ func _detach_ladder() -> void:
 	ladder_transition_ticks = 0
 	ladder_detach_ticks = 10
 
+# For a stage that moves the player away from the ladder. Platforms are solid again at once.
+func let_go() -> void:
+	_detach_ladder()
+	_restore_drop_collisions()
+
 func _handle_ladder(direction: float, jump_pressed: bool) -> bool:
 	if not is_instance_valid(ladder):
 		if jump_pressed or is_zero_approx(direction) or ladder_detach_ticks > 0:

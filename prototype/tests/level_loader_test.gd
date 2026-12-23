@@ -120,7 +120,10 @@ func _demo_data() -> void:
 	_check(zone.cells == _demo_cells(), "demo cells %s" % [zone.cells])
 	_check(zone.size == Vector2i(480, 160), "demo size %s" % zone.size)
 	_check(zone.spawn == Vector2(40, 144), "demo spawn %s" % zone.spawn)
-	_check(zone.exit == Vector2(464, 80) and zone.exit_kind == Zone.Exit.HALL, "demo exit %s %d" % [zone.exit, zone.exit_kind])
+	var ways: Array = built.route.ways(0)
+	_check(ways.size() == 1 and ways[0].id == "intro.exit" and ways[0].at == Vector2(464, 80) and ways[0].kind == Zone.Exit.HALL and ways[0].to < 0
+			and ways[0].gate == "style",
+			"demo exit %s" % [ways])
 	_check(zone.pads.size() == 1 and Vector3(zone.pads[0][0], zone.pads[0][1], zone.pads[0][2]) == Vector3(240, 112, 40),
 			"demo pads %s" % [zone.pads])
 	_check(zone.guards.size() == 2, "demo guard count %d" % zone.guards.size())
@@ -184,15 +187,17 @@ func _demo_scene() -> Dictionary:
 func _two_rooms() -> void:
 	var built := Builder.open(fixtures.path_join("level_two_rooms.json"))
 	if not _usable(built, "two rooms"): return
-	# Levels cannot hold a ladder yet, so nobody can leave through this exit.
-	_check(built.notes.size() == 1 and built.notes[0].begins_with("level_two_rooms.json：yard.exit：ladder"), "two rooms notes %s" % [built.notes])
+	# There is no ladder to this exit, and the second room has none.
+	_check(built.notes.size() == 2 and built.notes[0].begins_with("level_two_rooms.json：yard.exit：出口没有梯子")
+			and built.notes[1].begins_with("level_two_rooms.json：关卡："), "two rooms notes %s" % [built.notes])
 	_check(built.route.size() == 2 and built.route.zone(0).id == "yard" and built.route.zone(1).id == "cellar", "play order")
 	if built.route.size() != 2: return
 	var yard: Zone = built.route.zone(0)
 	var cellar: Zone = built.route.zone(1)
 	_check(built.route.get("title") == "双室样例" and yard.name == "庭院" and cellar.name == "地窖", "two rooms names")
 	_check(yard.size == Vector2i(528, 320) and yard.spawn == Vector2(24, 288), "yard %s %s" % [yard.size, yard.spawn])
-	_check(yard.exit == Vector2(520, 288) and yard.exit_kind == Zone.Exit.LADDER, "yard exit %s" % yard.exit_kind)
+	var way: Dictionary = built.route.ways(0)[0]
+	_check(way.at == Vector2(520, 288) and way.kind == Zone.Exit.LADDER and way.to == 1 and way.arrives == Vector2(16, 144), "yard exit %s" % way)
 	_check(yard.pads.size() == 1 and yard.pads[0][0] == 321.5 and yard.pads[0][1] == 224 and yard.pads[0][2] == 41, "yard pad %s" % [yard.pads])
 	_check(yard.guards.size() == 3, "yard guards %d" % yard.guards.size())
 	_guard_at(yard, Vector2(72, 64), 12, 0, "yard")
@@ -202,8 +207,8 @@ func _two_rooms() -> void:
 	_check(yard.cells.size() == 20 and yard.cells[4] == "...######" + ".".repeat(24)
 			and yard.cells[5] == "...##" + ".".repeat(28) and yard.cells[9] == ".".repeat(10) + "##..##" + ".".repeat(17)
 			and yard.cells[16] == ".".repeat(32) + "#" and yard.cells[19] == "#".repeat(33), "yard cells %s" % [yard.cells])
-	_check(cellar.spawn == Vector2(16, 144) and cellar.exit_kind == Zone.NO_EXIT and cellar.size == Vector2i(240, 160),
-			"cellar %s %d" % [cellar.spawn, cellar.exit_kind])
+	_check(cellar.spawn == Vector2(16, 144) and built.route.ways(1).is_empty() and cellar.size == Vector2i(240, 160),
+			"cellar %s %s" % [cellar.spawn, built.route.ways(1)])
 	_check(cellar.pads.size() == 1 and cellar.pads[0][0] == 232 and cellar.pads[0][2] == 16, "cellar pad %s" % [cellar.pads])
 	_guard_at(cellar, Vector2(239, 159), 12, 75, "cellar")
 	_check("这里没有出口" in cellar.hint(Vector2(120, 129), 2), "cellar hint")
@@ -212,7 +217,7 @@ func _two_rooms() -> void:
 	var loaded := _load(JSON.stringify(level))
 	if not _usable(loaded.built, "unreached room"): return
 	var notes: PackedStringArray = loaded.built.notes
-	_check(notes.size() == 2 and notes[1].begins_with("case.json：房间 attic："), "unreached room notes %s" % [notes])
+	_check(notes.size() == 3 and notes[1].begins_with("case.json：房间 attic："), "unreached room notes %s" % [notes])
 	_check(loaded.built.route.size() == 2, "unreached room is in the route")
 
 func _room(id: String) -> Dictionary:
@@ -234,18 +239,21 @@ func _defaults(properties: Dictionary) -> Dictionary:
 func _styles() -> void:
 	for style: String in ["hall", "shutter", "lock", "drop", "bend", "ladder", "boss"]:
 		var level: Dictionary = demo.duplicate(true)
-		level.rooms[0].objects[0].properties = {"style": style, "target": "b.start"}
+		level.rooms[0].objects[0].properties = {"style": style, "target": "b.start", "gate": "style"}
 		level.rooms[0].objects[0].at = [100, 80]
 		level.rooms.append(_room("b"))
 		level.rooms[1].objects[0].at = [23, 144]
+		level.rooms[1].objects.append({"id": "b.exit", "kind": "exit", "name": "", "at": [200, 144],
+				"properties": {"style": "hall", "target": "", "gate": "style"}})
 		var built: Builder = _load(JSON.stringify(level)).built
 		if not _usable(built, "style " + style): continue
 		var zone := built.route.zone(0)
 		var door := style in ["shutter", "lock", "boss"]
-		_check(zone.exit_kind == Zone.Exit[style.to_upper()], "style %s is exit %d" % [style, zone.exit_kind])
+		var way: Dictionary = built.route.ways(0)[0]
+		_check(way.kind == Zone.Exit[style.to_upper()], "style %s is exit %d" % [style, way.kind])
 		# A door hangs in the right edge, so its x in the map means nothing.
-		_check(zone.exit == Vector2(442 if door else 100, 80) and zone.hint(Vector2(300, 65), 0) == ([] if door else ["向左前进"]),
-				"style %s at %s, tip %s" % [style, zone.exit, zone.hint(Vector2(300, 65), 0)])
+		_check(way.at == Vector2(442 if door else 100, 80) and zone.hint(Vector2(300, 65), 0) == ([] if door else ["爬梯子离开" if style == "ladder" else "向左前进"]),
+				"style %s at %s, tip %s" % [style, way.at, zone.hint(Vector2(300, 65), 0)])
 		_check(built.notes.size() == int(door or style == "ladder"), "style %s notes %s" % [style, built.notes])
 
 func _registry(offsets: Dictionary) -> void:
@@ -385,10 +393,7 @@ func _errors() -> void:
 	_case("start is a guard", {"start": "intro.guard-a"}, top, ["intro.guard-a", "start"])
 	_case("target unknown", {re + "properties/target": "intro.nope"}, exit, ["intro.nope"])
 	_case("target is a guard", {re + "properties/target": "intro.guard-a"}, exit, ["intro.guard-a"])
-	_case("target played", {re + "properties/target": "intro.start"}, exit, ["intro"])
-	var second: Dictionary = demo.rooms[0].objects[0].duplicate(true)
-	second.id = "intro.exit-2"
-	_case("two exits", {"rooms/0/objects/5": second}, ["房间 intro", "intro.exit-2"], ["exit", "出口"])
+	_case("gate", {re + "properties/gate": "maybe"}, exit, ["gate", "maybe", "open", "shut"])
 	_case("terrain kind", {"rooms/0/terrain/0/kind": "lava"}, room, ["lava"])
 	_case("object kind", {ra + "kind": "bat"}, a, ["bat"])
 	_case("level property", {"properties/gravity": 1}, top, ["gravity"])

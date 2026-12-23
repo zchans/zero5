@@ -1,0 +1,19 @@
+{ "columns":1,
+ "image":"ladder.png",
+ "imageheight":16,
+ "imagewidth":16,
+ "margin":0,
+ "name":"ladder",
+ "spacing":0,
+ "tilecount":1,
+ "tiledversion":"1.12.2",
+ "tileheight":16,
+ "tiles":[
+        {
+         "id":0,
+         "type":"ladder"
+        }],
+ "tilewidth":16,
+ "type":"tileset",
+ "version":"1.10"
+}

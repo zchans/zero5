@@ -67,7 +67,7 @@ function clickOn(name, find) {
         const wanted = e.objects.map(id => obj(m, id));
         const points = e.at ? [e.at] : wanted.map(o => at(o));
         const mean = axis => points.reduce((sum, p) => sum + p[axis], 0) / points.length;
-        const layer = a.tool.preview.layerAt(0), tile = layer.tileAt(layer.width - 1, layer.height - 1);
+        const layer = a.tool.preview.layerAt(0), cell = layer.region().boundingRect, tile = layer.tileAt(cell.x, cell.y);
         const [x, y, w, h, color] = z.marks(m, room).slice(-1)[0];
         return { index: i, entry: e, room: e.room, selected: ids(m).sort(), objects: e.objects.slice().sort(),
             layer: m.currentLayer === z.layer(room, "terrain"), scale: view.scale,
@@ -115,7 +115,7 @@ then("height", () => [dialogs[0].geometry.height]);
 clickOn("in_first_room", e => e.room === "intro" && e.objects.length === 1);
 clickOn("several", e => e.objects.length > 1);
 clickOn("offset_room", e => e.room === "b" && e.objects.length === 1);
-clickOn("no_object", e => !e.objects.length);
+clickOn("no_object", e => !e.objects.length && e.at);
 then("other_map_marks", () => [z.marks(demo(), z.rooms(tiled.activeAsset)[0]), b.offset.x + b.offset.y > 0]);
 
 // --- what makes the findings stale ---

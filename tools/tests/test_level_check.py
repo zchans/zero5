@@ -344,11 +344,11 @@ class Rooms(unittest.TestCase):
         code, result = checked("rooms")
         self.assertEqual({r["id"]: r["guards"] for r in result["rooms"]}, {"intro": 2, "side": 4}, result)
         self.assertEqual([(f["rule"], f["level"], f["room"]) for f in result["findings"]],
-                         [("crowd", "fail", "side"), ("note", "note", "side")], result)
+                         [("crowd", "fail", "side"), ("link", "risk", "side")], result)
         self.assertEqual(code, 1)
-        crowd, note = result["findings"]
+        crowd, link = result["findings"]
         self.assertTrue(crowd["title"].startswith("起步场 side："), crowd["title"])  # both rooms share a name
-        self.assertIn("没有出口通到这里", note["title"])
+        self.assertIn("没有出口通到这里", link["title"])
         self.assertTrue(all(item.startswith("side.") for item in crowd["objects"]), crowd)
 
 
@@ -397,14 +397,16 @@ class Ways(unittest.TestCase):
         data["nextobjectid"] += 1
         game.setp(other, "id", "again")
         game.layer(room_of(data), "objects")["objects"].append(other)
-        self.assertEqual(only(self, self.found(data), "spawn", "fail")["objects"], ["intro.again"])
+        found = self.found(data)["findings"]  # the other one is that no exit leads there
+        self.assertEqual([(f["rule"], f["level"], f["objects"]) for f in found],
+                         [("spawn", "fail", ["intro.again"]), ("link", "note", ["intro.again"])])
 
     def test_room_whose_exit_leads_back_into_it(self):
         data = two_rooms()
         game.setp(game.find(data["layers"][1], "exit"), "target", "side.start")
         result = self.found(data)
         self.assertEqual({r["id"]: r["guards"] for r in result["rooms"]}, {"intro": 2, "side": 4}, result)
-        self.assertEqual([(f["rule"], f["room"]) for f in result["findings"]], [("crowd", "side"), ("note", "side")])
+        self.assertEqual([(f["rule"], f["room"]) for f in result["findings"]], [("crowd", "side"), ("link", "side")])
 
 
 # --- one-way pads ----------------------------------------------------------------------

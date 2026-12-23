@@ -16,6 +16,7 @@ const COMMON_PATROL := 12
 const HUD := 16
 const HEADROOM := 30
 const SURFACE := 2
+const BODY := 15  # half the height of the player
 # Fully visible frames before contact when a landing starts out of view. Falling
 # at 7 px a frame with the player as high as the sprite allows leaves 14.
 const DESCENT_LEAD := 14
@@ -289,6 +290,23 @@ static func lead(views: Array[Vector2i], span: Vector2i, depart: int, land: Vect
 const SPEEDS := [0.0, 60.0, -60.0, FeelTuning.RUN_SPEED, -FeelTuning.RUN_SPEED, FeelTuning.DASH_SPEED, -FeelTuning.DASH_SPEED]
 const TAKE_OFF := 16  # px between two places that are tried on the same ground
 const PAD_DEPTH := 9  # clear of a one-way step that is dropped through
+const JUMP := 52  # px that a jump rises
+
+# The ladders of a room: x of the middle, and y of both ends.
+static func ladders(world: Node2D) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for node in world.get_children():
+		if node is ClimbLadder: found.append({"x": node.position.x, "top": node.position.y, "foot": node.position.y + node.height})
+	return found
+
+# Whether one can get hold of a ladder from this ground: walking by, jumping up to its
+# foot, or climbing down from its top.
+static func can_climb(space: PhysicsDirectSpaceState2D, ground: Dictionary, ladder: Dictionary) -> bool:
+	if ladder.x <= ground.from - 8 or ladder.x >= ground.to + 8 or ground.y < ladder.top or ground.y - BODY - JUMP > ladder.foot: return false
+	if ground.y <= ladder.foot: return true
+	# Up to where the middle of the body is at the foot of the ladder.
+	return [0, -7, 7].any(func(side: int) -> bool:
+		return has_room(space, Rect2(ladder.x + side - 7.4, ladder.foot - BODY, 14.8, ground.y - ladder.foot + BODY - 0.1)))
 
 # All ground of a room: {"y", "from", "to"} and the `solid` pieces of it, from x to x.
 # Between those it is a step that one can drop through.
@@ -329,7 +347,7 @@ static func flight(player: FeelPlayer, at: Vector2, speed: Vector2, bottom: floa
 		else: at.y += step.y
 	return Vector2.INF
 
-# Follows running, jumping and dashing from ground to ground, without climbing walls.
+# Follows running, jumping, dashing and ladders from ground to ground, without climbing walls.
 # `view_of` gives the view's corner for a standing player's centre. The result holds
 # the ground that was reached in the order of getting to know it, each with its way:
 # {"ground", "source" (the ground it starts from), "from" and "to" (feet), "gap" (px
@@ -346,19 +364,25 @@ static func ways(world: Node2D, size: Vector2i, player: FeelPlayer, start: Vecto
 		return -1
 	var first: int = under.call(flight(player, start, Vector2.ZERO, size.y) + foot)
 	if first < 0: return []
+	var climbs := ladders(world)
 	var edges := {first: {}}  # index of the ground -> {index of the next: best way}
 	var waiting: Array[int] = [first]
 	while waiting:
 		var here: int = waiting.pop_front()
 		var level: Dictionary = ground[here]
-		for attempt: Array in _tries(space, body, level):
+		var tries := _tries(space, body, level)
+		for ladder in climbs:
+			if can_climb(space, level, ladder): tries.append_array(_climbs(space, body, ladder))
+		for attempt: Array in tries:
 			var land := flight(player, attempt[1], attempt[2], size.y)
 			var there: int = under.call(land + foot) if land.is_finite() else here
 			if there < 0 or there == here: continue
 			var to := ground[there]
-			var way := {"ground": to, "source": level, "from": Vector2(attempt[0], level.y), "to": Vector2(land.x, to.y).round(),
-				"gap": maxi(0, maxi(to.from - level.to, level.from - to.to))}
+			var way := {"ground": to, "source": level, "from": Vector2(attempt[0], attempt[3] if attempt.size() > 3 else level.y),
+				"to": Vector2(land.x, to.y).round(), "gap": maxi(0, maxi(to.from - level.to, level.from - to.to))}
 			way.missing = measure(view_of.call(way.from - foot), Vector2i(to.from, to.to), attempt[0], Vector2i(way.to))
+			# On to the top of a ladder one climbs, there is no landing.
+			if way.from.distance_to(way.to) < 1: way.missing.merge({"missing_x": way.missing.narrow, "above": 0, "below": 0}, true)
 			if not edges[here].has(there) or _better(way, edges[here][there]): edges[here][there] = way
 			if not edges.has(there):
 				edges[there] = {}
@@ -397,6 +421,18 @@ static func _tries(space: PhysicsDirectSpaceState2D, body: Vector2, level: Dicti
 		var edge: int = level.to if speed > 0 else level.from
 		var center := Vector2(edge + signf(speed) * (half.x + 0.1), level.y - half.y)
 		if has_room(space, Rect2(center - half, body).grow(-0.1)): tries.append([edge, center, Vector2(speed, 0)])
+	return tries
+
+# Letting go of a ladder, anywhere on it and to either side. Those have a fourth value,
+# the height of the feet, from where one looks for the landing.
+static func _climbs(space: PhysicsDirectSpaceState2D, body: Vector2, ladder: Dictionary) -> Array:
+	var tries := []
+	var heights := range(int(ladder.top), int(ladder.foot), TAKE_OFF)
+	heights.append(int(ladder.foot))
+	for y: int in heights:
+		var center := Vector2(ladder.x, y - body.y / 2)
+		if not has_room(space, Rect2(center - body / 2, body).grow(-0.1)): continue
+		for speed: float in [0.0, FeelTuning.RUN_SPEED, -FeelTuning.RUN_SPEED]: tries.append([int(ladder.x), center, Vector2(speed, 0), y])
 	return tries
 
 static func _better(way: Dictionary, than: Dictionary) -> bool:

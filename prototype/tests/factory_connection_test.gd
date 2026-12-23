@@ -137,7 +137,7 @@ static func _global_seam(zone: int, spec: Array, cell: Vector2i, entry: bool) ->
 	var rows: Array = spec[1]
 	var room: int = rows[cell.y][cell.x]
 	var passage := Passage.new()
-	passage.setup(Passage.Zone.new({"screens": rows, "spawn": spec[2], "exit": spec[3]}), zone, -1, -1.0, null)
+	passage.setup(Vector2i(rows[0].size() * 240, rows.size() * 160), zone, {"kind": -1, "arrives": spec[2]}, {"kind": -1, "at": spec[3], "to": -1}, -1.0, null)
 	var point := passage.entry_seam() if entry else passage.exit_seam()
 	passage.free()
 	var origin := Vector2(ORIGIN[room][0], ORIGIN[room][1])

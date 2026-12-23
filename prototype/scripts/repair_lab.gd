@@ -19,7 +19,11 @@ var boss: Hellbat
 var world: Node2D
 var machinery: Node2D
 var backdrop := Backdrop.new()
+# One for each way out of the zone. `passage` is the first of them, which also has the
+# entry, until the player opens a door or ends the stage: then it is that one.
+var passages: Array[Passage] = []
 var passage: Passage
+var came := {}  # the way into the zone, see stage_route.gd
 var door_art := Passage.Door.new()
 var belt_ticks := 0
 var clear := false
@@ -96,19 +100,21 @@ func _open() -> bool:
 
 # The local material that the zones of this route need and that is not there.
 func _missing_art() -> String:
-	var zones := range(route.size()).map(route.zone)
-	if zones.any(func(z): return Passage.is_door(z.exit_kind)) and not door_art.read(): return "门"
-	if zones.any(func(z): return not z.guards.is_empty()) and not Map.Guard.load_frames(): return "守卫"
+	var zones := range(route.size())
+	if zones.any(func(i): return route.ways(i).any(func(way): return Passage.is_door(way.kind))) and not door_art.read(): return "门"
+	if zones.any(func(i): return not route.zone(i).guards.is_empty()) and not Map.Guard.load_frames(): return "守卫"
 	return ""
 
-func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
+# Puts the player into a zone, at the end of the way that leads there.
+func _enter(index: int, from_x := -1.0, keep_old := false, by := {}) -> void:
 	camera.offset = Vector2.ZERO
 	camera.limit_left = 0
 	camera.limit_top = 0
 	zone = index
+	came = by if by else route.way_in(zone)
 	var here := route.zone(zone)
 	# Zones that follow the player's height do not use the floor.
-	layer = _floor_at(here.spawn.y - 15) if here.floors else 2
+	layer = _floor_at(came.arrives.y - 15) if here.floors else 2
 	gate_ticks = 0
 	belt_ticks = 0
 	clear = false
@@ -144,10 +150,12 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 		scenery.add_child(rear)
 		backdrop.canvas = rear
 	map.build(world)
-	passage = Passage.new()
-	passage.last = route.is_last(zone)
-	passage.setup(here, zone, route.entry_kind(zone), from_x, door_art)
-	world.add_child(passage)
+	passages.clear()
+	for way: Dictionary in route.ways(zone) if route.ways(zone) else [{}]:
+		passages.append(Passage.new())
+		passages[-1].setup(map.size, zone, came if passages.size() == 1 else {}, way, from_x, door_art)
+		world.add_child(passages[-1])
+	passage = passages[0]
 	camera.offset.x = passage.camera_shift()
 	machinery = Node2D.new()
 	machinery.draw.connect(_draw_machinery.bind(scenery.texture))
@@ -164,8 +172,10 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 		ladder.height = spec[2]
 		world.add_child(ladder)
 	player = FeelPlayer.new()
-	player.position = here.spawn-Vector2(0,15)
+	player.position = came.arrives-Vector2(0,15)
 	world.add_child(player)
+	if passage.side > 0: player.facing = -1
+	_disarm()
 	player.fall_limit_y = map.size.y+20
 	player.add_child(preload("res://scripts/foundry_hurtbox.gd").new())
 	player.suppress_menu_close_inputs_until_released()
@@ -211,10 +221,18 @@ func _retry() -> void:
 	_retrying = true
 	gate_ticks = 0
 	retries += 1
-	_enter.call_deferred(zone)
+	_enter.call_deferred(zone, -1.0, false, came)
 
-func _locked() -> bool:
-	return passage.outgoing == Passage.Kind.LOCK and get_tree().get_first_node_in_group("enemy") != null
+# Whether an exit is kept shut, by its gate or by guards.
+func _locked(out := passage) -> bool:
+	var gate: String = out.way.get("gate", "style")
+	if gate != "style": return gate == "shut"
+	return out.outgoing == Passage.Kind.LOCK and get_tree().get_first_node_in_group("enemy") != null
+
+# Who arrives in front of an exit does not leave through it at once.
+func _disarm() -> void:
+	for out in passages:
+		if out.way: out.armed = not Passage.mouth(out.way, out.width).has_point(player.position + Vector2(0,15))
 
 func _physics_process(_delta: float) -> void:
 	if clear: return
@@ -225,7 +243,7 @@ func _physics_process(_delta: float) -> void:
 	belt_ticks += 1
 	var feet := player.position+Vector2(0,15)
 	var panning := passage.arrival > 0 and passage.pan_distance > 0
-	passage.update_gate(feet, _locked())
+	for out in passages: out.update_gate(feet, _locked(out))
 	if panning: camera.offset.x = passage.camera_shift()
 	if player.door_2d and passage.opening == 0 and passage.arrival == 0:
 		player.end_door_2d()
@@ -247,18 +265,26 @@ func _physics_process(_delta: float) -> void:
 		player.velocity = Vector2.ZERO
 		cut_view = true
 		return
-	if Passage.is_door(passage.outgoing):
-		if passage.reached(player):
-			# Touching the leaf pauses the room. Only the player keeps processing,
-			# for its door pose and the retry key.
-			player.begin_door_2d(not player.is_on_floor())
-			_hold(world, true)
-			door_phase = Door2D.OPEN
-			_door_step()
-		return
-	gate_ticks = gate_ticks + 1 if passage.reached(player) else 0
-	if gate_ticks == Passage.HOLD:
-		_cross.call_deferred(world.get_instance_id())
+	var out := _reached()
+	if out < 0:
+		gate_ticks = 0
+	elif Passage.is_door(passages[out].outgoing) and passages[out].way.to != zone:
+		# Touching the leaf pauses the room. Only the player keeps processing,
+		# for its door pose and the retry key.
+		passage = passages[out]
+		player.begin_door_2d(not player.is_on_floor())
+		_hold(world, true)
+		door_phase = Door2D.OPEN
+		_door_step()
+	else:
+		gate_ticks += 1
+		if gate_ticks == Passage.HOLD: _cross.call_deferred(world.get_instance_id(), out)
+
+# The exit that the player is at, or -1.
+func _reached() -> int:
+	for i in passages.size():
+		if passages[i].reached(player): return i
+	return -1
 
 func _finish_stage() -> void:
 	clear = true
@@ -299,7 +325,7 @@ func _door_step() -> void:
 # side of the seam, so both share one door while the camera crosses it.
 func _scroll(source_id: int) -> void:
 	if source_id != world.get_instance_id() or door_phase != Door2D.OPEN or gate_ticks == 0: return
-	if route.is_last(zone):
+	if passage.last:
 		_finish_stage()
 		return
 	var left_world := world
@@ -311,9 +337,9 @@ func _scroll(source_id: int) -> void:
 	var airborne := player.door_airborne
 	# Next-map coordinates of the map being left: its exit seam meets x = 0
 	# on the next map's entry floor.
-	var spawn := route.zone(zone+1).spawn
+	var spawn: Vector2 = left_passage.way.arrives
 	var shift := Vector2(0, spawn.y) - left_passage.exit_seam()
-	_enter(zone+1, from_player.x - from_camera.x + 120, true)
+	_enter(left_passage.way.to, from_player.x - from_camera.x + 120, true, left_passage.way)
 	left_world.position = shift
 	left_passage.show_exit = false
 	left_passage.queue_redraw()
@@ -366,15 +392,25 @@ func _finish_door() -> void:
 	player.end_door_2d()
 	gate_ticks = 0
 
-func _cross(source_id: int) -> void:
+func _cross(source_id: int, out := 0) -> void:
 	# A retry can invalidate a queued crossing during the same physics tick.
-	if source_id != world.get_instance_id() or player.death_ticks or passage.locked: return
-	if Passage.is_door(passage.outgoing) or gate_ticks != Passage.HOLD: return
-	if route.is_last(zone):
+	if source_id != world.get_instance_id() or player.death_ticks or passages[out].locked: return
+	var way := passages[out].way
+	if gate_ticks != Passage.HOLD: return
+	if way.to < 0:
+		passage = passages[out]
 		_finish_stage()
-		return
-	var screen_x := player.position.x - camera.get_screen_center_position().x + 120
-	_enter(zone+1, screen_x)
+	elif way.to == zone:
+		# To another place of the same zone, which stays as it is.
+		player.let_go()
+		player.position = way.arrives - Vector2(0,15)
+		player.velocity = Vector2.ZERO
+		cut_view = true
+		gate_ticks = 0
+		_disarm()
+	else:
+		var screen_x := player.position.x - camera.get_screen_center_position().x + 120
+		_enter(way.to, screen_x, false, way)
 
 func _camera_target(pos: Vector2) -> Vector2:
 	return Vector2(clampf(pos.x,camera.limit_left+120,camera.limit_right-120),clampf(pos.y,80,map.size.y-80)).round()
@@ -525,11 +561,14 @@ func _draw_machinery(atlas: Texture2D) -> void:
 
 # Wordings from fullest to shortest; the top bar shows the first that fits.
 func _tips() -> Array[String]:
-	if passage.near_exit:
-		if _locked(): return ["击破守卫开门"]
-		if route.is_last(zone): return ["出口就在前面", "出口"]
-		var next := route.zone(zone+1).name
-		match passage.outgoing:
+	for out in passages:
+		if not out.near_exit: continue
+		if out.way.get("gate") == "shut": return ["这个出口封闭着", "封闭"]
+		if _locked(out): return ["击破守卫开门"]
+		if out.last: return ["出口就在前面", "出口"]
+		if out.way.to == zone: return ["通往本区另一处", "通往别处"]
+		var next := route.zone(out.way.to).name
+		match out.outgoing:
 			Passage.Kind.LADDER: return ["上行至" + next]
 			Passage.Kind.DROP: return ["下行至" + next]
 			Passage.Kind.BEND: return ["向左进" + next]
@@ -540,7 +579,7 @@ func _tips() -> Array[String]:
 	for wording: String in route.zone(zone).hint(player.position, layer):
 		tips.append(wording.format(keys))
 	if tips: return tips
-	if _locked(): return ["击破守卫解锁"]
+	if passages.any(func(out: Passage) -> bool: return out.way.get("gate", "style") == "style" and _locked(out)): return ["击破守卫解锁"]
 	return ["向右前进"]
 
 func _title() -> String:

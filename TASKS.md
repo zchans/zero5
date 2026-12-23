@@ -56,7 +56,7 @@
 | ED08 | P2 | 已完成 | Claude | 方案对比、选择和撤销 | ../tools/tiled/review.js、../tools/tiled/apply.js [任务书](tasks/EDITOR.md#ed08) | ED04、ED06、ED07 | 可预览两案、按组采纳、重新校验和整组撤销，冲突或失败不留半次编辑 | 中 | 2026-12-23T12:00:48Z |
 | ED09 | P2 | 已完成 | Claude | 自然语言委托与试玩反馈 | ../tools/tiled/assistant.js、../tools/level/assistant.py [任务书](tasks/EDITOR.md#ed09) | ED05、ED08 | 面板内发出要求、自动预览回复，按失败回放再提案，离线仍能编辑 | 中 | 2026-12-23T12:49:55Z |
 | ED10 | P2 | 已完成 | Claude | 首版人机协作验收 | ../tools/tests/test_editor_flow.py、tests/editor_demo_test.gd [任务书](tasks/EDITOR.md#ed10) | ED09 | 人工搭两屏、AI 调怪、试玩、撤销、存盘重开一致，留实机步骤和自动回放 | 中 | 2026-12-23T19:22:26Z |
-| ED11 | P2 | 进行中 | Claude | 多房间布局与通道 | scripts/runtime/level_passages.gd、../tools/tiled/rooms.js [任务书](tasks/EDITOR.md#ed11) | ED10 | 三房间含分支、封锁和梯井，重排不改连接，孤口和不可达区可定位 | 中 | — |
+| ED11 | P2 | 已完成 | Claude | 多房间布局与通道 | scripts/runtime/level_passages.gd、../tools/tiled/rooms.js [任务书](tasks/EDITOR.md#ed11) | ED10 | 三房间含分支、封锁和梯井，重排不改连接，孤口和不可达区可定位 | 中 | 2026-12-23T20:59:58Z |
 | ED12 | P2 | 待领取 | — | 遭遇组、波次与事件 | scripts/runtime/level_events.gd、../tools/tiled/events.js [任务书](tasks/EDITOR.md#ed12) | ED11 | 进区刷怪、清场开门、首领阶段和重试可回放，循环触发受限 | 大 | — |
 | ED13 | P2 | 进行中 | Gemini | 机关、危险区与道具 | scripts/runtime/level_props.gd、../tools/tiled/props.js [任务书](tasks/EDITOR.md#ed13) | ED10 | 配置梯子、双向传送带、移动台、尖刺、拾取与检查点，切区恢复正确 | 大 | — |
 | ED14 | P2 | 待领取 | — | 镜头、分层动画与声音 | scripts/runtime/level_presentation.gd、../tools/tiled/presentation.js [任务书](tasks/EDITOR.md#ed14) | ED11、ED13 | 能配镜头边界、背景循环、提示、音乐及音效，暂停、过门和重试不残留 | 中 | — |

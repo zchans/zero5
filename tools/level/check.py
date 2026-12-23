@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the layout of a Tiled map: guards, crowds and landings.
+"""Checks the layout of a Tiled map: guards, crowds, landings and the ways between rooms.
 
     python3 tools/level/check.py levels/demo.tmj [--json]
     python3 tools/level/check.py - --base levels [--name NAME] < draft.tmj
@@ -218,20 +218,20 @@ def about_blind(finding, _names, _rooms):
 def about_exit(finding, _names, _rooms):
     if finding["why"] == "floor":
         return "悬空，走不到", [("估算", "站在地面上才能离开，出口 %s 上下 6 px 内没有地面" % spot(finding["at"]))]
+    if finding["why"] == "climb":
+        return "够不到梯子", [("估算", "从能到的地面走过去或跳起来，都抓不到通往出口的梯子")]
     parts = ["隔 %d px" % finding["gap"]] * bool(finding["gap"])
     parts += ["%s %d px" % (("高", finding["rise"]) if finding["rise"] > 0 else ("低", -finding["rise"]))] * bool(finding["rise"])
-    lines = [("估算", "靠跑、跳和冲刺到不了出口所在的地面，最近的地方是 %s，%s。没有算蹬墙" % (spot(finding["from"]), "，".join(parts) or "中间有墙"))]
+    lines = [("估算", "靠跑、跳、冲刺和梯子到不了出口所在的地面，最近的地方是 %s，%s。没有算蹬墙" % (spot(finding["from"]), "，".join(parts) or "中间有墙"))]
     lines.append(("实测", "%s离地，第 %d 帧落在出口所在的地面" % (when(finding["played"]), finding["played"]["landed"])) if finding["played"] else ("待实测", "试玩时走到出口再检查，这一条会变成提示"))
     return "可能走不到", lines
 
 
-def about_note(finding, names, rooms):
-    # The game names the file, the place and what is noted.
-    _, place, text = finding["text"].split("：", 2)
-    finding["objects"] = [place] if place in names else []
-    room = place.split(" ", 1)[-1] if place.startswith("房间 ") else place.split(".")[0]
-    finding["room"] = room if room in rooms else ""
-    return text, []
+def about_link(finding, names, _rooms):
+    more = finding["more"]
+    for full in sorted(names, key=len, reverse=True):  # what people call it, instead of the id
+        more = more.replace(full, names[full])
+    return finding["title"], [("说明", more)]
 
 
 def tell(result):

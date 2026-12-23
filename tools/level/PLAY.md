@@ -11,7 +11,7 @@ python3 tools/level/export.py levels/demo.tmj &&
 
 改了地图就重新导出。`&&` 不要省：地图有错时导出会失败并保留上一次的文件，单独运行第二条命令打开的就是旧布局。过关后按重试会重新读取文件，阵亡后的重试不会。`--level` 的相对路径从仓库根目录算起。
 
-关卡沿用[修理工厂的流程](../../prototype/FACTORY_ZONES.md)，角色、守卫、踏板、镜头、门和重试都是同一份代码。走到最后一个房间的出口就过关。
+关卡沿用[修理工厂的流程](../../prototype/FACTORY_ZONES.md)，角色、守卫、踏板、镜头、门和重试都是同一份代码。走进没有填通往的出口就过关。
 
 ## 文件有问题时
 
@@ -26,10 +26,7 @@ demo.json：intro.guard-a：这个版本的游戏还没有类型 turret
 
 ## 房间怎样连起来
 
-- 从 `start` 所在的房间开始，沿出口的 `target` 依次向前。`target` 留空的出口是终点。
-- 每个房间最多一个出口，不能走回已经过的房间。分支和往返由 ED11 接入。
-- 没有出口通到的房间不会出现，控制台会提示。没有出口的房间可以试玩，但不能过关。
-- 出口样式 `shutter`、`lock` 和 `boss` 是门，总是装在房间右边缘，对象的横坐标不起作用。从门进入的房间，出生点离左边至少 24 px，否则重试时会被门推开，控制台会提示。`lock` 要先击破房里的守卫。`ladder` 要爬梯子离开，而地图里还不能放梯子，所以房间能试玩但走不出去，顶栏和控制台都会提示。梯子由 ED13 接入。
+从 `start` 所在的房间开始，沿出口的 `target` 走。没有出口通到的房间不会出现。连接方法、每种出口的触发范围、通行条件和重试时回到哪里，见[连接房间](CONNECTIONS.md)。对不上的地方在载入时写到控制台，不妨碍试玩。
 
 ## 新类型怎样接入
 
@@ -39,6 +36,7 @@ demo.json：intro.guard-a：这个版本的游戏还没有类型 turret
 | --- | --- |
 | [level_loader.gd](../../prototype/scripts/runtime/level_loader.gd) | 读文件，核对版本、字段、数值和编号 |
 | [level_builder.gd](../../prototype/scripts/runtime/level_builder.gd) | 认识每种类型，把房间翻成分区定义 |
+| [level_passages.gd](../../prototype/scripts/runtime/level_passages.gd) | 房间之间的连接，找出对不上的地方 |
 | [level_stage.gd](../../prototype/scripts/level_stage.gd) | 打开文件，显示错误页 |
 
 巡逻半径至少为 1，因为 0 会让守卫每帧转身。需要站定的守卫由 ED15 接入，朝向也还没有登记。
@@ -51,10 +49,11 @@ demo.json：intro.guard-a：这个版本的游戏还没有类型 turret
 G="tools/godot-4.7/Godot_v4.7-stable_linux.x86_64 --headless --fixed-fps 60 --path prototype --script"
 $G res://tests/level_loader_test.gd    # 样例逐项核对、类型表、各类错误和 400 份随机改坏的文件
 $G res://tests/level_play_test.gd      # 真实按键通关、死亡重试、改一处地图后只变一处
+$G res://tests/level_passages_test.gd  # 三个房间的分支、封闭的门、梯井，以及换房间时重试
 $G res://tests/editor_demo_test.gd     # 设计者在 Tiled 里搭的前哨，按那一局的按键逐帧重走到出口
 ```
 
-两个通关测试从 `levels/` 的地图现场导出，需要 `python3`。前哨的按键存在 [editor_demo.json](../../prototype/tests/fixtures/editor_demo.json)，改了 `levels/outpost.tmj` 或角色手感后要重新打一局，换法见[首版验收记录](ACCEPTANCE.md#更换样例的回放)。
+三个通关测试从 `levels/` 的地图现场导出，需要 `python3`。前哨的按键存在 [editor_demo.json](../../prototype/tests/fixtures/editor_demo.json)，改了 `levels/outpost.tmj` 或角色手感后要重新打一局，换法见[首版验收记录](ACCEPTANCE.md#更换样例的回放)。
 
 ## 从代码里打开
 

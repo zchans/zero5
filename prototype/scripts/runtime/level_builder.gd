@@ -2,36 +2,31 @@ extends RefCounted
 
 # Turns a level into the zones the stage plays, so that levels and the factory
 # share one flow. A new kind of object or terrain needs an entry here; until then
-# a level that holds one is refused instead of played without it.
+# a level that holds one is refused instead of played without it. How the rooms are
+# connected is up to level_passages.gd.
 const Loader := preload("res://scripts/runtime/level_loader.gd")
-const Route := preload("res://scripts/runtime/stage_route.gd")
+const Passages := preload("res://scripts/runtime/level_passages.gd")
 const Zone := preload("res://scripts/runtime/stage_zone.gd")
-const Passage := preload("res://scripts/runtime/factory_passage.gd")
-const TERRAIN := {"solid": "#"}  # characters of stage_zone.gd
+const TERRAIN := {"solid": "#", "ladder": "H"}  # characters of stage_zone.gd
 const TEMPLATES := {"factory_guard": "res://scripts/factory_guard.gd"}
-const STYLES := {"hall": Zone.Exit.HALL, "shutter": Zone.Exit.SHUTTER, "lock": Zone.Exit.LOCK, "drop": Zone.Exit.DROP,
-	"bend": Zone.Exit.BEND, "ladder": Zone.Exit.LADDER, "boss": Zone.Exit.BOSS}
 # Properties of each kind: the values to choose from, or a type and the least value.
 const KINDS := {
 	"player_start": {},
 	"guard": {"template": TEMPLATES, "patrol": [TYPE_FLOAT, 1], "cooldown": [TYPE_INT, 0]},
 	"pad": {},
-	"exit": {"style": STYLES, "target": [TYPE_STRING, ""]},
+	"exit": {"style": Passages.STYLES, "target": [TYPE_STRING, ""], "gate": Passages.GATES},
 }
+# What files from before a property was added do not have.
+const ADDED := {"gate": "style"}
 const PAD_HEIGHT := 6
-# A door hangs in the right edge of its room, whatever x the map gives it. The tips
-# need a point in front of it: this far from the edge, as in the factory.
-const DOOR_FRONT := 38
-# The leaf of an entry door pushes out a player who starts closer to the edge than this.
-const DOOR_ROOM := 24
 
 var source: String
 var level := {}
-var route: Route
+var route: Passages
 var problems := PackedStringArray()
-var notes := PackedStringArray()
-var _starts := {}  # object id -> [room, foot point]
-var _exits := {}   # room id -> exit
+var notes := PackedStringArray()  # the faults of the route, for the console
+var _starts := {}  # ids of the spawns
+var _exits := []
 var _whole := true
 
 # With `start`, the level begins at that spawn instead of its own.
@@ -65,19 +60,21 @@ func _build() -> void:
 		for part: Dictionary in room.terrain:
 			if not TERRAIN.has(part.kind):
 				problems.append(_say("房间 " + room.id, "这个版本的游戏还没有地形 %s" % part.kind))
-		for item: Dictionary in room.objects: _object(item, room)
+		for item: Dictionary in room.objects: _object(item)
 	_check_target(level.start, "关卡", "start")
-	for id in _exits:
-		var target: Variant = _exits[id].properties.get("target")
-		if target is String and target: _check_target(target, _exits[id].id, "target")
+	for exit: Dictionary in _exits:
+		var target: Variant = exit.properties.get("target")
+		if target is String and target: _check_target(target, exit.id, "target")
 	if problems: return
-	var specs := _chain()
-	if problems: return
-	var made := Route.new(specs, level.name)
+	var made := Passages.new(level, _zone, _whole)
 	for problem in made.problems: problems.append(_say("关卡", problem))
-	if made.problems.is_empty(): route = made
+	if problems: return
+	route = made
+	for fault: Dictionary in made.faults:
+		var place: String = "房间 " + fault.room if fault.room else "关卡"
+		notes.append(_say(fault.objects[0] if fault.objects.size() == 1 else place, "%s，%s" % [fault.title, fault.more]))
 
-func _object(item: Dictionary, room: Dictionary) -> void:
+func _object(item: Dictionary) -> void:
 	if not KINDS.has(item.kind):
 		problems.append(_say(item.id, "这个版本的游戏还没有类型 %s" % item.kind))
 		return
@@ -86,15 +83,15 @@ func _object(item: Dictionary, room: Dictionary) -> void:
 		problems.append(_say(item.id, "缺少 size" if item.kind == "pad" else "%s 是一个点，不能有 size" % item.kind))
 	elif item.kind == "pad" and item.size.y != PAD_HEIGHT:
 		problems.append(_say(item.id, "踏板的高固定为 %d，现在是 %d" % [PAD_HEIGHT, item.size.y]))
-	if item.kind == "player_start": _starts[item.id] = [room, item.at]
-	if item.kind == "exit":
-		if _exits.has(room.id): problems.append(_say(item.id, "一个房间目前只能有一个出口，已有 %s" % _exits[room.id].id))
-		else: _exits[room.id] = item
+	if item.kind == "player_start": _starts[item.id] = true
+	if item.kind == "exit": _exits.append(item)
 
 # Reports what is missing, unknown or of the wrong type. Numbers become what the zone expects.
 func _properties(values: Dictionary, specs: Dictionary, place: String) -> void:
 	for key: String in specs:
-		if not values.has(key): problems.append(_say(place, "缺少属性 %s" % key))
+		if values.has(key): continue
+		if ADDED.has(key): values[key] = ADDED[key]
+		else: problems.append(_say(place, "缺少属性 %s" % key))
 	for key: String in values:
 		var shown := Loader.shown(values[key])
 		if not specs.has(key):
@@ -111,33 +108,7 @@ func _properties(values: Dictionary, specs: Dictionary, place: String) -> void:
 func _check_target(id: String, place: String, field: String) -> void:
 	if not _starts.has(id): problems.append(_say(place, "%s 要填一个出生点的完整编号，找不到 %s" % [field, Loader.shown(id)]))
 
-# The rooms in the order they are played, from the start through each exit.
-func _chain() -> Array:
-	var specs := []
-	var played := {}
-	var behind_door := false
-	var at: String = level.start
-	while at:
-		var room: Dictionary = _starts[at][0]
-		var way: Dictionary = _exits.get(room.id, {})
-		played[room.id] = true
-		specs.append(_zone(room, _starts[at][1], way))
-		if behind_door and _starts[at][1].x < DOOR_ROOM:
-			notes.append(_say(at, "从门进来的出生点离左边至少 %d px，现在是 %d，重试时会被门推开" % [DOOR_ROOM, _starts[at][1].x]))
-		behind_door = way and Passage.is_door(STYLES[way.properties.style])
-		at = way.properties.target if way else ""
-		if at and played.has(_starts[at][0].id):
-			problems.append(_say(way.id, "target 通往已经走过的房间 %s，目前只能一路向前" % _starts[at][0].id))
-			break
-	for room: Dictionary in level.rooms:
-		if _whole and not played.has(room.id): notes.append(_say("房间 " + room.id, "没有出口通到这里，试玩时不会出现"))
-	return specs
-
-# Whether nobody can leave through the exit because there is nothing to climb.
-static func lacks_ladder(exit_kind: int, cells: Array) -> bool:
-	return exit_kind == Zone.Exit.LADDER and not "H" in "".join(cells)
-
-func _zone(room: Dictionary, start: Vector2i, way: Dictionary) -> Dictionary:
+func _zone(room: Dictionary, ways: Array, start: Vector2) -> Dictionary:
 	var size: Vector2i = room.size / Zone.CELL
 	var rows := []
 	for y in size.y: rows.append(".".repeat(size.x))
@@ -146,17 +117,13 @@ func _zone(room: Dictionary, start: Vector2i, way: Dictionary) -> Dictionary:
 		var to: Vector2i = part.rect.end / Zone.CELL
 		for y in range(from.y, to.y):
 			rows[y] = rows[y].left(from.x) + TERRAIN[part.kind].repeat(to.x - from.x) + rows[y].substr(to.x)
-	var spec := {"id": room.id, "name": room.name, "cells": rows, "spawn": Vector2(start), "pads": [], "guards": []}
+	var spec := {"id": room.id, "name": room.name, "cells": rows, "spawn": start, "pads": [], "guards": []}
 	for item: Dictionary in room.objects:
 		match item.kind:
 			"pad": spec.pads.append([item.at.x + item.size.x / 2.0, item.at.y, item.size.x])
 			"guard": spec.guards.append({"at": Vector2(item.at), "patrol": item.properties.patrol, "cooldown": item.properties.cooldown})
-	if way:
-		spec.exit = Vector2(way.at)
-		spec.exit_kind = STYLES[way.properties.style]
-		if Passage.is_door(spec.exit_kind): spec.exit.x = room.size.x - DOOR_FRONT
-		else: spec.hints = [{"text": ["向左前进"], "x": Vector2(way.at.x, INF)}]
-		if lacks_ladder(spec.exit_kind, rows): notes.append(_say(way.id, "ladder 出口要爬梯子离开，这个房间没有梯子，试玩时走不出去"))
-	else:
-		spec.hints = [{"text": ["这里没有出口"]}]
+	if ways.is_empty(): spec.hints = [{"text": ["这里没有出口"]}]
+	elif ways.size() > 1: spec.hints = [{"text": ["这里有 %d 个出口" % ways.size(), "%d 个出口" % ways.size()]}]
+	elif ways[0].kind == Zone.Exit.LADDER: spec.hints = [{"text": ["爬梯子离开"]}]
+	elif not Passages.Passage.is_door(ways[0].kind): spec.hints = [{"text": ["向左前进"], "x": Vector2(ways[0].at.x, INF)}]
 	return spec
