@@ -334,13 +334,14 @@ class Sent(Case):
         self.assertEqual((context["goal"], context["room"]["name"], context["objects"][0]["name"]), (goal, words, words))
         self.assertEqual(re.findall(r"^#.*", asked, re.M), ["# 任务", "# 规则", "# 说明", "# 回复格式"])
         self.assertEqual(asked.count("\n```"), 4)
+        before = list(drafts().rglob("prompt.md"))
         for name in ("第一行\n第二行", "一\u2028二", "一\r二"):
             with self.subTest(name=name):
                 game.find(data["layers"][0], "guard-a")["name"] = name
                 agent = Agent()
                 result = self.ask(ask(), source=game.save(data), agent=agent, code=1)
                 self.failed(result, "malformed")
-                self.assertEqual((agent.calls(), list(drafts().rglob("prompt.md"))), ([], []))
+                self.assertEqual((agent.calls(), list(drafts().rglob("prompt.md"))), ([], before))
 
     @needs_game
     def test_findings_of_the_room(self):
