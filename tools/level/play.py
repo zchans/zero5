@@ -150,6 +150,9 @@ def first_difference(old, new):
 
 # --- one playtest ---------------------------------------------------------------------
 
+running = set()  # games of this program, for whoever has to end them from another thread
+
+
 def run_game(scene, arguments, session, tied=False, headless=False, settings=True, limit=None):
     """(exit code, whether it was stopped). The game connects to a port of this program and
     ends when that closes, so it never outlives it, however this program ends."""
@@ -175,11 +178,14 @@ def run_game(scene, arguments, session, tied=False, headless=False, settings=Tru
                     end()
         if tied:
             threading.Thread(target=stop, daemon=True).start()
+        running.add(game)
         try:
             return game.wait(limit), stopped.is_set()
         except BaseException:
             game.kill()
             raise
+        finally:
+            running.discard(game)
 
 
 def play(map_path, base, source, entrance="", session=None, replay=None, headless=False, tied=False):

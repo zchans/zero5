@@ -141,6 +141,10 @@ func _density_cases() -> void:
 	_check(Density.peak(bounds, [last]).at == bounds.end - Density.VIEW, "last possible camera origin")
 	_check(Density.peak(bounds, spread).count == 2 and result.count == 3, "patrol-only crowd at seam")
 	_check(result.at == Vector2i(15, 0), "locate one-pixel overlap")
+	var far := Rect2(bounds.end.x - 16, 0, 16, 16)
+	var who := func(boxes: Array) -> Array: return Checks.Crowd.screens(bounds, boxes).map(func(screen: Dictionary) -> Array: return screen.who)
+	_check(who.call([a, far, a, far, a, far]) == [[0, 2, 4], [1, 3, 5]], "every crowded screen")
+	_check(who.call([a, a, a, a]) == [[0, 1, 2, 3]] and who.call(spread) == [], "no part of a crowd again")
 
 func _shot_cases(box: Rect2, feet: Vector2, player: FeelPlayer) -> void:
 	var center := feet - Vector2(0, player._body_shape.size.y/2)

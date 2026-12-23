@@ -30,6 +30,9 @@ var zero5 = zero5 || [];
 
     z5.tell = text => tiled.alert(text, "Zero5");
     z5.ask = text => tiled.confirm(text, "Zero5");
+    // For a label with words that somebody else wrote. It would take <b> or &lt; for HTML and
+    // make the panel as wide as the longest word.
+    z5.plain = text => String(text).replace(/</g, "＜").replace(/&/g, "＆").replace(/[!-~]{30}/g, "$&\u200b");
 
     // --- menu -------------------------------------------------------------------
 
@@ -221,9 +224,10 @@ var zero5 = zero5 || [];
         }
     }
 
-    // Removes the folder of a program that never ran, so it only holds the copy of the map.
+    // Removes the folder of a program that never ran, so it only holds what was put in here.
     function discard(folder) {
-        if (File.directoryEntries(folder, File.AllEntries | File.NoDotAndDotDot).join() === "draft.tmj") File.remove(folder);
+        const found = File.directoryEntries(folder, File.AllEntries | File.NoDotAndDotDot);
+        if (found.every(name => name === "draft.tmj" || name === "request.json")) File.remove(folder);
     }
 
     // Runs a program with a copy of the map as it is now, saved or not, and calls
