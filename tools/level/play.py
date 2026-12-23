@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -252,6 +253,7 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true", help="输出机器可读的结果")
     validate.use_utf8()
     args = parser.parse_args(argv)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # so that the game goes as well
     if args.headless and not args.replay:
         parser.error("--headless 只能与 --replay 同用")
     stdin = args.map == "-"

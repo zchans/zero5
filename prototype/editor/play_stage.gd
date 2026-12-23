@@ -21,7 +21,7 @@ var options := {"session": "", "digest": "", "from": "", "replay": ""}
 var record: FileAccess
 var tick := 0        # number of the tick to be written next
 var guards := {}     # object id -> node, of the current room
-var shots := {}      # node -> [guard id, tick]
+var shots := []      # [node, guard id, tick] of those in the air
 var replay := []     # ticks of an earlier record
 var orders := []     # what its player did besides the game's own keys
 var _why := "start"  # why the next room is entered; empty: through an exit
@@ -127,8 +127,9 @@ func _after() -> void:
 	for id: String in guards:
 		var guard: Variant = guards[id]
 		if is_instance_valid(guard) and not guard.dead: line.guards[id] = _at(guard.position) + [guard.state]
-	var flying := shots.keys().filter(is_instance_valid)
-	if flying: line.shots = flying.map(func(shot: Shot) -> Array: return _at(shot.position) + [shots[shot][0]])
+	# Freed nodes must not stay in here: a loop over keys that were freed never ends.
+	shots = shots.filter(func(shot: Array) -> bool: return is_instance_valid(shot[0]) and not shot[0].is_queued_for_deletion())
+	if shots: line.shots = shots.map(func(shot: Array) -> Array: return _at(shot[0].position) + [shot[1]])
 	_write(line)
 	tick += 1
 	if clear:
@@ -175,7 +176,7 @@ func _on_child(node: Node) -> void:
 		if distance < nearest:
 			nearest = distance
 			by = id
-	shots[node] = [by, tick]
+	shots.append([node, by, tick])
 
 # The source is the shot or guard that stands exactly where the damage came from.
 func _on_hurt(amount: int, at: Vector2, kind: String) -> void:
@@ -183,10 +184,10 @@ func _on_hurt(amount: int, at: Vector2, kind: String) -> void:
 	match kind:
 		"enemy_projectile":
 			line.cause = "shot"
-			for shot: Variant in shots:
-				if is_instance_valid(shot) and shot.global_position == at:
-					line.by = shots[shot][0]
-					line.fired = shots[shot][1]
+			for shot: Array in shots:
+				if is_instance_valid(shot[0]) and shot[0].global_position == at:
+					line.by = shot[1]
+					line.fired = shot[2]
 		"enemy_contact":
 			line.cause = "touch"
 			for id: String in guards:
