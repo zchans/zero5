@@ -215,15 +215,14 @@ zero5.push(function (z5) {
 
     function toGround(map) {
         const objects = changeable(map);
-        const missed = [];
-        map.macro("落地", () => {
-            for (const object of objects) {
-                const x = Math.round(object.x);
-                const top = z5.kind(object).anchor === "feet" ? ground(z5.roomOf(object.layer), x, object.y, object) : Math.round(object.y);
-                if (top === null) missed.push(name(object));
-                else object.pos = Qt.point(x, top);
-            }
-        });
+        const missed = [], moves = [];
+        for (const object of objects) {
+            const x = Math.round(object.x);
+            const top = z5.kind(object).anchor === "feet" ? ground(z5.roomOf(object.layer), x, object.y, object) : Math.round(object.y);
+            if (top === null) missed.push(name(object));
+            else if (object.x !== x || object.y !== top) moves.push([object, x, top]);
+        }
+        if (moves.length) map.macro("落地", () => moves.forEach(([object, x, y]) => { object.pos = Qt.point(x, y); }));
         if (objects.length) say(missed.length ? missed.join("、") + " 所在的一列没有地面，没有移动" : "已落地");
     }
 

@@ -179,6 +179,8 @@ class CatalogTest(unittest.TestCase):
             (speed(min="0"), "min has the wrong type"),
             (speed(format="id"), "only a string can have a format"),
             (speed(values=[]), "values must be a list that is not empty"),
+            (speed(values=[2], labels={"3": "快"}), "labels must name every one of the values"),
+            (speed(labels={}), "labels must name every one of the values"),
             (speed(type="float", default=float("inf")), "is not of type float"),
             (speed(type="string", default="", ref="ghost"), "refers to unknown kind ghost"),
             (speed(type="string", default="intro.start", ref="player_start"), "can only default to an empty string"),

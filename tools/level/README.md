@@ -1,6 +1,6 @@
 # 关卡类型表与坐标约定
 
-地图用 [Tiled](https://www.mapeditor.org/) 编辑，存为 `levels/*.tmj`。地图里能放什么、每个属性的默认值和范围，都登记在 [catalog.json](catalog.json)。样例是 [levels/demo.tmj](../../levels/demo.tmj)，图块为原创灰盒。检查和导出的命令见[导出说明](EXPORT.md)，在游戏里打开见[试玩说明](PLAY.md)。
+地图用 [Tiled](https://www.mapeditor.org/) 编辑，存为 `levels/*.tmj`。地图里能放什么、每个属性的默认值和范围，都登记在 [catalog.json](catalog.json)。样例是 [levels/demo.tmj](../../levels/demo.tmj)，图块为原创灰盒。动手搭关卡见[在 Tiled 里搭关卡](../tiled/README.md)，本文讲格式。检查和导出的命令见[导出说明](EXPORT.md)，在游戏里打开见[试玩说明](PLAY.md)。
 
 请用 Tiled 1.12.2。旧版 1.8.2 保存时会丢掉图层的 `class`，地图随即失效，其他版本没有试过。
 
@@ -35,6 +35,7 @@ python3 -B -m unittest discover -s tools/tests -p 'test_level_*.py'
 | `edit` | 谁能改。`any` 人和 AI，`human` 只有人，`fixed` 创建后不改。写在类型上管新增、移动和删除，写在属性上只管这个值 |
 | `height`、`min_width` | 矩形的固定高度和最小宽度 |
 | `type`、`unit`、`min`、`max`、`step`、`values` | 属性的类型、单位和范围。`values` 写 `templates` 时，取该类型的全部模板 |
+| `labels` | `values` 里每个值显示给人看的名称 |
 | `format` | `id` 表示值要符合编号规则 |
 | `default` 或 `required` | 二选一。等于默认值的属性不必写进地图，写了也作默认值处理。登记为小数的属性写成整数也可以 |
 | `ref` | 属性值是某类对象的完整编号，空串表示没有 |
@@ -45,7 +46,7 @@ python3 -B -m unittest discover -s tools/tests -p 'test_level_*.py'
 
 ## 增加类型
 
-新任务在 `tools/level/modules/<模块名>.json` 登记自己的类型，不改 `catalog.json`，这样并行的任务不会互相覆盖。登记后还要[在游戏里接入](PLAY.md#新类型怎样接入)，否则含有它的关卡能导出却打不开。
+新任务在 `tools/level/modules/<模块名>.json` 登记自己的类型，不改 `catalog.json`，这样并行的任务不会互相覆盖。登记后还要[在游戏里接入](PLAY.md#新类型怎样接入)，否则含有它的关卡能导出却打不开。面板会自动列出新类型，画布颜色要加到 `zero5.tiled-project`。
 
 ```json
 {
