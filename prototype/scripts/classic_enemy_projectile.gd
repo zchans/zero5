@@ -6,6 +6,7 @@ extends Area2D
 @export_range(1, 8, 1) var damage := 2
 @export_range(1, 240, 1) var life_ticks := 120
 @export var color := Color("ffd84a")
+var shooter: Node2D  # may be gone before the shot is
 
 
 func _ready() -> void:

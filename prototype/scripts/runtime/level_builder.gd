@@ -26,30 +26,39 @@ const DOOR_FRONT := 38
 const DOOR_ROOM := 24
 
 var source: String
+var level := {}
 var route: Route
 var problems := PackedStringArray()
 var notes := PackedStringArray()
 var _starts := {}  # object id -> [room, foot point]
 var _exits := {}   # room id -> exit
+var _whole := true
 
-static func open(path: String) -> RefCounted:
+# With `start`, the level begins at that spawn instead of its own.
+static func open(path: String, start := "") -> RefCounted:
 	var loader := Loader.read(path)
-	if loader.problems.is_empty(): return build(loader.level, loader.source)
+	if loader.problems.is_empty():
+		var whole: bool = not start or start == loader.level.start
+		if start: loader.level.start = start
+		return build(loader.level, loader.source, whole)
 	var refused := new()
 	refused.source = loader.source
 	refused.problems = loader.problems
 	return refused
 
-static func build(level: Dictionary, name := "") -> RefCounted:
+# A level that is not played `whole` has rooms before its start, which is no mistake.
+static func build(from: Dictionary, name := "", whole := true) -> RefCounted:
 	var builder := new()
+	builder._whole = whole
 	builder.source = name.get_file()
-	builder._build(level)
+	builder.level = from
+	builder._build()
 	return builder
 
 func _say(place: String, text: String) -> String:
 	return "%s：%s：%s" % [source, place, text]
 
-func _build(level: Dictionary) -> void:
+func _build() -> void:
 	_properties(level.properties, {}, "关卡")
 	for room: Dictionary in level.rooms:
 		_properties(room.properties, {}, "房间 " + room.id)
@@ -62,7 +71,7 @@ func _build(level: Dictionary) -> void:
 		var target: Variant = _exits[id].properties.get("target")
 		if target is String and target: _check_target(target, _exits[id].id, "target")
 	if problems: return
-	var specs := _chain(level)
+	var specs := _chain()
 	if problems: return
 	var made := Route.new(specs, level.name)
 	for problem in made.problems: problems.append(_say("关卡", problem))
@@ -103,7 +112,7 @@ func _check_target(id: String, place: String, field: String) -> void:
 	if not _starts.has(id): problems.append(_say(place, "%s 要填一个出生点的完整编号，找不到 %s" % [field, Loader.shown(id)]))
 
 # The rooms in the order they are played, from the start through each exit.
-func _chain(level: Dictionary) -> Array:
+func _chain() -> Array:
 	var specs := []
 	var played := {}
 	var behind_door := false
@@ -121,7 +130,7 @@ func _chain(level: Dictionary) -> Array:
 			problems.append(_say(way.id, "target 通往已经走过的房间 %s，目前只能一路向前" % _starts[at][0].id))
 			break
 	for room: Dictionary in level.rooms:
-		if not played.has(room.id): notes.append(_say("房间 " + room.id, "没有出口通到这里，试玩时不会出现"))
+		if _whole and not played.has(room.id): notes.append(_say("房间 " + room.id, "没有出口通到这里，试玩时不会出现"))
 	return specs
 
 # Whether nobody can leave through the exit because there is nothing to climb.

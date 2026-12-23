@@ -28,6 +28,7 @@ var manual_paused := false
 var hud := Control.new()
 var gauges := preload("res://scripts/runtime/health_gauges.gd").new()
 var settings_menu: SettingsMenu
+var leave_name := "标题"
 var layer := 2
 var zone := 0
 var elapsed := 0
@@ -76,6 +77,8 @@ func _ready() -> void:
 	settings_menu.size = Vector2(240, 160)
 	settings_menu.bind_settings(get_node("/root/SettingsService"))
 	settings_menu.close_requested.connect(_close_settings_menu)
+	settings_menu.leave = _leave
+	settings_menu.leave_name = leave_name
 	$Interface.add_child(settings_menu)
 	hud.draw.connect(_draw_hud)
 	var view := preload("res://scripts/runtime/stage_view.gd").new()
@@ -195,10 +198,14 @@ func _enter(index: int, from_x := -1.0, keep_old := false) -> void:
 	_present()
 	queue_redraw()
 
+# Where the player ends up after the stage.
+func _leave() -> void:
+	get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
+
 func _invalid_data() -> void:
 	push_error("Repair Factory data incomplete")
 	process_mode = PROCESS_MODE_DISABLED
-	get_tree().change_scene_to_file.call_deferred("res://scenes/initial_menu.tscn")
+	_leave.call_deferred()
 
 func _retry() -> void:
 	_retrying = true
@@ -553,7 +560,7 @@ func _draw_hud() -> void:
 		var result := route.title + "通关"
 		UI.text(hud,result,Vector2(maxf(40,119-ceilf(UI.width_of(result,12)/2)),65),12,UI.ACCENT,160)
 		UI.text(hud,"用时 %02d:%02d    重试 %d" % [elapsed/3600,elapsed/60%60,retries],Vector2(64,83),9)
-		var choices := "%s 重试    %s 返回标题" % [InputPrompts.result_retry_label(),InputPrompts.result_title_label()]
+		var choices := "%s 重试    %s 返回%s" % [InputPrompts.result_retry_label(),InputPrompts.result_title_label(),leave_name]
 		UI.text(hud,choices,Vector2(minf(64,202-ceilf(UI.width_of(choices,9))),101),9)
 
 func _open_settings_menu() -> void:
@@ -572,11 +579,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if InputPrompts.is_result_retry(event):
 			get_tree().reload_current_scene()
 		elif event.is_action_pressed("pause") or event.is_action_pressed("ui_accept"):
-			get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
+			_leave()
 		return
 	if not is_instance_valid(player):
 		if event.is_action_pressed("pause"):
-			get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
+			_leave()
 		return
 	if event.is_action_pressed("pause") and not event.is_echo() and door_phase == Door2D.NONE:
 		if is_instance_valid(settings_menu) and not settings_menu.is_menu_open():

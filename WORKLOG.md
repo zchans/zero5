@@ -451,3 +451,14 @@
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　审核合并 claude/ed04-author-179798543624811。随后按 list 核对队列，主线领取 ED05，先读 tools/tiled/README.md 的“给后续工具”和 tools/level/PLAY.md 的“交给 ED05”。ED06、ED07 可由其他代号并行。
 - 整合　2026-12-23 用户授权直接合入 main，将 6beede0 压缩合并到 ef85b84，未经 Codex 审核。合并前再次核验领取仍为 VERIFIED，main 无新提交，内容与已验收的分支一致，只改交接说明。
+
+## 2026-12-23T02:30:01Z | ED05 | Claude | 已完成
+- 开始时间　2026-12-23T01:10:08Z
+- 基线　main af0a831。
+- 改动　在 Tiled 里按 F9，把地图现在的样子直接放进独立的游戏窗口试玩，不用先保存。入口跟随选区，也可以固定。R 重试当前房间，F5 从入口重来，F10 返回，选区、撤销步骤和地图文件都不变。每次试玩用自己的数据目录，逐帧记录按键、角色、镜头、守卫、敌弹和受击来源，面板按帧列出谁打中的并能定位到对象。命令行可以用一份记录里的按键重放，再逐帧对照。导出、试玩和记录用同一个数据摘要。关掉 Tiled 时游戏自己结束。游戏侧只加了受击信号、返回项的名字和去处、敌弹的发射者，以及从指定出生点开始，正常游玩不变。
+- 文件　新增 tools/level/play.py、PLAYTEST.md、tools/tiled/play.js、prototype/editor/play_stage.gd、play_stage.gd.uid、play_stage.tscn、tools/tests/test_level_play.py、test_tiled_play.py、play_keys.gd。修改 prototype/scripts/player.gd、repair_lab.gd、settings_menu.gd、level_stage.gd、classic_enemy_projectile.gd、rmz_classic_enemy.gd、runtime/level_builder.gd、tools/level/PLAY.md、tools/tiled/README.md、main.js、ROADMAP.md。
+- 验证　TILED_BIN 指向 1.12.2，python3 -B -m unittest discover -s tools/tests 200 项通过，其中新增 81 项，68 项在真编辑器里跑。编辑器脚本 37 处故意改坏全部抓住，运行器和游戏侧的改坏只漏 1 处，即去掉终止信号处理，此时游戏仍会自行退出。冒烟、基础 56 项和双包隔离检查通过。在 Xvfb 里用真实鼠标键盘验收两轮，首轮发现一次卡死和两处明显缺陷，次轮除面板遮挡外全部通过，遮挡随后已改并截图核对。独立代码审查的 12 项问题均已处理。
+- 遗留　只在 Linux 和无窗口管理器的虚拟屏幕上测过，Windows、macOS、真实桌面的窗口焦点、手柄和声音未测。Tiled 不通知撤销，撤销删除出生点后，入口列表要等下次点选对象才更新。外部图块集里没保存的改动不在草稿里。中途关掉 Tiled 时可能没有 result.json，逐帧记录仍在。错误信息仍用对象编号而不是中文名。验收中关卡面板有一次自己关闭，没能复现，也没找到原因，按 F8 可重新打开。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　审核合并 claude/ed05-play-17979882173770。随后按 list 核对队列，ED06 和 ED07 可以领取，试玩结果的格式见 tools/level/PLAYTEST.md。ED09 要等 ED08。
+- 整合　2026-12-23 用户授权直接合入 main，将 15c437c 压缩合并到 af0a831，未经 Codex 审核。合并前再次核验领取仍为 VERIFIED，main 无新提交，内容与已验收的分支一致，只改交接说明。
