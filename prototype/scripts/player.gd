@@ -6,6 +6,8 @@ signal telemetry_updated(data: Dictionary)
 signal attack_landed(label: String)
 signal respawned()
 signal died()
+# Where the damage came from, so that a playtest can name its source.
+signal hurt(amount: int, source_position: Vector2, kind: String)
 
 @export var fall_limit_y := 240.0
 var water_sources: Array[Node] = []
@@ -1082,7 +1084,7 @@ func buster_muzzle_local_position(motion_kind: String, shot_direction: int = 0) 
 	return PRIVATE_ACTOR_LOCAL_ORIGIN + Vector2(float(resolved_direction) * source_offset.x, source_offset.y)
 
 
-func take_damage(amount: int, source_position: Vector2, _kind: String = "contact") -> void:
+func take_damage(amount: int, source_position: Vector2, kind: String = "contact") -> void:
 	if amount <= 0 or interaction_locked or invulnerable_ticks > 0 or death_ticks > 0:
 		return
 	_hitstop_presses.clear()
@@ -1107,6 +1109,7 @@ func take_damage(amount: int, source_position: Vector2, _kind: String = "contact
 		away = -float(facing)
 	velocity = Vector2(away * T.HURT_KNOCKBACK_X, T.HURT_KNOCKBACK_Y)
 	hurt_ticks = T.HURT_TICKS
+	hurt.emit(amount, source_position, kind)
 	if hp <= 0:
 		kill()
 

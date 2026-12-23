@@ -8,6 +8,9 @@ const OPTION := "--level="
 # A relative path counts from the root of the repository.
 var level_path := ""
 var problems := PackedStringArray()
+# Another entrance than the one in the file.
+var start := ""
+var loaded: Builder
 # The retry after a result reloads the scene, and with it the file.
 static var _last_path := ""
 
@@ -19,10 +22,10 @@ func _open() -> bool:
 	route = null
 	if level_path:
 		var root := ProjectSettings.globalize_path("res://").path_join("..")
-		var level := Builder.open(level_path if level_path.is_absolute_path() else root.path_join(level_path).simplify_path())
-		problems = level.problems
-		route = level.route
-		for note in level.notes: print(note)
+		loaded = Builder.open(level_path if level_path.is_absolute_path() else root.path_join(level_path).simplify_path(), start)
+		problems = loaded.problems
+		route = loaded.route
+		for note in loaded.notes: print(note)
 	else:
 		problems.append("没有指定关卡文件，请在命令末尾加 -- %s文件" % OPTION)
 	if route:
@@ -56,4 +59,4 @@ func _draw_hud() -> void:
 			break
 		hud.draw_multiline_string(UI.FONT, Vector2(6, y + UI.FONT.get_ascent(9)), problems[i], HORIZONTAL_ALIGNMENT_LEFT, 228, 9, lines, UI.TEXT, flags)
 		y += height + 3
-	UI.text(hud, "%s 返回标题" % InputPrompts.label([&"pause"]), Vector2(6, 156), 9, UI.MUTED)
+	UI.text(hud, "%s 返回%s" % [InputPrompts.label([&"pause"]), leave_name], Vector2(6, 156), 9, UI.MUTED)

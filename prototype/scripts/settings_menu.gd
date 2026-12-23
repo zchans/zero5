@@ -67,6 +67,9 @@ static var _tone_cache := {}
 
 var archive_reader: ArchiveReader
 var title_context := false
+# Set by a stage: what leaving it does, and where that leads.
+var leave := Callable()
+var leave_name := "标题"
 var _page := PAGE_EQUIP
 var _confirm_action := ""
 
@@ -761,7 +764,8 @@ func _confirm_system(action: String) -> void:
 		close_menu()
 	elif action == "title":
 		get_tree().paused = false
-		get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
+		if leave.is_valid(): leave.call()
+		else: get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
 
 
 func _open_weapon_selector(slot: String) -> void:
@@ -1558,7 +1562,7 @@ func _draw_page_system() -> void:
 	var labels := [
 		"显示模式",
 		"返回" if title_context else "检查点重试",
-		"退出游戏" if title_context else "返回标题",
+		"退出游戏" if title_context else "返回" + leave_name,
 		"跳跃宽限",
 		"关闭菜单",
 	]
@@ -1591,7 +1595,7 @@ func _draw_page_system() -> void:
 					badge = "再次确认执行?"
 					badge_col = UI.GOLD
 				else:
-					badge = "安全退出" if title_context else "返回标题界面"
+					badge = "安全退出" if title_context else "返回%s界面" % leave_name
 					badge_col = UI.MUTED
 			3:
 				badge = "◀ 增强 ▶" if assist else "◀ 经典 ▶"
