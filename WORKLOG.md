@@ -504,3 +504,13 @@
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　按 list 核对队列，ED08 可以领取。文件格式和接口见 tools/level/PROPOSALS.md。
 - 整合　claude/ed07-proposals-179802257710366 的 43ddcbd 按用户授权直接压缩合入 main，基线 c0fe252，未经 Codex 审核。
+
+## 2026-12-23T12:00:48Z | ED08 | Claude | 已完成
+- 开始时间　2026-12-23T11:10:15Z
+- 基线　main b36f180。
+- 改动　在 Tiled 里比较 AI 的一到两个方案，挑着采纳。面板并列原稿和两个方案，切换时视角不动，画布上画出改动前后的位置和巡逻范围，列出每组改动、多出、减轻和消除的检查结果。取消勾选后，依赖它的组一起去掉并重新比较。采纳前按地图此刻的样子复查，先在副本上试做，再作为一步操作改进打开的地图，撤销一次全部恢复，不会自动存盘。会多出不合规则的地方、地图改过或复查时又有变化时都不能采纳。同屏检查改为每处不同的拥挤各报一条，没有出生点的房间会提示没有检查。
+- 文件　新增 tools/level/compare.py、REVIEW.md、tools/tiled/review.js、apply.js、tools/tests/test_level_compare.py、test_tiled_review.py。修改 tools/level/check.py、play.py、CHECKS.md、README.md、tools/tiled/main.js、README.md、prototype/editor/check_stage.gd、prototype/scripts/runtime/layout_checks.gd、prototype/tests/factory_layout_test.gd、ROADMAP.md。
+- 验证　TILED_BIN 指向 1.12.2，tools/tests 全部 409 项通过，其中新增 75 项。把程序改坏 45 处，补了两条测试后全部抓到。冒烟、基础 56 项和双包隔离检查通过。独立审查提出 16 条，真实 Tiled 操作提出 13 条，影响结果或会误操作的都已改，包括同一名守卫多出别的毛病没有拦住、换了标签页还能采纳到看不见的地图、按钮移位误点放弃。
+- 遗留　标记只有颜色和细线，没有名字，100% 缩放时会被 Tiled 的图钉盖住一部分。方案面板和检查面板的外壳代码相近，留给 ED09 加第三个面板时合并。没有在带窗口管理器的桌面上看过面板的默认位置。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　审核合并 claude/ed08-review-179802422629479。随后按 list 核对队列，ED09 可以领取。面板接口见 tools/level/REVIEW.md 的「给后续任务」。

@@ -70,7 +70,6 @@ zero5.push(function (z5) {
     function compare() {
         if (!review) throw new Error("先载入方案");
         start(review.plans, "正在比较……", (result, content) => {
-            const first = !last;
             last = { content, result };
             say("");
             if (!result.ok) return;
@@ -79,10 +78,13 @@ zero5.push(function (z5) {
                 if (!plan.wanted && groups.length) plan.wanted = groups.map(group => group.id);
             });
             watch(true);
-            if (first) shown = 0;
-            if (first && tiled.activeAsset === review.map) {
-                reveal();
-                view(0);
+            if (!review.seen) {
+                review.seen = true;
+                shown = 0;
+                if (tiled.activeAsset === review.map) {
+                    reveal();
+                    view(0);
+                }
             }
             redraw();
         });
@@ -117,7 +119,7 @@ zero5.push(function (z5) {
             if (!found.ok) {
                 if (result.ok && last.content === content) last.result.plans[index] = found;
                 redraw();
-                const why = found.proposal.errors.map(error => error.text)
+                const why = (result.ok ? [] : [result.text]).concat(found.proposal.errors.map(error => error.text))
                     .concat((found.new || []).filter(finding => finding.level === "fail").map(finding => "多出 " + finding.title));
                 return say("没有采纳，地图没有改动。" + (why.join("；") || found.text));
             }

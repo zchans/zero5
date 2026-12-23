@@ -127,6 +127,13 @@ def told(result):
     return "\n".join(lines)
 
 
+def leave(*_):
+    """Not without the games, which other threads wait for."""
+    for game in list(play.running):
+        game.kill()
+    sys.exit(1)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="比较原稿和一到两个方案，只在副本上试，不改地图")
     parser.add_argument("map", metavar="MAP", help="地图文件，可以是草稿的副本，- 表示从标准输入读取")
@@ -138,7 +145,7 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true", help="输出机器可读的结果")
     validate.use_utf8()
     args = parser.parse_args(argv)
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    signal.signal(signal.SIGTERM, leave)
     base, source = play.origin(parser, args)
     with tempfile.TemporaryDirectory(prefix="zero5-compare-") as temporary:
         folder = args.output or Path(temporary)
@@ -147,7 +154,9 @@ def main(argv=None):
             request = read_request(args.request)
             result = compare(context.read_map(args.map, base), request, source, folder.resolve(), args.tied)
         except validate.MapError as error:
-            result = {"ok": False, "text": "没有比较，%d 处错误" % len(error.errors), "errors": error.errors}
+            lost = all(item["code"] in ("unknown-object", "unknown-room") for item in error.errors)  # by the selection
+            result = {"ok": False, "errors": error.errors, "text": "没有比较，" + (
+                "选区里的内容已经不在地图里。撤销回去，或按现在的地图重新提" if lost else "%d 处错误" % len(error.errors))}
             play.tell_errors(result["errors"])
         except OSError as error:
             parser.error("写不了 %s：%s" % (folder, error.strerror))
