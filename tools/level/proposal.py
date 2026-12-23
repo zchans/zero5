@@ -21,7 +21,6 @@ import play  # noqa: E402
 import validate  # noqa: E402
 
 VERSION = 1
-GROUPS = 10  # the most in a proposal
 UNITS = {"tick": "帧"}
 
 
@@ -32,13 +31,13 @@ def _operation(node, pointer, problems, **where):
         problems.add("malformed", "每一步应为带 op 的 JSON 对象", pointer, **where)
         return False
     if not isinstance(name, str) or name not in context.OPERATIONS:
-        problems.add("unknown-operation", "不认识的操作 %s，可选 %s" % (json.dumps(name, ensure_ascii=False)[:60], "、".join(context.OPERATIONS)),
+        problems.add("unknown-operation", "不认识的操作 %s，可选 %s" % (context.shown(name), "、".join(context.OPERATIONS)),
                      pointer + "/op", **where)
         return False
     needed, optional = context.OPERATIONS[name]
     point = name != "set"
     checks = {"op": context.anything, "id": context.full_id, "kind": context.text(60), "field": context.text(60), "at": context.numbers(2),
-              "name": context.text(40), "before": context.numbers(2) if point else context.anything,
+              "name": lambda value: "" if value == "" else context.text(context.NAME)(value), "before": context.numbers(2) if point else context.anything,
               "after": context.numbers(2) if point else context.anything,
               "properties": lambda value: "" if isinstance(value, dict) else "应为 JSON 对象"}
     return context.shape(node, {key: checks[key] for key in needed | {"op"}}, {key: checks[key] for key in optional}, pointer, problems, **where)
@@ -54,8 +53,8 @@ def read_groups(proposal, scope):
         "schema_version": context.anything, "base_revision": context.text(100), "selection_id": context.own_id, "groups": some,
     }, {}, "", problems)
     groups = proposal["groups"] if fine else []
-    if len(groups) > GROUPS:
-        problems.add("too-many", "提案有 %d 组，最多 %d 组" % (len(groups), GROUPS), "/groups")
+    if len(groups) > context.GROUPS:
+        problems.add("too-many", "提案有 %d 组，最多 %d 组" % (len(groups), context.GROUPS), "/groups")
     steps = sum(len(group["ops"]) for group in groups if isinstance(group, dict) and isinstance(group.get("ops"), list))
     if steps > scope.limit:
         problems.add("too-many", "提案共 %d 步，这次最多 %d 步" % (steps, scope.limit), "/groups")
@@ -64,14 +63,14 @@ def read_groups(proposal, scope):
     for index, group in enumerate(groups):
         pointer = "/groups/%d" % index
         name = group["id"] if isinstance(group, dict) and not context.own_id(group.get("id")) else None
-        if context.shape(group, {"id": context.own_id, "reason": context.text(200), "ops": some},
-                         {"needs": context.entries(context.own_id, GROUPS)}, pointer, problems, group=name):
+        if context.shape(group, {"id": context.own_id, "reason": context.text(context.REASON), "ops": some},
+                         {"needs": context.entries(context.own_id, context.GROUPS)}, pointer, problems, group=name):
             for number, node in enumerate(group["ops"]):
                 _operation(node, "%s/ops/%d" % (pointer, number), problems, group=name, step=number + 1)
             for other in group.get("needs", []):
                 if other not in names:
                     problems.add("unknown-group", "依赖的组 %s 不在它前面" % other, pointer + "/needs", group=name)
-        if name in names:
+        if name and name in names:
             problems.add("duplicate-id", "两组都叫 %s" % name, pointer + "/id", group=name)
         names.append(name)
     problems.stop()
@@ -109,7 +108,7 @@ def _conflicts(groups, scope, problems):
 
 
 def _shown(value):
-    return context.spot(value) if isinstance(value, list) and len(value) == 2 else json.dumps(value, ensure_ascii=False)[:60]
+    return context.spot(value) if isinstance(value, list) and not context.numbers(2)(value) else context.shown(value)
 
 
 class Trial:
@@ -123,12 +122,15 @@ class Trial:
         self.touched = {}  # full id -> {field, or "" for all of it: group}
         # Found before anything is moved: pointers count from the start of a list.
         self.nodes = {}
+        given = self.data.get("nextobjectid")
+        self.number = max([given if type(given) is int else 1] + [at["tiled_id"] + 1 for at in self.draft.level.objects.values()])
         for name in self.draft.objects:
             way = context.walk(self.data, self.draft.level.objects[name]["pointer"])
             self.nodes[name] = way[-1], way[-2]
 
     def take(self, group, pointer):
         for number, operation in enumerate(group["ops"]):
+            operation = {key: list(map(int, value)) if not context.numbers(2)(value) else value for key, value in operation.items()}
             self.where = {"group": group["id"], "step": number + 1, "object": operation["id"]}
             self.pointer = "%s/ops/%d" % (pointer, number)
             if self.claim(operation, group["id"]):
@@ -164,12 +166,17 @@ class Trial:
             return None
         return item
 
+    def measure(self, kind, field, *values):
+        """The values of a property with their unit."""
+        unit = self.draft.registry["kinds"][kind]["properties"][field].get("unit", "")
+        return " → ".join(map(_shown, values)) + " " * bool(unit) + UNITS.get(unit, unit)
+
     def change(self, operation, item, field, before, after, words):
         name = item["name"] or self.draft.registry["kinds"][item["kind"]]["label"]
         self.changes.append({
             "group": self.where["group"], "op": operation["op"], "id": item["id"], "kind": item["kind"], "name": name,
             "tiled_id": self.draft.level.objects.get(item["id"], {}).get("tiled_id"), "field": field, "before": before, "after": after,
-            "text": "%s（%s）%s" % (name, item["id"], words)})
+            "text": words if operation["op"] == "add" else "%s（%s）%s" % (name, item["id"], words)})
 
     def _move(self, operation):
         item = self.existing(operation)
@@ -203,11 +210,9 @@ class Trial:
         value = self.value(item["kind"], field, operation["after"]) if item else None
         if value is None:
             return
-        spec = self.draft.registry["kinds"][item["kind"]]["properties"][field]
         self.write(self.nodes[item["id"]][0], item["kind"], field, value)
         before, item["properties"][field] = item["properties"][field], value
-        unit = UNITS.get(spec.get("unit"), spec.get("unit", ""))
-        self.change(operation, item, field, before, value, "%s %s → %s%s" % (spec["label"], _shown(before), _shown(value), " " + unit if unit else ""))
+        self.change(operation, item, field, before, value, "%s %s" % (self.scope.label(item["kind"], field), self.measure(item["kind"], field, before, value)))
 
     def _add(self, operation):
         kind, own = operation["kind"], operation["id"].split(".")
@@ -221,7 +226,7 @@ class Trial:
         if not self.scope.holds(operation["at"]):
             return self.refuse("outside-area", "位置 %s 不在允许区域 %s 里" % (context.spot(operation["at"]), self.scope.area))
         registry = self.draft.registry["kinds"][kind]
-        node = {"height": 0, "id": self.data["nextobjectid"], "name": operation.get("name", registry["label"]), "opacity": 1, "point": True,
+        node = {"height": 0, "id": self.number, "name": operation.get("name", registry["label"]), "opacity": 1, "point": True,
                 "properties": [{"name": "id", "type": "string", "value": own[1]}], "rotation": 0, "type": kind, "visible": True, "width": 0,
                 "x": operation["at"][0], "y": operation["at"][1]}
         properties = {name: spec["default"] for name, spec in registry["properties"].items() if "default" in spec}
@@ -235,10 +240,15 @@ class Trial:
             self.write(node, kind, field, properties[field])
         layer = context.walk(self.data, self.draft.layer(self.scope.room["id"], registry["layer"]))[-1]
         layer["objects"].append(node)
-        self.data["nextobjectid"] += 1
+        self.number += 1
+        self.data["nextobjectid"] = self.number
         item = {"id": operation["id"], "kind": kind, "name": node["name"], "at": operation["at"], "properties": dict(sorted(properties.items()))}
         self.items[item["id"]] = item
-        self.change(operation, item, None, None, {key: item[key] for key in ("name", "at", "properties")}, "新增在 %s" % context.spot(item["at"]))
+        special = ["%s %s" % (registry["properties"][field]["label"], self.measure(kind, field, value))
+                   for field, value in item["properties"].items() if not _same(value, registry["properties"][field].get("default"))]
+        # The name was chosen by the AI and could read like another object, so it comes last.
+        self.change(operation, item, None, None, {key: item[key] for key in ("name", "at", "properties")}, "，".join(
+            ["新增%s %s 在 %s" % (registry["label"], item["id"], context.spot(item["at"]))] + special + ["名为「%s」" % item["name"]] * bool(item["name"])))
 
     def _remove(self, operation):
         item = self.existing(operation)
@@ -258,7 +268,10 @@ class Trial:
                 continue
             start, end = self.scope.reach(item)
             old = self.draft.objects.get(item["id"])
-            if (start < left or end > left + width) and (old is None or self.scope.reach(old) != (start, end)):
+            if left <= start and end <= left + width:
+                continue
+            first, last = self.scope.reach(old) if old else (0, 0)
+            if not old or old["at"] != item["at"] or start < first or end > last:  # one that was too wide may shrink
                 self.problems.add("outside-area", "巡逻从 x=%s 到 %s，超出允许区域 %s" % (start, end, self.scope.area), "",
                                   group=change["group"], object=item["id"])
         if self.problems:
@@ -330,10 +343,11 @@ def check(draft, selection, proposal, wanted=None):
         needs[group["id"]] = set(direct).union(*(needs[name] for name in direct))
         trial, level = attempt(needs[group["id"]] | {group["id"]})
         own = [error for error in trial.problems if error.get("group", group["id"]) == group["id"]]
-        if not own and level is None:
-            own = [{"code": "needs", "message": "它依赖的组不能用", "pointer": "", "group": group["id"]}]
+        broken = [other["id"] for other in result["groups"] if other["id"] in needs[group["id"]] and not other["ok"]]
+        if broken and not own:
+            own = [{"code": "needs", "message": "它依赖的组 %s 不能用" % "、".join(broken), "pointer": "", "group": group["id"]}]
         result["groups"].append({
-            "id": group["id"], "reason": group["reason"], "needs": sorted(needs[group["id"]]), "chosen": group["id"] in wanted, "ok": level is not None,
+            "id": group["id"], "reason": group["reason"], "needs": sorted(needs[group["id"]]), "chosen": group["id"] in wanted, "ok": level is not None and not broken,
             "changes": [change for change in trial.changes if change["group"] == group["id"]], "in_view": trial.in_view(), "errors": own})
     errors = context.Problems()
     for name in wanted:
@@ -354,13 +368,15 @@ def candidate_text(data, base, out):
     """The map as a file in another folder, with the tilesets where they were."""
     data = copy.deepcopy(data)
     for entry in data["tilesets"]:
-        if "source" in entry:
-            path = (Path(base) / entry["source"]).resolve()
-            try:
-                entry["source"] = Path(os.path.relpath(path, Path(out).resolve().parent)).as_posix()
-            except ValueError:  # on another drive
-                entry["source"] = path.as_posix()
-    return json.dumps(data, ensure_ascii=False, indent=1) + "\n"
+        key = "source" if "source" in entry else "image"  # one that is part of the map only has the picture outside
+        path = (Path(base) / entry[key]).resolve()
+        try:
+            entry[key] = Path(os.path.relpath(path, Path(out).resolve().parent)).as_posix()
+        except ValueError:  # on another drive
+            entry[key] = path.as_posix()
+    found = json.dumps(data, ensure_ascii=False, indent=1) + "\n"
+    # Tiled itself can hold text that is no valid Unicode, such as the name of a file.
+    return found if found == validate.utf8_safe(found) else json.dumps(data, indent=1) + "\n"
 
 
 def tell(result):

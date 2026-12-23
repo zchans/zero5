@@ -32,7 +32,9 @@ OPERATIONS = {
 }
 OPERATION_NAMES = {"move": "移动", "set": "改属性", "add": "新增", "remove": "删除"}
 LIMIT, MOST = 20, 50  # operations in a proposal: by default, and what a selection can allow
-FILE_LIMIT = 256 * 1024  # bytes of a selection or a proposal
+GROUPS = 10      # in a proposal
+REASON, NAME = 200, 40       # letters of the reason of a group, and of the name of a new object
+FILE_LIMIT = 256 * 1024      # bytes of a selection or a proposal
 
 
 class Problems(list):
@@ -48,14 +50,21 @@ class Problems(list):
 # --- reading JSON that somebody else wrote --------------------------------------------
 # Each check gives the reason why a value cannot be used, or an empty string.
 
+def shown(value):
+    """A value of somebody else for a message: short, and without anything that a terminal obeys."""
+    whole = json.dumps(value, ensure_ascii=False)
+    return "".join(c if c.isprintable() else "\\u%04x" % ord(c) for c in whole[:60]) + "…" * (len(whole) > 60)
+
+
 def text(most, lines=False):
     def check(value):
         if not isinstance(value, str):
             return "应为文本"
         if len(value) > most:
             return "最多 %d 个字" % most
-        # Format characters can reverse or hide what a person reads.
-        if any(unicodedata.category(c) in ("Cc", "Cf", "Cs", "Zl", "Zp") for c in value if not (lines and c == "\n")):
+        # Format characters can reverse or hide what a person reads. One of them joins emojis.
+        fine = "\u200d\r\n\t" if lines else "\u200d"
+        if any(unicodedata.category(c) in ("Cc", "Cf", "Cs", "Zl", "Zp") for c in value if c not in fine):
             return "不能含控制字符" if lines else "只能是一行文字，不能含控制字符"
         return "" if value.strip() else "不能为空"
     return check
@@ -72,7 +81,8 @@ def full_id(value):
 
 def numbers(count):
     def check(value):
-        fine = isinstance(value, list) and len(value) == count and all(type(n) is int and abs(n) <= catalog.LIMIT for n in value)
+        fine = isinstance(value, list) and len(value) == count and all(
+            type(n) in catalog.NUMBER and abs(n) <= catalog.LIMIT and n == int(n) for n in value)
         return "" if fine else "应为 %d 个整数" % count
     return check
 
@@ -98,7 +108,7 @@ def shape(node, needed, optional, pointer, problems, **where):
     before = len(problems)
     for name in node:
         if name not in needed and name not in optional:
-            problems.add("unknown-field", "不认识的字段 %s" % json.dumps(name, ensure_ascii=False)[:60], pointer, **where)
+            problems.add("unknown-field", "不认识的字段 %s" % shown(name), pointer, **where)
     for name, check in {**needed, **optional}.items():
         if name not in node:
             if name in needed:
@@ -194,7 +204,7 @@ class Scope:
             version(selection, "选区", problems)
         shape(selection, {"schema_version": anything, "selection_id": own_id, "room": own_id}, {
             "objects": entries(full_id, 200), "area": numbers(4), "goal": text(2000, lines=True),
-            "operations": entries(lambda name: "" if name in OPERATIONS else "可选 " + "、".join(OPERATIONS), len(OPERATIONS), 1),
+            "operations": entries(lambda name: "" if isinstance(name, str) and name in OPERATIONS else "可选 " + "、".join(OPERATIONS), len(OPERATIONS), 1),
             "fields": entries(text(60), 50), "locked": entries(text(200), 200),
             "limit": lambda value: "" if type(value) is int and 1 <= value <= MOST else "应为 1 到 %d 的整数" % MOST,
         }, "", problems)
@@ -256,7 +266,7 @@ class Scope:
     def field_refusal(self, kind, field):
         spec = self.draft.registry["kinds"][kind]["properties"].get(field)
         if spec is None:
-            return "unknown-property", "%s没有属性 %s" % (self.draft.registry["kinds"][kind]["label"], field)
+            return "unknown-property", "%s没有属性 %s" % (self.draft.registry["kinds"][kind]["label"], shown(field))
         if spec["edit"] != "any":
             return "not-allowed", "%s只能由人修改" % spec["label"]
         if not self.editable(field):
@@ -336,10 +346,12 @@ RULES = [
     "守卫在脚点左右各走一个巡逻半径，整段都要有地面，身体宽 18、高 30 px，不能碰到地形。",
     "玩家从进房间的那一边过来，在离守卫 56 到 96 px 的地方站着和跑着都要能打到，子弹要和守卫重叠至少 4 px。",
     "一屏里最多 2 名守卫。",
+    "area 是 [左, 上, 宽, 高]。改动前后的位置和改动后的整段巡逻都要在里面。",
+    "每组单独成立，人会只选其中几组。必须一起用的改动放进同一组。确实要依赖前面的组时写 \"needs\": [\"那组的 id\"]。",
 ]
 
 
-def _property(spec, registry):
+def _property(spec):
     return {key: spec[key] for key in ("label", "type", "unit", "min", "max", "step", "values", "default") if key in spec}
 
 
@@ -361,13 +373,26 @@ def _findings(result, scope, problems):
         problems.add("other-level", "检查结果不是这份地图的，请重新检查")
         problems.stop()
     found = []
-    for finding in result["findings"]:
-        if finding["room"] != scope.room["id"]:
-            continue
-        record = (finding.get("played") or {}).get("record")
-        name = Path(record).parent.name if record else None
-        found.append({key: finding[key] for key in ("rule", "level", "objects", "at", "title") if key in finding})
-        found[-1]["lines"] = [line.replace("试玩 %s " % name, "试玩") if name else line for line in finding["lines"]]
+    try:
+        for finding in result["findings"]:
+            if finding["room"] != scope.room["id"]:
+                continue
+            record = (finding.get("played") or {}).get("record")
+            name = Path(record).parent.name if record else None
+            found.append({key: finding[key] for key in ("rule", "level", "objects", "at", "title") if key in finding})
+            found[-1]["lines"] = [line.replace("试玩 %s " % name, "试玩") if name else line for line in finding["lines"]]
+    except (AttributeError, KeyError, TypeError):
+        problems.add("malformed", "检查结果不是 check.py --json 写的")
+        problems.stop()
+    return found
+
+
+def _described(item, registry):
+    """An object without the names of other rooms."""
+    found = {key: item[key] for key in ("id", "kind", "name", "at", "size") if key in item}
+    specs, room = registry["kinds"][item["kind"]]["properties"], item["id"].split(".")[0]
+    found["properties"] = {name: "其他房间" if "ref" in specs[name] and value and value.split(".")[0] != room else value
+                           for name, value in item["properties"].items()}
     return found
 
 
@@ -379,23 +404,23 @@ def build(draft, selection, checked=None):
     around = [left, top, min(width, scope.area[0] + scope.area[2] + VIEW[0]) - left, min(height, scope.area[1] + scope.area[3] + VIEW[1]) - top]
     chosen, nearby = [], []
     for item in scope.room["objects"]:
-        shown = {key: item[key] for key in ("id", "kind", "name", "at", "size", "properties") if key in item}
+        described = _described(item, draft.registry)
         if item["id"] not in scope.objects:
             if _overlaps(around, item):
-                nearby.append(shown)
+                nearby.append(described)
             continue
         ways = [("move", None), ("remove", None)] + [("set", name) for name in item["properties"]]
         refused = {way: scope.refusal(way[0], item["id"], way[1]) for way in ways}
-        shown["allowed"] = [" ".join(filter(None, way)) for way in ways if not refused[way]]
-        shown["refused"] = {" ".join(filter(None, way)): reason[1] for way, reason in refused.items() if reason}
-        chosen.append(shown)
+        described["allowed"] = [" ".join(filter(None, way)) for way in ways if not refused[way]]
+        described["refused"] = {" ".join(filter(None, way)): reason[1] for way, reason in refused.items() if reason}
+        chosen.append(described)
     kinds = {}
     for name in sorted({item["kind"] for item in chosen} | {name for name in draft.registry["kinds"] if not scope.add_refusal(name)}):
         if scope.kind_refusal(name):
             continue
         spec = draft.registry["kinds"][name]
         kinds[name] = {"label": spec["label"], "add": not scope.add_refusal(name), "properties": {
-            key: _property(value, draft.registry) for key, value in spec["properties"].items() if not scope.field_refusal(name, key)}}
+            key: _property(value) for key, value in spec["properties"].items() if not scope.field_refusal(name, key)}}
     return {
         "format": FORMAT, "schema_version": VERSION, "selection_id": selection["selection_id"], "base_revision": scope.revision(),
         "goal": selection.get("goal", ""),
@@ -407,7 +432,7 @@ def build(draft, selection, checked=None):
         "rules": RULES,
         "findings": _findings(checked, scope, problems) if checked is not None else [],
         "answer": {
-            "limit": scope.limit,
+            "limits": {"ops": scope.limit, "groups": GROUPS, "needs": "可省略", "reason": "一行，最多 %d 个字" % REASON, "name": "一行，最多 %d 个字" % NAME},
             "operations": {name: [*sorted(needed), *("%s（可省略）" % field for field in sorted(optional))]
                            for name, (needed, optional) in OPERATIONS.items() if name in scope.operations},
             "example": {"schema_version": VERSION, "base_revision": "照抄上面的 base_revision", "selection_id": selection["selection_id"],
@@ -432,10 +457,10 @@ def shares(context):
 
 def save(path, content):
     """Writes a new file. Nothing that is already there is replaced. Raises validate.MapError."""
-    problems = Problems()
+    problems, raw = Problems(), content.encode("utf-8")
     try:
-        with open(path, "x", encoding="utf-8", newline="\n") as file:
-            file.write(content)
+        with open(path, "xb") as file:
+            file.write(raw)
     except FileExistsError:
         problems.add("unwritable", "%s 已经存在，没有覆盖它，请换个输出位置" % path)
     except OSError as error:
@@ -456,8 +481,8 @@ def arguments(description):
     parser.add_argument("--base", type=Path, help="图块集路径相对的目录，默认是地图所在目录")
     parser.add_argument("--name", help="结果里写的来源名，默认是地图的位置")
     parser.add_argument("--selection", type=Path, required=True, metavar="FILE", help="选区文件，由人或编辑器写")
+    parser.add_argument("--tied", action="store_true", help="先回答一行，供编辑器使用")
     parser.add_argument("--json", action="store_true", help="输出机器可读的结果")
-    parser.set_defaults(tied=False)
     validate.use_utf8()
     return parser
 
