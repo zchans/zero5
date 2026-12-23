@@ -43,10 +43,12 @@ zero5.push(function (z5) {
         return true;
     }
 
-    // One undo step made from the panel, which then need not be built again.
+    // One undo step made from the panel. That is built again, and the keyboard focus lost,
+    // only if there are other problems to show.
     function record(map, text, change) {
         map.macro(text, change);
         view.seen = signature(map);
+        if (problems(map).join() !== view.problems) refresh();
     }
 
     // --- positions ---------------------------------------------------------------
@@ -380,11 +382,14 @@ zero5.push(function (z5) {
         const last = [room.property("width") / CELL - 1, room.property("height") / CELL - 1];
         const at = (x, y) => inside(x, y) ? chosen : layer.tileAt(x, y);
         const greybox = tile => !!tile && tile.tileset.name === "greybox" && SURFACES.includes(tile.className);
-        const solid = (x, y) => x < 0 || y < 0 || x > last[0] || y > last[1] || greybox(at(x, y));
+        const solid = tileAt => (x, y) => x < 0 || y < 0 || x > last[0] || y > last[1] || greybox(tileAt(x, y));
+        const before = solid((x, y) => layer.tileAt(x, y)), after = solid(at);
         const changes = [];
         for (let y = Math.max(0, row - 1); y <= Math.min(last[1], row + rows); y++)
             for (let x = Math.max(0, column - 1); x <= Math.min(last[0], column + columns); x++) {
-                const tile = greybox(at(x, y)) ? at(x, y).tileset.tile(edged(solid, x, y)) : at(x, y);
+                // Around the rectangle only what got another edge changes.
+                if (!inside(x, y) && edged(before, x, y) === edged(after, x, y)) continue;
+                const tile = greybox(at(x, y)) ? at(x, y).tileset.tile(edged(after, x, y)) : at(x, y);
                 if (tile !== layer.tileAt(x, y)) changes.push([x, y, tile]);
             }
         if (changes.length) map.macro(terrain ? "画地形" : "擦地形", () => {
@@ -397,14 +402,14 @@ zero5.push(function (z5) {
 
     // --- drawing on the canvas -------------------------------------------------------
 
-    const view = { seen: "", shown: "", keep: null };
+    const view = { seen: "", problems: "", shown: "", keep: null };
 
     // A script cannot draw on the canvas, but the preview of a tool can hold a tile of any
     // size. So the overlay is one picture, used as the only tile of a tileset. Tiled shows it
     // while the tool is active, the mouse is over the map and a tile layer is current.
     function draw(map, room, ghost) {
         if (!z5.layer(room, "terrain")) {
-            tool.preview = null;
+            tool.preview = new TileMap();
             view.shown = "";
             return;
         }
@@ -768,6 +773,7 @@ zero5.push(function (z5) {
         panel.newRowMode = Dialog.ManualRows;
         roomSection(map, room);
         const wrong = problems(map);
+        view.problems = wrong.join();
         if (wrong.length) {
             panel.addSeparator("还不能导出");
             wrong.slice(0, 4).forEach(line);

@@ -115,7 +115,7 @@ var zero5 = zero5 || [];
     // Positions are those of the format: whole px from the top left of the room.
     // A room group without a size is no room yet; `unsized` finds those.
     const roomGroup = layer => !!layer && layer.isGroupLayer && layer.className === "room";
-    const sized = layer => layer.property("width") > 0 && layer.property("height") > 0;
+    const sized = layer => ["width", "height"].every(key => typeof layer.property(key) === "number" && layer.property(key) > 0);
     z5.rooms = map => map.layers.filter(layer => roomGroup(layer) && sized(layer));
     z5.unsized = map => map.layers.filter(layer => roomGroup(layer) && !sized(layer));
     z5.layer = (room, name) => room.layers.find(layer => layer.className === name) || null;

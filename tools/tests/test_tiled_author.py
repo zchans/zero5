@@ -47,7 +47,7 @@ tiled.activeAssetChanged.connect(function () {
     started = true;
     try { var f = new TextFile(%(script)s, TextFile.ReadOnly); var s = f.readAll(); f.close(); (0, eval)(s); }
     catch (e) { OUT("driver", e + " " + e.stack); }
-    var turns = 12;  // for what the script left for later
+    var turns = 50;  // for what the script left for later
     (function next() { if (turns--) Qt.callLater(next); else OUT("done", 1); })();
 });
 """
@@ -129,7 +129,9 @@ function still(m, fn) {
     fn();
     return content(m) === before && m.modified === was;
 }
-function run(name, fn) { try { OUT(name, fn()); } catch (e) { OUT(name, { error: e + " " + e.stack }); } }
+function run(name, fn) {
+    try { const value = fn(); if (name) OUT(name, value); } catch (e) { OUT(name || "driver", { error: e + " " + e.stack }); }
+}
 // The dialogs are real ones, so that their signals and lifetimes are too; this only
 // remembers the widgets by label. The editor builds the panel again after the script.
 var widgets = {}, dialogs = [];
@@ -155,14 +157,24 @@ Dialog = function (title) {
 for (const mode of ["ManualRows", "SameWidgetRows"]) Dialog[mode] = RealDialog[mode];
 const type = (label, text) => { widgets[label].text = text; widgets[label].editingFinished(); };
 const pick = (label, index) => { widgets[label].currentIndex = index; };
-const later = (name, fn) => Qt.callLater(() => run(name, fn));
+// The panel is built again, and a closed dialog deleted, only when no script is running.
+// So each of these is a turn of its own; one without a name only prepares the next.
+const waiting = [];
+function later(name, fn) {
+    if (waiting.push([name, fn]) === 1) Qt.callLater(turn);
+}
+function turn() {
+    run(...waiting[0]);
+    waiting.shift();
+    if (waiting.length) Qt.callLater(turn);
+}
 """
 
 # The lab: 480 x 160 at canvas 96, 64. Floor on row 9 except columns 20-24; a floor one cell thick at
 # y 80 over columns 10-14; a block from y 96 over columns 26-29; a pad at y 112 over x 32-80.
 SCENARIOS = r"""
 a.show(tiled.activeAsset);
-var LAB;
+var LAB, firstView;
 const lab = () => { const m = open(LAB); return [m, z.rooms(m)[0]]; };
 // Drags from the middle of one cell to that of another.
 const drag = (m, mode, from, to) => {
@@ -185,6 +197,7 @@ const cells = (room, columns, rows) => {
 run("new_level", () => {
     const spec = level => ({ level: level, title: "", id: "room-1", name: "L", width: 480, height: 160 });
     const m = a.newLevel(spec("lab")), room = z.rooms(m)[0];
+    firstView = tiled.mapEditor.currentMapView;
     const out = { active: tiled.activeAsset.fileName === z.path("levels/lab.tmj"), clean: !m.modified,
         layers: room.layers.map(l => l.className), size: [room.property("width"), room.property("height")] };
     drag(m, SOLID, [0, 9], [19, 9]); drag(m, SOLID, [29, 9], [25, 9]);
@@ -195,6 +208,7 @@ run("new_level", () => {
     tiled.trigger("Save");
     LAB = read(z.path("levels/lab.tmj"));
     const demoText = read(z.path("levels/demo.tmj"));
+    out.shared = m.tilesets[0] === z.rooms(demo())[0].map.tilesets[0];
     out.refused = ["demo", "lab", "../up", "Bad"].filter(level => {
         try { a.newLevel(spec(level)); return false; } catch (e) { return true; } }).length;
     out.kept = read(z.path("levels/demo.tmj")) === demoText && read(z.path("levels/lab.tmj")) === LAB
@@ -204,12 +218,21 @@ run("new_level", () => {
 run("terrain", () => {
     const [m, room] = lab(), out = {};
     out.block = [step(m, () => drag(m, SOLID, [2, 1], [5, 3])), cells(room, [1, 6], [0, 4])];
+    out.told = a.message();
     out.hole = [step(m, () => drag(m, CLEAR, [3, 1], [3, 2])), cells(room, [1, 6], [0, 4])];
     out.same = still(m, () => drag(m, CLEAR, [16, 1], [18, 3]));
+    const edit = z.layer(room, "terrain").edit();
+    edit.setTile(6, 9, m.tilesets[0].tile(5)); edit.apply();  // chosen by hand, and not to be changed
+    drag(m, SOLID, [5, 8], [5, 8]);
+    out.beside = cells(room, [4, 6], [8, 9]);
     out.edge = [step(m, () => drag(m, SOLID, [0, 0], [-4, -4])), cells(room, [0, 1], [0, 1])];
     a.setMode(SOLID);
     a.tool.mousePressed(2, 96 + 8, 64 + 8, 0);
-    out.ended = a.mode();
+    out.ended = [a.mode()];
+    a.setMode(SOLID);
+    demo();
+    out.ended.push(a.mode());
+    tiled.activeAsset = m;
     z.layer(room, "terrain").locked = true;
     out.locked = still(m, () => drag(m, SOLID, [16, 1], [18, 3])) && a.message().includes("「地形」已锁定");
     a.setMode("");
@@ -403,7 +426,10 @@ run("between_pixels", () => {
     const m = demo(), room = z.rooms(m)[0], g = add(m, room, "guard", "g", 361.33, 71.67);
     add(m, room, "guard", "out", 480, 40);
     const told = a.problems(m).map(text => [text.includes("不是整数"), text.includes("在房间外")]);
-    return { told: told, one: step(m, () => a.repair(m)), at: at(g), left: a.problems(m).length };
+    z.layer(room, "objects").locked = true;
+    const locked = still(m, () => a.repair(m)) && a.message().includes("锁定");
+    z.layer(room, "objects").locked = false;
+    return { told: told, locked: locked, one: step(m, () => a.repair(m)), at: at(g), left: a.problems(m).length };
 });
 run("copied_layer", () => {
     const m = demo(), room = z.rooms(m)[0], out = {};
@@ -448,12 +474,21 @@ run("room_form", () => {
 });
 run("room_without_size", () => {
     const [m, room] = lab(), raw = new GroupLayer("raw");
-    raw.className = "room";
+    raw.className = "room"; raw.setProperty("width", "480"); raw.setProperty("height", "160");  // text
     m.macro("raw", () => m.addLayer(raw));
     m.currentLayer = raw;
     a.tool.activated.call({ map: m });
     a.addRoom(m, newRoom("b"));
     return { rooms: z.rooms(m).map(r => r.offset.x), told: a.problems(m).filter(text => text.includes("raw")).length };
+});
+run("room_without_terrain", () => {
+    const [m, room] = lab();
+    m.macro("cut", () => room.removeLayer(z.layer(room, "terrain")));
+    a.setMode("guard");
+    a.tool.mouseMoved(96 + 100, 64 + 100, 0); a.tool.mousePressed(1, 96 + 100, 64 + 100, 0); a.tool.mouseReleased();
+    const guard = at(obj(m, "room-1.guard-1"));
+    a.setMode(SOLID);
+    return { guard: guard, paint: still(m, () => drag(m, SOLID, [1, 1], [2, 2])) };
 });
 run("wall", () => {
     const [m, room] = lab(), g = add(m, room, "guard", "g", 0, 144);
@@ -502,7 +537,6 @@ run("foreign_map", () => {
     try { a.addRoom(plain, newRoom("b")); } catch (e) { refused = true; }
     return { refused: refused, still: still(plain, () => a.show(plain)) };
 });
-// Each of these waits for the panel that the one before it changed.
 var last;
 later("panel_lock", () => {
     last = demo();
@@ -526,22 +560,28 @@ later("panel_buttons", () => {
     widgets["脚点自动落地"].checked = false; out.ground = a.settings.ground; widgets["脚点自动落地"].checked = true;
     widgets["保存"].click(); out.saved = !m.modified;
     widgets["守卫"].click(); out.mode = a.mode(); a.setMode("");
+    out.view = Math.round(firstView.scale * 10);
+    room.locked = true; tiled.trigger("Save");
+    out.rename = still(m, () => type("房间名", "X"));
+    room.locked = false;
+    m.macro("lost", () => obj(m, "intro.exit").setProperty("target", "intro.gone"));
+    select(m, "intro.exit"); a.show(m);
     return out;
 });
-// Tiled deletes a closed dialog only when no script is running, so each step is a turn of its own.
+const problem = "intro.exit 指向的 intro.gone 不存在";
+later("", () => { last.shown = [problem in widgets]; pick("通往", 0); });
+later("", () => { last.shown.push(problem in widgets); tiled.trigger("Save"); widgets["横坐标"].value = 100; last.undo(); });
+later("panel_problems", () => ({ shown: last.shown, undone: widgets["横坐标"].value }));
 const opened = [];
-const steps = [
-    () => { select(last, "intro.guard-b"); a.show(last); opened.push(widgets["显示名"].text); },
-    ...["Zero5NewLevel", "Zero5NewRoom", "Zero5NewLevel"].map(
-        action => () => { tiled.trigger(action); opened.push(Object.keys(widgets).includes("关卡编号")); }),
-    () => { a.show(last); opened.push(widgets["显示名"].text); }];
-function next() {
-    const step = steps.shift();
-    if (!step) return OUT("reopened", opened);
-    for (const dialog of dialogs.splice(0)) if (dialog.close) dialog.close();
-    Qt.callLater(() => { run("reopen", step); next(); });
-}
-later("reopening", next);
+const again = open => {
+    later("", () => { for (const dialog of dialogs.splice(0)) if (dialog.close) dialog.close(); });
+    later("", open);
+};
+again(() => { select(last, "intro.guard-b"); a.show(last); opened.push(widgets["显示名"].text); });
+for (const action of ["Zero5NewLevel", "Zero5NewRoom", "Zero5NewLevel"])
+    again(() => { tiled.trigger(action); opened.push("关卡编号" in widgets); });
+again(() => { a.show(last); opened.push(widgets["显示名"].text); });
+later("reopened", () => opened);
 """
 
 
@@ -588,11 +628,12 @@ class Authoring(InTiled, unittest.TestCase):
         self.assertEqual(self.record("terrain"), {
             "block": [True, ["......", ".0112.", ".4556.", ".4556.", "......"]],
             "hole": [True, ["......", ".0.02.", ".4.46.", ".4136.", "......"]],
-            "same": True, "edge": [True, ["6.", ".."]], "ended": "", "locked": True})
+            "told": "画地形　4 × 3 格", "same": True, "beside": [".0.", "135"],
+            "edge": [True, ["6.", ".."]], "ended": ["", ""], "locked": True})
 
     def test_positions_between_pixels(self):
         self.assertEqual(self.record("between_pixels"), {
-            "told": [[True, False], [False, True]], "one": True, "at": [361, 71], "left": 1})
+            "told": [[True, False], [False, True]], "locked": True, "one": True, "at": [361, 71], "left": 1})
 
     def test_map_of_another_project(self):
         self.assertEqual(self.record("foreign_map"), {"refused": True, "still": True})
@@ -601,7 +642,9 @@ class Authoring(InTiled, unittest.TestCase):
         self.assertEqual(self.record("panel_lock"), {"locked": True})
         self.assertEqual(self.record("panel_buttons"), {
             "shown": True, "open": True, "enter": [], "copied": True, "undone": True, "redone": True,
-            "names": ["新名", "新房间"], "step": 16, "ground": False, "saved": True, "mode": "guard"})
+            "names": ["新名", "新房间"], "step": 16, "ground": False, "saved": True, "mode": "guard",
+            "view": 15, "rename": True})  # 480 px of room across 720 of canvas
+        self.assertEqual(self.record("panel_problems"), {"shown": [True, False], "undone": 464})
 
     def test_closed_dialogs_open_again(self):
         self.assertEqual(self.record("reopened"), ["守卫 B", True, False, True, "守卫 B"])
@@ -666,7 +709,7 @@ class Authoring(InTiled, unittest.TestCase):
 
     def test_new_level(self):
         self.assertEqual(self.record("new_level"), {
-            "active": True, "clean": True, "layers": ["terrain", "objects", "links"], "size": [480, 160],
+            "active": True, "clean": True, "shared": True, "layers": ["terrain", "objects", "links"], "size": [480, 160],
             "refused": 4, "kept": True})
 
     def test_undo_all_restores_the_map(self):
@@ -692,6 +735,9 @@ class Authoring(InTiled, unittest.TestCase):
 
     def test_room_without_size(self):
         self.assertEqual(self.record("room_without_size"), {"rooms": [96, 608], "told": 1})
+
+    def test_room_without_terrain(self):
+        self.assertEqual(self.record("room_without_terrain"), {"guard": [104, 104], "paint": True})
 
     def test_arrow_against_the_edge_leaves_no_step(self):
         self.assertEqual(self.record("wall"), {"still": True})
