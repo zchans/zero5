@@ -3,6 +3,7 @@ extends Node2D
 
 signal activated(player: FeelPlayer)
 const UI := preload("res://scripts/ui_style.gd")
+const ArchiveCatalog := preload("res://scripts/runtime/archive_data.gd")
 # {confirm}, {cancel}, {up}, {down} and {jump} become the current buttons.
 @export_multiline var message := "终端已连接。\n按 {confirm} 继续，{cancel} 返回。"
 @export var title := "通讯终端"
@@ -60,6 +61,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func activate() -> void:
 	if not can_interact():
 		return
+	_lines = message.split("\n")
+	ArchiveCatalog.record_terminal(title, message)
 	player.cancel_weapon_state_for_equipment_change()
 	player.interaction_locked = true
 	player.velocity = Vector2.ZERO
@@ -98,14 +101,24 @@ func _buttons() -> Dictionary:
 
 func _draw_dialog() -> void:
 	var buttons := _buttons()
-	UI.panel(_dialog, Rect2(8, 77, 224, 75))
-	UI.text(_dialog, title, Vector2(16, 92), 11, UI.ACCENT)
+	var panel_rect := Rect2(8, 76, 224, 76)
+	UI.cyber_panel(_dialog, panel_rect, true, title)
+	var total_pages := maxi(1, ceili(float(_lines.size()) / 3.0))
+	var page_text := "%d/%d" % [mini(_page + 1, total_pages), total_pages]
+	var badge_w := ceili(UI.width_of(page_text, 8)) + 8
+	var badge_rect := Rect2(panel_rect.end.x - 4.0 - float(badge_w), panel_rect.position.y - 5.0, float(badge_w), 11.0)
+	_dialog.draw_rect(badge_rect, UI.OUTLINE)
+	_dialog.draw_rect(badge_rect.grow(-1.0), UI.CYAN_DARK)
+	_dialog.draw_rect(Rect2(badge_rect.position.x + 1, badge_rect.position.y + 1, badge_rect.size.x - 2, 1), UI.CYAN_BRIGHT)
+	UI.text_shadow(_dialog, page_text, Vector2(badge_rect.position.x + 4.0, badge_rect.position.y + 9.0), 8, UI.GOLD)
 	for i in 3:
 		var index := _page * 3 + i
 		if index < _lines.size():
-			UI.text(_dialog, _lines[index].format(buttons), Vector2(16, 106 + i * 12), 10, UI.TEXT, 208)
+			UI.text_shadow(_dialog, _lines[index].format(buttons), Vector2(16, 100 + i * 12), 10, UI.TEXT, 208)
+	_dialog.draw_line(Vector2(14, 134), Vector2(226, 134), UI.CYAN_DARK, 1.0)
+	UI.text_shadow(_dialog, "已归档", Vector2(16, 146), 8, UI.CYAN_MID)
 	var help := "{confirm} 继续 / {cancel} 关闭".format(buttons)
-	UI.text(_dialog, help, Vector2(224 - UI.width_of(help, 8), 147), 8, UI.MUTED)
+	UI.text_shadow(_dialog, help, Vector2(224.0 - UI.width_of(help, 8), 146), 8, UI.MUTED)
 
 func _draw() -> void:
 	draw_rect(Rect2(-8,-14,16,29), Color("284557"))
@@ -113,4 +126,4 @@ func _draw() -> void:
 	draw_line(Vector2(-4,-7),Vector2(4,-7), UI.INK, 2)
 	if can_interact() and not _opened and not get_tree().paused:
 		var hint := "%s 交互" % InputPrompts.label([&"move_up"])
-		UI.text(self, hint, Vector2(-roundf(UI.width_of(hint, 9) / 2), -20), 9, UI.ACCENT)
+		UI.text_shadow(self, hint, Vector2(-roundf(UI.width_of(hint, 9) / 2), -20), 9, UI.ACCENT)
