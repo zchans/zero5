@@ -56,7 +56,7 @@ const room = m => z.rooms(m)[0];
 const marks = m => z.marks(m, room(m));
 // The top left pixel of each mark, as it is drawn over the canvas.
 const drawn = list => {
-    const layer = a.tool.preview.layerAt(0), tile = layer.tileAt(layer.width - 1, layer.height - 1);
+    const layer = a.tool.preview.layerAt(0), cell = layer.region().boundingRect, tile = layer.tileAt(cell.x, cell.y);
     return list.map(([x, y]) => tile.image.pixel(Math.round(x), Math.round(y)) >>> 0);
 };
 const texts = () => Object.keys(widgets);

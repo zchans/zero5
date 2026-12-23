@@ -349,17 +349,7 @@ zero5.push(function (z5) {
         return opened;
     }
 
-    // Shows the whole room. Tiled itself zooms far into a map without tiles.
-    function look(room) {
-        const canvas = tiled.mapEditor.currentMapView;
-        const width = room.property("width"), height = room.property("height");
-        if (!canvas) return;
-        // The canvas of a map just opened has its size only later.
-        Qt.callLater(() => {
-            canvas.scale = clamp(Math.min(720 / width, 480 / height), 0.25, 2);
-            canvas.centerOn(room.offset.x + width / 2, room.offset.y + height / 2);
-        });
-    }
+    const look = room => z5.overview(room.offset.x, room.offset.y, room.property("width"), room.property("height"));
 
     // --- terrain -------------------------------------------------------------------
 
@@ -432,14 +422,11 @@ zero5.push(function (z5) {
 
     // --- drawing on the canvas -------------------------------------------------------
 
-    const view = { seen: "", problems: "", shown: "", keep: null };
+    const view = { seen: "", problems: "", shown: "" };
 
-    // A script cannot draw on the canvas, but the preview of a tool can hold a tile of any
-    // size. So the overlay is one picture, used as the only tile of a tileset. Tiled shows it
-    // while the tool is active, the mouse is over the map and a tile layer is current.
     function draw(map, room, ghost) {
         if (!z5.layer(room, "terrain")) {
-            tool.preview = new TileMap();
+            z5.overlay(tool, []);
             view.shown = "";
             return;
         }
@@ -452,18 +439,7 @@ zero5.push(function (z5) {
         const picture = JSON.stringify([room.id, left, top, W, H, ghost, signature(map), marks]);
         if (picture === view.shown) return;
         view.shown = picture;
-        const pixels = new Uint32Array(W * H);
-        const fill = (x, y, w, h, color) => {
-            const x0 = clamp(Math.round(x) - left, 0, W), x1 = clamp(Math.round(x + w) - left, 0, W);
-            for (let row = clamp(Math.round(y) - top, 0, H); row < clamp(Math.round(y + h) - top, 0, H); row++)
-                pixels.fill(color, row * W + x0, row * W + x1);
-        };
-        const frame = (x, y, w, h, color) => {
-            fill(x, y, w, 1, color);
-            fill(x, y + h - 1, w, 1, color);
-            fill(x, y, 1, h, color);
-            fill(x + w - 1, y, 1, h, color);
-        };
+        const overlay = z5.picture(left, top, W, H), { fill, frame } = overlay;
         const mark = (kind, at, w, range, strong) => {
             const rgb = parseInt(kind.preview.color.slice(1), 16);
             const alpha = a => (a * 0x1000000 + rgb) >>> 0;
@@ -491,23 +467,7 @@ zero5.push(function (z5) {
             fill(...area, ghost.erase ? 0x80ff5a4f : 0x80a8c4e8);
             frame(...area, 0xffffffff);
         } else if (ghost) mark(kinds()[ghost.kind], ghost, ghost.width, ghost.range, true);
-
-        const tiles = new Tileset("zero5-overlay");
-        tiles.setTileSize(W, H);
-        tiles.loadFromImage(new Image(pixels.buffer, W, H, Image.Format_ARGB32), "overlay.png");
-        const preview = new TileMap();
-        preview.setTileSize(CELL, CELL);
-        const column = left / CELL, row = (top + H) / CELL - 1;  // tiles stand on their cell
-        preview.setSize(column + 1, row + 1);
-        const layer = new TileLayer();
-        layer.width = column + 1;
-        layer.height = row + 1;
-        const edit = layer.edit();
-        edit.setTile(column, row, tiles.tile(0));
-        edit.apply();
-        preview.addLayer(layer);
-        tool.preview = preview;
-        view.keep = [tiles, preview];
+        z5.overlay(tool, [overlay]);
     }
 
     // --- the tool ----------------------------------------------------------------------
@@ -527,15 +487,8 @@ zero5.push(function (z5) {
         drag = null;
         say(painting() ? "拖出要" + (mode === PAINT ? "擦掉" : "画上") + "的范围，右键结束"
             : mode ? "点一下摆放" + kinds()[mode].label + "，右键取消。按住 Shift 不吸附" : "点选或拖动对象");
-        take(5);
+        z5.take("Zero5Author", tool);
         refresh();
-    }
-
-    // Again a few moments later: when the current layer has changed, Tiled goes back to the
-    // tool that was used on that kind of layer, but not at once.
-    function take(times) {
-        if (!inHand()) tiled.trigger("Zero5Author");
-        if (times > 1) Qt.callLater(() => take(times - 1));
     }
 
     // Undo can take away the object or its room while the button is held.
@@ -651,13 +604,7 @@ zero5.push(function (z5) {
     // Shows changed marks without a move of the mouse.
     function redraw() {
         const map = tiled.activeAsset, room = map && map.isTileMap && currentRoom(map);
-        if (room && inHand()) draw(map, room, null);
-    }
-
-    // By name, because Tiled hands out another object for the same tool every time.
-    function inHand() {
-        const used = tiled.mapEditor.selectedTool;
-        return !!used && used.name === tool.name;
+        if (room && z5.inHand(tool)) draw(map, room, null);
     }
 
     const tool = tiled.registerTool("Zero5Author", {
@@ -1034,5 +981,5 @@ zero5.push(function (z5) {
 
     // For later tools and the tests.
     z5.author = { settings, tool, setMode, place, move, duplicate, remove, toGround, repair, faults, problems, addRoom, newLevel,
-        paint, ground, snap, nudge, show, redraw, press, hover, release, message: words, mode: () => mode };
+        paint, ground, snap, box, roomAt, objectAt, select, nudge, show, redraw, refresh, press, hover, release, message: words, mode: () => mode };
 });

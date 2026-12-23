@@ -67,7 +67,7 @@ function clickOn(name, find) {
         const wanted = e.objects.map(id => obj(m, id));
         const points = e.at ? [e.at] : wanted.map(o => at(o));
         const mean = axis => points.reduce((sum, p) => sum + p[axis], 0) / points.length;
-        const layer = a.tool.preview.layerAt(0), tile = layer.tileAt(layer.width - 1, layer.height - 1);
+        const layer = a.tool.preview.layerAt(0), cell = layer.region().boundingRect, tile = layer.tileAt(cell.x, cell.y);
         const [x, y, w, h, color] = z.marks(m, room).slice(-1)[0];
         return { index: i, entry: e, room: e.room, selected: ids(m).sort(), objects: e.objects.slice().sort(),
             layer: m.currentLayer === z.layer(room, "terrain"), scale: view.scale,

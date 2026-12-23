@@ -288,6 +288,93 @@ var zero5 = zero5 || [];
         canvas.centerOn(place.offset.x + middle(0), place.offset.y + middle(1));
     };
 
+    // Shows a rectangle of the canvas whole. Tiled itself zooms far into a map without tiles.
+    z5.overview = function (x, y, width, height) {
+        const canvas = tiled.mapEditor.currentMapView;
+        if (!canvas) return;
+        // The canvas of a map just opened has its size only later.
+        Qt.callLater(() => {
+            canvas.scale = Math.max(0.25, Math.min(720 / width, 480 / height, 2));
+            canvas.centerOn(x + width / 2, y + height / 2);
+        });
+    };
+
+    // --- tools and what they draw ---------------------------------------------------
+
+    // By name, because Tiled hands out another object for the same tool every time.
+    z5.inHand = function (tool) {
+        const used = tiled.mapEditor.selectedTool;
+        return !!used && used.name === tool.name;
+    };
+    // Again a few moments later: when the current layer has changed, Tiled goes back to the
+    // tool that was used on that kind of layer, but not at once.
+    let wanted = "";
+    z5.take = function (id, tool, times = 5) {
+        wanted = id;
+        (function next() {
+            if (wanted !== id) return;  // another one was taken since
+            if (!z5.inHand(tool)) tiled.trigger(id);
+            if (--times > 0) Qt.callLater(next);
+        })();
+    };
+
+    // A picture to draw into, of a part of the canvas. Positions are px from the corner of the
+    // room whose tile layer is the current one; those of the part are multiples of the cell.
+    // Colors are 0xAARRGGBB.
+    z5.picture = function (left, top, width, height) {
+        const pixels = new Uint32Array(width * height);
+        const inside = (value, high) => Math.max(0, Math.min(high, Math.round(value)));
+        const fill = (x, y, w, h, color) => {
+            const x0 = inside(x - left, width), x1 = inside(x + w - left, width), y1 = inside(y + h - top, height);
+            for (let row = inside(y - top, height); row < y1; row++) pixels.fill(color, row * width + x0, row * width + x1);
+        };
+        const frame = (x, y, w, h, color) => {
+            fill(x, y, w, 1, color);
+            fill(x, y + h - 1, w, 1, color);
+            fill(x, y, 1, h, color);
+            fill(x + w - 1, y, 1, h, color);
+        };
+        // `gap`: so many px are drawn and then left out, for a dashed line.
+        const line = (x0, y0, x1, y1, color, thick = 1, gap = 0) => {
+            const steps = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+            const length = Math.hypot(x1 - x0, y1 - y0);
+            for (let i = 0; i <= steps; i++) {
+                if (gap && Math.floor(length * i / steps / gap) % 2) continue;
+                fill(Math.round(x0 + (x1 - x0) * i / steps - thick / 2), Math.round(y0 + (y1 - y0) * i / steps - thick / 2), thick, thick, color);
+            }
+        };
+        let tiles = null;
+        const tile = () => {
+            if (!tiles) {
+                tiles = new Tileset("zero5-overlay");
+                tiles.setTileSize(width, height);
+                tiles.loadFromImage(new Image(pixels.buffer, width, height, Image.Format_ARGB32), "overlay.png");
+            }
+            return tiles.tile(0);
+        };
+        return { left, top, width, height, fill, frame, line, tile };
+    };
+
+    // Shows pictures one above the other as the preview of a tool. A script cannot draw on
+    // the canvas, but the preview of a tool can hold a tile of any size, so every picture is
+    // the only tile of a tileset. Tiled shows the preview while the tool is active, the mouse
+    // is over the map and a tile layer is current.
+    let kept = null;
+    z5.overlay = function (tool, pictures) {
+        const preview = new TileMap();
+        if (pictures.length) preview.setTileSize(16, 16);
+        preview.infinite = true;  // a part may begin left of the room or above it
+        for (const picture of pictures) {
+            const layer = new TileLayer();
+            const edit = layer.edit();
+            edit.setTile(picture.left / 16, (picture.top + picture.height) / 16 - 1, picture.tile());  // tiles stand on their cell
+            edit.apply();
+            preview.addLayer(layer);
+        }
+        tool.preview = preview;
+        kept = [pictures, preview];
+    };
+
     // Rectangles to draw over a room, see diagnostics.js.
     z5.marks = () => [];
 
