@@ -29,13 +29,14 @@ zero5.push(function (z5) {
 
     // The selected spawn, else the one in the current room that is closest to the
     // selection, else the start of the level. Objects stay selected when another room is
-    // picked in Layers; then the room counts.
+    // picked in Layers; then the room counts. A terrain layer is not such a choice, because
+    // the placing tool makes the one under the mouse the current layer.
     function entrance(map) {
         if (chosen !== FOLLOW && starts(map).some(start => start.id === chosen)) return chosen;
-        const here = z5.roomOf(map.currentLayer);
-        const objects = map.selectedObjects.filter(object => !here || z5.roomOf(object.layer) === here);
+        const layer = map.currentLayer, here = z5.roomOf(layer);
+        const objects = map.selectedObjects.filter(object => !here || layer.isTileLayer || z5.roomOf(object.layer) === here);
         const object = objects.find(isStart) || objects[0];
-        const room = here || (object ? z5.roomOf(object.layer) : null);
+        const room = object ? z5.roomOf(object.layer) : here;
         if (!room) return map.property("start") || "";
         const near = z5.objects(room).filter(isStart);
         if (!near.length) throw new Error("房间「" + room.name + "」里没有出生点，先放一个，或在试玩面板里选入口");
@@ -155,6 +156,7 @@ zero5.push(function (z5) {
         const object = moment.tiled_id ? [].concat(...z5.rooms(map).map(z5.objects)).find(o => o.id === moment.tiled_id)
             : id ? z5.find(map, id) : null;
         const room = object ? z5.roomOf(object.layer) : z5.rooms(map).find(r => r.property("id") === moment.room);
+        if (!id && !moment.room) throw new Error("这一条没有对应的位置");
         if (!object && (id || !room)) throw new Error((id || "房间 " + moment.room) + " 已经不在地图里");
         map.currentLayer = object ? object.layer : room;
         map.selectedObjects = object ? [object] : [];
