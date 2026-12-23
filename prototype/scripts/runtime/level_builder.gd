@@ -38,8 +38,9 @@ var _whole := true
 static func open(path: String, start := "") -> RefCounted:
 	var loader := Loader.read(path)
 	if loader.problems.is_empty():
+		var whole: bool = not start or start == loader.level.start
 		if start: loader.level.start = start
-		return build(loader.level, loader.source, not start)
+		return build(loader.level, loader.source, whole)
 	var refused := new()
 	refused.source = loader.source
 	refused.problems = loader.problems

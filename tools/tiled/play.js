@@ -258,11 +258,15 @@ zero5.push(function (z5) {
     }
 
     let watched = null;
-    const changed = () => { if (panel && JSON.stringify(choices(active())) !== shown) refresh(); };
+    // Later, because Tiled takes a deleted object out of the selection before it goes. An
+    // undo is only noticed when the map is as saved again, or with the next selection.
+    const changed = () => Qt.callLater(() => { if (panel && JSON.stringify(choices(active())) !== shown) refresh(); });
     function follow() {
-        try { if (watched) watched.selectedObjectsChanged.disconnect(changed); } catch (error) { /* closed */ }
+        try {
+            if (watched) for (const signal of ["selectedObjectsChanged", "modifiedChanged"]) watched[signal].disconnect(changed);
+        } catch (error) { /* closed */ }
         watched = active();
-        if (watched) watched.selectedObjectsChanged.connect(changed);
+        if (watched) for (const signal of ["selectedObjectsChanged", "modifiedChanged"]) watched[signal].connect(changed);
         changed();
     }
     tiled.activeAssetChanged.connect(follow);
