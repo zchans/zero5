@@ -248,6 +248,8 @@ def tell(result):
         result["text"] = "没有开始试玩，%d 处错误" % len(result["errors"])
     for error in result.get("errors", []):
         place = error.get("object") or ("房间 " + error["room"] if error.get("room") else error.get("name"))
+        if place and "tiled_id" in error:  # two objects may have the same id
+            place += "，画布 %s, %s" % tuple(error["canvas"])
         error["text"] = "%s：%s" % (place, error["message"]) if place else error["message"]
 
 

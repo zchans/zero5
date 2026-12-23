@@ -170,7 +170,8 @@ zero5.push(function (z5) {
 
     // --- panel --------------------------------------------------------------------------
 
-    let panel = null, corner = Qt.rect(8, 440, 380, 240), waiting = false, shown = "";
+    let panel = null, waiting = false, shown = "";
+    let corner = Qt.rect(376, 440, 380, 240);  // right of the level panel
     const active = () => tiled.activeAsset && tiled.activeAsset.isTileMap ? tiled.activeAsset : null;
     const choices = map => [{ id: FOLLOW, text: "跟随选区" }].concat(map ? starts(map) : []);
 
