@@ -3,30 +3,43 @@ extends RefCounted
 # Turns a level into the zones the stage plays, so that levels and the factory
 # share one flow. A new kind of object or terrain needs an entry here; until then
 # a level that holds one is refused instead of played without it. How the rooms are
-# connected is up to level_passages.gd.
+# connected is up to level_passages.gd, what happens in them to level_events.gd.
 const Loader := preload("res://scripts/runtime/level_loader.gd")
 const Passages := preload("res://scripts/runtime/level_passages.gd")
+const Events := preload("res://scripts/runtime/level_events.gd")
 const Zone := preload("res://scripts/runtime/stage_zone.gd")
 const TERRAIN := {"solid": "#", "ladder": "H"}  # characters of stage_zone.gd
 const TEMPLATES := {"factory_guard": "res://scripts/factory_guard.gd"}
+const BOSSES := {"factory_hellbat": "res://scripts/factory_hellbat.gd"}
 # Properties of each kind: the values to choose from, or a type and the least value.
 const KINDS := {
 	"player_start": {},
-	"guard": {"template": TEMPLATES, "patrol": [TYPE_FLOAT, 1], "cooldown": [TYPE_INT, 0]},
+	"guard": {"template": TEMPLATES, "patrol": [TYPE_FLOAT, 1], "cooldown": [TYPE_INT, 0], "group": [TYPE_STRING, ""], "wave": [TYPE_INT, 1]},
 	"pad": {},
 	"exit": {"style": Passages.STYLES, "target": [TYPE_STRING, ""], "gate": Passages.GATES},
+	"boss": {"template": BOSSES, "dash": [TYPE_INT, 48], "group": [TYPE_STRING, ""], "wave": [TYPE_INT, 1]},
+	"encounter": {"trigger": Events.TRIGGERS, "gap": [TYPE_INT, 0], "limit": [TYPE_INT, 1], "again": Events.AGAIN},
+	"event": {"when": Events.WHEN, "source": [TYPE_STRING, ""], "hp": [TYPE_INT, 0], "do": Events.DO, "target": [TYPE_STRING, ""],
+		"delay": [TYPE_INT, 0], "times": [TYPE_INT, 1]},
 }
+# Properties that name another object of the same room, with the kinds that it can be.
+const REFERENCES := {"group": ["encounter"], "source": ["encounter", "boss"], "target": ["exit", "encounter", "boss"]}
+const NAMES := {"player_start": "出生点", "encounter": "遭遇组", "boss": "首领", "exit": "出口"}
 # What files from before a property was added do not have.
-const ADDED := {"gate": "style"}
+const ADDED := {"gate": "style", "group": "", "wave": 1}
+const RECTANGLES := ["pad", "encounter"]
 const PAD_HEIGHT := 6
+# From the feet of a boss to its origin.
+const BOSS_ORIGIN := Vector2(0, -3)
 
 var source: String
 var level := {}
 var route: Passages
+var events: Events
 var problems := PackedStringArray()
 var notes := PackedStringArray()  # the faults of the route, for the console
-var _starts := {}  # ids of the spawns
-var _exits := []
+var _kinds := {}    # id -> kind
+var _items := []
 var _whole := true
 
 # With `start`, the level begins at that spawn instead of its own.
@@ -61,16 +74,20 @@ func _build() -> void:
 			if not TERRAIN.has(part.kind):
 				problems.append(_say("房间 " + room.id, "这个版本的游戏还没有地形 %s" % part.kind))
 		for item: Dictionary in room.objects: _object(item)
-	_check_target(level.start, "关卡", "start")
-	for exit: Dictionary in _exits:
-		var target: Variant = exit.properties.get("target")
-		if target is String and target: _check_target(target, exit.id, "target")
+	_check_target(level.start, "关卡", "start", ["player_start"])
+	for item: Dictionary in _items:
+		for key: String in item.properties:
+			var named: Variant = item.properties[key]
+			if not named is String or not named: continue
+			if item.kind == "exit" and key == "target": _check_target(named, item.id, key, ["player_start"])
+			elif REFERENCES.has(key): _check_target(named, item.id, key, REFERENCES[key], item.id.get_slice(".", 0))
 	if problems: return
-	var made := Passages.new(level, _zone, _whole)
+	events = Events.new(level)
+	var made := Passages.new(level, _zone, _whole, events)
 	for problem in made.problems: problems.append(_say("关卡", problem))
 	if problems: return
 	route = made
-	for fault: Dictionary in made.faults:
+	for fault: Dictionary in made.faults + events.faults:
 		var place: String = "房间 " + fault.room if fault.room else "关卡"
 		notes.append(_say(fault.objects[0] if fault.objects.size() == 1 else place, "%s，%s" % [fault.title, fault.more]))
 
@@ -79,12 +96,12 @@ func _object(item: Dictionary) -> void:
 		problems.append(_say(item.id, "这个版本的游戏还没有类型 %s" % item.kind))
 		return
 	_properties(item.properties, KINDS[item.kind], item.id)
-	if (item.kind == "pad") != item.has("size"):
-		problems.append(_say(item.id, "缺少 size" if item.kind == "pad" else "%s 是一个点，不能有 size" % item.kind))
+	if (item.kind in RECTANGLES) != item.has("size"):
+		problems.append(_say(item.id, "%s 是一个点，不能有 size" % item.kind if item.has("size") else "缺少 size"))
 	elif item.kind == "pad" and item.size.y != PAD_HEIGHT:
 		problems.append(_say(item.id, "踏板的高固定为 %d，现在是 %d" % [PAD_HEIGHT, item.size.y]))
-	if item.kind == "player_start": _starts[item.id] = true
-	if item.kind == "exit": _exits.append(item)
+	_kinds[item.id] = item.kind
+	_items.append(item)
 
 # Reports what is missing, unknown or of the wrong type. Numbers become what the zone expects.
 func _properties(values: Dictionary, specs: Dictionary, place: String) -> void:
@@ -105,8 +122,11 @@ func _properties(values: Dictionary, specs: Dictionary, place: String) -> void:
 			elif value < specs[key][1]: problems.append(_say(place, "%s 至少为 %s，现在是 %s" % [key, specs[key][1], shown]))
 			else: values[key] = value
 
-func _check_target(id: String, place: String, field: String) -> void:
-	if not _starts.has(id): problems.append(_say(place, "%s 要填一个出生点的完整编号，找不到 %s" % [field, Loader.shown(id)]))
+# With a room, the object has to be in it.
+func _check_target(id: String, place: String, field: String, kinds: Array, room := "") -> void:
+	if _kinds.get(id) not in kinds:
+		problems.append(_say(place, "%s 要填一个%s的完整编号，找不到 %s" % [field, "或".join(kinds.map(func(kind: String) -> String: return NAMES[kind])), Loader.shown(id)]))
+	elif room and id.get_slice(".", 0) != room: problems.append(_say(place, "%s 只能填同一个房间里的对象，%s 在别的房间" % [field, id]))
 
 func _zone(room: Dictionary, ways: Array, start: Vector2) -> Dictionary:
 	var size: Vector2i = room.size / Zone.CELL
@@ -121,7 +141,9 @@ func _zone(room: Dictionary, ways: Array, start: Vector2) -> Dictionary:
 	for item: Dictionary in room.objects:
 		match item.kind:
 			"pad": spec.pads.append([item.at.x + item.size.x / 2.0, item.at.y, item.size.x])
-			"guard": spec.guards.append({"at": Vector2(item.at), "patrol": item.properties.patrol, "cooldown": item.properties.cooldown})
+			# Those of an encounter come when it is their turn.
+			"guard": if not item.properties.group: spec.guards.append({"at": Vector2(item.at), "patrol": item.properties.patrol,
+				"cooldown": item.properties.cooldown, "id": item.id})
 	if ways.is_empty(): spec.hints = [{"text": ["这里没有出口"]}]
 	elif ways.size() > 1: spec.hints = [{"text": ["这里有 %d 个出口" % ways.size(), "%d 个出口" % ways.size()]}]
 	elif ways[0].kind == Zone.Exit.LADDER: spec.hints = [{"text": ["爬梯子离开"]}]

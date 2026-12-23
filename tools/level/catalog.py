@@ -35,7 +35,7 @@ TABLES = {
 }
 PROPERTY = ({"label": str, "type": str, "edit": str},
             {"format": str, "unit": str, "min": NUMBER, "max": NUMBER, "step": int, "values": (list, str), "labels": dict,
-             "ref": str, "default": object, "required": bool})
+             "ref": (str, list), "scope": str, "default": object, "required": bool})
 OWNERS = ("level", "room")  # what "extend" may name besides a kind
 
 
@@ -52,6 +52,12 @@ def _is(value, kind):
 
 def has_type(spec, value):
     return _is(value, TYPES[spec["type"]]) and not (isinstance(value, float) and not math.isfinite(value))
+
+
+def refs(spec):
+    """The kinds that a property can refer to."""
+    named = spec.get("ref", [])
+    return named if isinstance(named, list) else [named]
 
 
 def problem(spec, value):
@@ -100,8 +106,10 @@ def _property(at, spec, data, found):
     wrong = []
     if "unit" in spec and spec["unit"] not in data["units"]:
         wrong.append("unknown unit %s" % spec["unit"])
-    if "ref" in spec and spec["ref"] not in data["kinds"]:
+    if "ref" in spec and not refs(spec) or not all(isinstance(kind, str) and kind in data["kinds"] for kind in refs(spec)):
         wrong.append("refers to unknown kind %s" % spec["ref"])
+    if "scope" in spec and (spec["scope"] != "room" or "ref" not in spec):
+        wrong.append("scope must be room, and only a ref can have it")
     if spec.get("format", "id") != "id" or {"format", "ref"} & spec.keys() and not text:
         wrong.append("format must be id, and only a string can have a format or a ref")
     if {"min", "max", "step"} & spec.keys() and not number or spec.get("step", 1) < 1:

@@ -33,6 +33,7 @@ class Crowd:
 
 	func _init(area: Rect2i) -> void: bounds = area
 
+	# A guard that is not there has a box without area.
 	func watch(boxes: Array[Rect2]) -> void:
 		for i in boxes.size():
 			if i == seen.size(): seen.append(boxes[i])
@@ -46,7 +47,7 @@ class Crowd:
 	# If every guard could be anywhere on its patrol at the same time.
 	func potential(patrols: Array[Rect2]) -> Dictionary:
 		var sweeps := []
-		for i in patrols.size(): sweeps.append(patrols[i].merge(seen[i]) if i < seen.size() else patrols[i])
+		for i in patrols.size(): sweeps.append(patrols[i].merge(seen[i]) if i < seen.size() and seen[i].has_area() else patrols[i])
 		return peak(bounds, sweeps).merged({"boxes": sweeps})
 
 	# The different sets of too many guards that fit on one screen, as indices in `who`.

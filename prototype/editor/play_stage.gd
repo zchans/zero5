@@ -6,6 +6,7 @@ extends "res://scripts/level_stage.gd"
 # DIR holds level.json and receives record.jsonl. The save data has to be in it too.
 # The game ends when PORT on this machine closes, see runner_link.gd.
 const Shot := preload("res://scripts/classic_enemy_projectile.gd")
+const BossShot := preload("res://scripts/scrap_projectile.gd")
 const View := preload("res://scripts/runtime/route_rules.gd")
 const RunnerLink := preload("res://editor/runner_link.gd")
 const FORMAT := "zero5-playtest"
@@ -22,7 +23,7 @@ class Step extends Node:
 var options := {"session": "", "digest": "", "from": "", "replay": "", "runner": ""}
 var record: FileAccess
 var tick := 0        # number of the tick to be written next
-var guards := {}     # object id -> node, of the current room
+var guards := {}     # object id -> node, of the current room, with the bosses
 var shots := []      # [node, guard id, tick] of those in the air
 var replay := []     # ticks of an earlier record
 var orders := []     # what its player did besides the game's own keys
@@ -32,6 +33,7 @@ var _restart_asked := false
 var _menu_retry := false
 var _rearmed := false  # the menu touched the weapons, which drops a charge
 var _cleared := false
+var _told := 0         # lines of run.log that were written
 @onready var inputs: FrameSnapshot = get_node("/root/FrameInput")
 @onready var settings: GameSettingsStore = get_node("/root/SettingsService")
 
@@ -115,6 +117,7 @@ func _before() -> void:
 		(func() -> void:
 			elapsed = 0
 			retries = 0
+			kept.clear()
 			_cleared = false
 			_enter(0)).call_deferred()
 
@@ -133,33 +136,39 @@ func _after() -> void:
 	elif player.is_on_floor(): line.on = "floor"
 	for id: String in guards:
 		var guard: Variant = guards[id]
-		if is_instance_valid(guard) and not guard.dead: line.guards[id] = _at(guard.position) + [guard.state]
+		if not is_instance_valid(guard) or guard.dead: continue
+		if guard is Hellbat: line.get_or_add("bosses", {})[id] = _at(guard.position) + [guard.hp, guard.phase]
+		else: line.guards[id] = _at(guard.position) + [guard.state]
 	# Freed nodes must not stay in here: a loop over keys that were freed never ends.
 	shots = shots.filter(func(shot: Array) -> bool: return is_instance_valid(shot[0]) and not shot[0].is_queued_for_deletion())
 	if shots: line.shots = shots.map(func(shot: Array) -> Array: return _at(shot[0].position) + [shot[1]])
+	_tell_run()
 	_write(line)
 	tick += 1
 	if clear:
 		_cleared = true
-		_event("clear", {"by": passage.way.id, "elapsed": elapsed, "retries": retries})
+		_event("clear", {"by": ended_by if ended_by else passage.way.id, "elapsed": elapsed, "retries": retries})
 	_take_orders()
 
 # --- what happens in the room -----------------------------------------------------
 
+# What went on with the encounters, on lines of its own before that of the tick.
+func _tell_run() -> void:
+	while run and _told < run.log.size():
+		_event(run.log[_told].type, run.log[_told])
+		_told += 1
+
 func _enter(index: int, from_x := -1.0, keep_old := false, by := {}) -> void:
 	var entry := {"why": _why} if _why else {"why": "exit", "by": by.id}
+	_tell_run()
 	super(index, from_x, keep_old, by)
 	_why = ""
 	_killer = {}
 	guards.clear()
 	shots.clear()
+	_told = 0
 	if problems: return
-	var ids := _ids("guard")
-	for node in world.get_children():
-		if node is RmzClassicEnemy:
-			var id: String = ids[guards.size()]
-			guards[id] = node
-			node.defeated.connect(func(_guard: Node) -> void: _event("defeat", {"id": id}))
+	for node in world.get_children(): _on_child(node)
 	world.child_entered_tree.connect(_on_child)
 	player.hurt.connect(_on_hurt)
 	player.died.connect(_on_died)
@@ -172,21 +181,25 @@ func _retry() -> void:
 	super()
 
 func _on_child(node: Node) -> void:
-	if not node is Shot: return
-	var by: Variant = guards.find_key(node.shooter)
-	shots.append([node, by if by else "", tick])
+	if node.has_meta(&"id"):
+		var id: String = node.get_meta(&"id")
+		guards[id] = node
+		node.defeated.connect(func(_guard: Node) -> void: _event("defeat", {"id": id}))
+	elif node is Shot or node is BossShot:
+		var by: Variant = guards.find_key(node.shooter if node is Shot else node.get_meta(&"shooter", null))
+		shots.append([node, by if by else "", tick])
 
 # The source is the shot or guard that stands exactly where the damage came from.
 func _on_hurt(amount: int, at: Vector2, kind: String) -> void:
 	var line := {"by": "", "cause": kind, "damage": amount, "hp": player.hp, "player": _at(player.position + FEET), "at": _at(at)}
 	match kind:
-		"enemy_projectile":
+		"enemy_projectile", "scrap_debris":
 			line.cause = "shot"
 			for shot: Array in shots:
 				if is_instance_valid(shot[0]) and shot[0].global_position == at:
 					line.by = shot[1]
 					line.fired = shot[2]
-		"enemy_contact":
+		"enemy_contact", "contact":
 			line.cause = "touch"
 			for id: String in guards:
 				if is_instance_valid(guards[id]) and guards[id].global_position == at: line.by = id

@@ -5,12 +5,14 @@ extends "res://scripts/runtime/stage_route.gd"
 # It leads one way, a second one leads back. Rooms are numbered as they are found from the
 # start, so nothing depends on how the map or the file lists them.
 #
-# A way of a level also has the `id` of its exit, the `target`, and a `gate`.
+# A way of a level also has the `id` of its exit, the `target`, a `gate`, and the one that is
+# `given` in the map.
 const Passage := preload("res://scripts/runtime/factory_passage.gd")
+const Events := preload("res://scripts/runtime/level_events.gd")
 const STYLES := {"hall": Zone.Exit.HALL, "shutter": Zone.Exit.SHUTTER, "lock": Zone.Exit.LOCK, "drop": Zone.Exit.DROP,
 	"bend": Zone.Exit.BEND, "ladder": Zone.Exit.LADDER, "boss": Zone.Exit.BOSS}
 # As the style says, so that a lock waits for the guards, or always, or never. Whatever
-# opens an exit during play changes the `gate` of its way.
+# opens an exit during play changes the `gate` of its way, see level_events.gd.
 const GATES := {"style": "", "open": "", "shut": ""}
 # A door hangs in the right edge of its room, whatever x the map gives it. The tips
 # need a point in front of it: this far from the edge, as in the factory.
@@ -27,11 +29,13 @@ var faults: Array[Dictionary] = []
 var _ways: Array[Array] = []
 var _found_by: Array[Dictionary] = []  # the way that first led to each zone
 var _level: Dictionary
+var _events: Events
 
 # `zone_of` gives the definition of a room, from the room, its ways and the arrival.
 # A level that is not played `whole` has rooms before its start, which is no mistake.
-func _init(level: Dictionary, zone_of: Callable, whole := true) -> void:
+func _init(level: Dictionary, zone_of: Callable, whole := true, events: Events = null) -> void:
 	_level = level
+	_events = events if events else Events.new(level)
 	var room_of := {}  # spawn id -> room
 	var spawns := {}   # spawn id -> foot point
 	for room: Dictionary in level.rooms:
@@ -48,7 +52,7 @@ func _init(level: Dictionary, zone_of: Callable, whole := true) -> void:
 		_ways.append([])
 		for exit: Dictionary in exits:
 			var way := {"id": exit.id, "kind": STYLES[exit.properties.style], "at": Vector2(exit.at), "to": END,
-				"arrives": Vector2.ZERO, "target": exit.properties.target, "gate": exit.properties.gate}
+				"arrives": Vector2.ZERO, "target": exit.properties.target, "gate": exit.properties.gate, "given": exit.properties.gate}
 			if Passage.is_door(way.kind): way.at.x = room.size.x - DOOR_FRONT
 			if way.target:
 				way.arrives = spawns[way.target]
@@ -134,31 +138,35 @@ func _look_at_all() -> void:
 		else:
 			_fault("unreachable", "risk", -1, [], null, "没有出口通到这里", "试玩时不会出现。让一个出口通往这里的出生点")
 			faults[-1].room = room.id
-	var doors := []  # [from, to] of all that are not shut
-	var ends := []   # [zone, exit]
+	var doors := []  # [from, to] of all that are not shut for good
+	var ends := []   # [zone, exit or event]
 	for i in size():
+		for event: Dictionary in _events.finishers(zone(i).id): ends.append([i, event])
 		for way: Dictionary in _ways[i]:
-			if way.gate == "shut": continue
+			if _stays_shut(way): continue
 			if way.to == END: ends.append([i, way])
 			else: doors.append([i, way.to])
 	var entered := _reach([0], doors)
 	for i in size():
 		if i in entered: continue
-		var shut := _all().filter(func(way: Dictionary) -> bool: return way.to == i and way.gate == "shut")
+		var shut := _all().filter(func(way: Dictionary) -> bool: return way.to == i and _stays_shut(way))
 		_fault("shut", "risk", i, [], null, "现在进不来",
 			"通到这里的出口一直封闭：%s" % _names(shut) if shut else "前面的房间就进不去")
 	ends = ends.filter(func(end: Array) -> bool: return end[0] in entered)
 	if ends.size() > 1:
 		for end: Array in ends:
-			_fault("end", "note", end[0], [end[1].id], end[1].at, "从这里出去就通关", "没有填通往的出口有 %d 个：%s。只要一处终点时，给其余的填上" % [
+			_fault("end", "note", end[0], [end[1].id], end[1].at, "从这里出去就通关", "能通关的地方有 %d 处：%s。只要一处时，给其余的出口填上通往，或删掉通关的事件" % [
 				ends.size(), _names(ends.map(func(other: Array) -> Dictionary: return other[1]))])
 	if ends:
 		var home := _reach(ends.map(func(end: Array) -> int: return end[0]), doors.map(func(door: Array) -> Array: return [door[1], door[0]]))
 		for i: int in entered:
-			if i not in home: _fault("stuck", "risk", i, [], null, "进来以后到不了终点", "从这里出去的路都到不了通关的出口")
-	else: _fault("endless", "note", -1, [], null, "走得到的房间里没有能通关的出口", "走出没有填通往的出口才会通关")
+			if i not in home: _fault("stuck", "risk", i, [], null, "进来以后到不了终点", "从这里出去的路都到不了能通关的地方")
+	else: _fault("endless", "note", -1, [], null, "走得到的房间里没有能通关的地方", "走出没有填通往的出口，或发生通关的事件，才会通关")
 	for item in spare:
 		_fault("unused", "note", known.find(item.id.get_slice(".", 0)), [item.id], Vector2(item.at), "没有出口通到这个出生点", "不连也可以，选中它能从这里试玩")
+
+func _stays_shut(way: Dictionary) -> bool:
+	return way.gate == "shut" and _events.openers(way.id).is_empty()
 
 static func _names(ways_out: Array) -> String:
 	return "、".join(ways_out.map(func(way: Dictionary) -> String: return way.id))

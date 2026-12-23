@@ -15,9 +15,9 @@ const CELL := 16
 # Terrain characters of `cells`, one per 16 px cell. H is a ladder; its top cell
 # is also a one-way step.
 const CELL_KINDS := {".": 0, "#": 0x1, "H": 0x800f, "<": 0x2001, ">": 0x4001, "^": 17, "x": 0x401}
-# A guard entry is a foot point or these three: half its patrol range in px and the
-# ticks before its first shot. The values here are those of a bare foot point.
-const GUARD := {"at": Vector2.ZERO, "patrol": 12, "cooldown": 75}
+# A guard entry is a foot point or these: half its patrol range in px, the ticks before its
+# first shot, and its id in a level. The values here are those of a bare foot point.
+const GUARD := {"at": Vector2.ZERO, "patrol": 12, "cooldown": 75, "id": ""}
 const FIELDS := {
 	"id": "",                 # stable name, unique in the route
 	"name": "",               # shown in the top bar and on exits

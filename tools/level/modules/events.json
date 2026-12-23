@@ -1,0 +1,75 @@
+{
+  "catalog": 1,
+  "module": "events",
+  "owner": "ED12",
+  "units": {
+    "percent": "百分数"
+  },
+  "layers": {
+    "events": {"label": "事件", "type": "objectgroup"}
+  },
+  "templates": {
+    "factory_hellbat": {"label": "地狱蝙蝠", "kind": "boss", "runtime": "prototype/scripts/factory_hellbat.gd", "assets": "local"}
+  },
+  "kinds": {
+    "boss": {
+      "label": "首领",
+      "layer": "objects",
+      "shape": "point",
+      "anchor": "feet",
+      "edit": "human",
+      "preview": {"color": "#ff8a3d", "box": [30, 56]},
+      "runtime": {"source": "prototype/scripts/factory_hellbat.gd", "offset": [0, -3]},
+      "properties": {
+        "template": {"label": "首领模板", "type": "string", "values": "templates", "default": "factory_hellbat", "edit": "human"},
+        "dash": {"label": "冲刺距离", "type": "int", "unit": "px", "min": 48, "max": 208, "default": 160, "edit": "human"},
+        "group": {"label": "归哪个遭遇组", "type": "string", "ref": "encounter", "scope": "room", "default": "", "edit": "human"},
+        "wave": {"label": "第几波", "type": "int", "min": 1, "max": 99, "default": 1, "edit": "human"}
+      }
+    },
+    "encounter": {
+      "label": "遭遇组",
+      "layer": "events",
+      "shape": "rectangle",
+      "anchor": "top-left",
+      "min_width": 16,
+      "edit": "human",
+      "preview": {"color": "#b78bff", "box": [48, 96]},
+      "runtime": {"source": "prototype/scripts/runtime/level_events.gd", "offset": [0, 0]},
+      "properties": {
+        "trigger": {"label": "何时开始", "type": "string", "values": ["area", "room", "event"],
+          "labels": {"area": "走进这个框", "room": "进入房间", "event": "由事件开始"}, "default": "area", "edit": "human"},
+        "gap": {"label": "波次间隔", "type": "int", "unit": "tick", "min": 0, "max": 600, "default": 45, "edit": "human"},
+        "limit": {"label": "同时在场上限", "type": "int", "min": 1, "max": 8, "default": 2, "edit": "human"},
+        "again": {"label": "重来时", "type": "string", "values": ["reset", "keep"],
+          "labels": {"reset": "从头再打", "keep": "清空过就不再出现"}, "default": "reset", "edit": "human"}
+      }
+    },
+    "event": {
+      "label": "事件",
+      "layer": "events",
+      "shape": "point",
+      "anchor": "center",
+      "edit": "human",
+      "preview": {"color": "#ffffff", "box": [14, 14]},
+      "runtime": {"source": "prototype/scripts/runtime/level_events.gd", "offset": [0, 0]},
+      "properties": {
+        "when": {"label": "当", "type": "string", "values": ["clear", "start", "hp"],
+          "labels": {"clear": "遭遇组清空", "start": "遭遇组开始", "hp": "首领生命降到"}, "default": "clear", "edit": "human"},
+        "source": {"label": "哪一个", "type": "string", "ref": ["encounter", "boss"], "scope": "room", "default": "", "edit": "human"},
+        "hp": {"label": "生命百分比", "type": "int", "unit": "percent", "min": 0, "max": 99, "default": 50, "edit": "human"},
+        "do": {"label": "就", "type": "string", "values": ["open", "shut", "start", "phase", "finish"],
+          "labels": {"open": "打开出口", "shut": "关闭出口", "start": "开始遭遇组", "phase": "首领进第二阶段", "finish": "通关"}, "default": "open", "edit": "human"},
+        "target": {"label": "对象", "type": "string", "ref": ["exit", "encounter", "boss"], "scope": "room", "default": "", "edit": "human"},
+        "delay": {"label": "延迟", "type": "int", "unit": "tick", "min": 0, "max": 600, "default": 0, "edit": "human"},
+        "times": {"label": "最多几次", "type": "int", "min": 1, "max": 99, "default": 1, "edit": "human"}
+      }
+    }
+  },
+  "extend": {
+    "guard": {
+      "group": {"label": "归哪个遭遇组", "type": "string", "ref": "encounter", "scope": "room", "default": "", "edit": "human"},
+      "wave": {"label": "第几波", "type": "int", "min": 1, "max": 99, "default": 1, "edit": "any"}
+    }
+  }
+}
