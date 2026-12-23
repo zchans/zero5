@@ -63,6 +63,7 @@ func _run() -> void:
 	if _check(Map.available() and ResourceLoader.exists(SCENE), "needs the local factory assets and " + SCENE):
 		demo = _export(FileAccess.get_file_as_string(repo.path_join("levels/demo.tmj")), "demo")
 		_check(FileAccess.get_file_as_string(demo) == FileAccess.get_file_as_string(repo.path_join("tools/tests/fixtures/level_demo.json")), "exported demo differs from the fixture")
+		_command_line()
 		for part: Callable in [_entry, _shot_and_retry, _play_through, _races, _map_changes, _exit_kinds, _two_rooms]:
 			await part.call()
 	_finish()
@@ -179,6 +180,15 @@ func _key(action: StringName, label: String) -> bool:
 	if not current_scene: await scene_changed
 	stage = current_scene
 	return true
+
+# The file named on the command line is the one that is read.
+func _command_line() -> void:
+	var newer := _write("newer.json", FileAccess.get_file_as_string(demo).replace("\"schema_version\": 1", "\"schema_version\": 2"))
+	for case: Array in [[["--level=" + newer], "newer.json：关卡：schema_version 是 2，"], [[], "没有指定关卡文件"]]:
+		var output := []
+		OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), SCENE,
+				"--quit-after", "5", "--"] + case[0], output, true)
+		_check(output[0].contains(case[1]), "command line %s: %s" % [case[0], output])
 
 # --- 1. entry -----------------------------------------------------------------
 
@@ -469,6 +479,11 @@ func _exit_kinds() -> void:
 		await _ticks(6)
 		await _hold("move_up", func(): return stage.clear, "climb out")
 		await _ended("ladder")
+	if await _open(_level([_room("a", 40, 200, "ladder")], "no-ladder")):
+		var tips := [stage._tips()]
+		await _walk(200)
+		await _ticks(20)
+		_check(stage.passage.near_exit and not stage.clear and tips + [stage._tips()] == [["出口缺少梯子"], ["出口缺少梯子"]], "exit without a ladder: %s" % [stage._tips()])
 	if await _open(_level([_room("a", 40, 0, "")], "no-exit")):
 		await _walk(200)
 		_check(not stage.clear and stage._tips() == ["这里没有出口"], "room without exit: %s" % [stage._tips()])
@@ -478,11 +493,12 @@ func _exit_kinds() -> void:
 func _two_rooms() -> void:
 	# The start and the targets decide the order, not the list.
 	if not await _open(_level([_room("b", 40, 200, "hall"), _room("a", 40, 200, "hall", "b.start")], "chain")): return
-	_check(stage.route.size() == 2 and stage._title() == "01/02 A", "chain starts at %s" % stage._title())
+	_check(stage.route.size() == 2 and stage._title() == "01/02 A" and not stage.passage.last, "chain starts at %s" % stage._title())
 	await _hold("move_right", func(): return stage.zone == 1, "leave room a")
 	_check(not stage.clear, "cleared between rooms")
 	await _wait(_standing, "stand in room b")
 	await _ticks(30)
+	_check(stage.passage.last, "no flag at the last exit")
 	_check(stage._title() == "02/02 B" and stage.player.position.x < 150 and not stage.clear, "room b: %s %s" % [stage._title(), stage.player.position])
 	await _hold("move_right", func(): return stage.clear, "exit of room b")
 	_check(stage.zone == 1 and clears == 1 and stage.retries == 0, "chain ended in zone %d, cleared %d times" % [stage.zone, clears])

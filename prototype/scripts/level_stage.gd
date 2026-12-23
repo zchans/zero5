@@ -34,6 +34,11 @@ func _open() -> bool:
 	for problem in problems: printerr(problem)
 	return false
 
+func _tips() -> Array[String]:
+	var here := route.zone(zone)
+	if Builder.lacks_ladder(here.exit_kind, here.cells): return ["出口缺少梯子"]
+	return super()
+
 func _draw_hud() -> void:
 	if problems.is_empty():
 		super()
@@ -41,12 +46,14 @@ func _draw_hud() -> void:
 	hud.draw_rect(Rect2(0, 0, 240, 160), UI.INK)
 	UI.text(hud, "关卡没有载入，共 %d 处问题" % problems.size(), Vector2(6, 14), 10, UI.ACCENT)
 	var y := 20.0
-	var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_GRAPHEME_BOUND
+	var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 	for i in problems.size():
-		var height := UI.FONT.get_multiline_string_size(problems[i], HORIZONTAL_ALIGNMENT_LEFT, 228, 9, -1, flags).y
+		# A first problem too long for the page is cut, so that something always shows.
+		var lines := int((136 - y) / UI.FONT.get_height(9)) if i == 0 else -1
+		var height := UI.FONT.get_multiline_string_size(problems[i], HORIZONTAL_ALIGNMENT_LEFT, 228, 9, lines, flags).y
 		if y + height > 136:
 			UI.text(hud, "还有 %d 处，见控制台" % (problems.size() - i), Vector2(6, 144), 9, UI.MUTED)
 			break
-		hud.draw_multiline_string(UI.FONT, Vector2(6, y + UI.FONT.get_ascent(9)), problems[i], HORIZONTAL_ALIGNMENT_LEFT, 228, 9, -1, UI.TEXT, flags)
+		hud.draw_multiline_string(UI.FONT, Vector2(6, y + UI.FONT.get_ascent(9)), problems[i], HORIZONTAL_ALIGNMENT_LEFT, 228, 9, lines, UI.TEXT, flags)
 		y += height + 3
 	UI.text(hud, "%s 返回标题" % InputPrompts.label([&"pause"]), Vector2(6, 156), 9, UI.MUTED)

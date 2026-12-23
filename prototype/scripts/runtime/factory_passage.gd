@@ -179,7 +179,7 @@ func _sign(x: int, y: int, number: int, color: Color) -> void:
 		_box(x-3,y-1,1,7,color)
 		for i in 5: _box(x-2,y-1+i,5-2*absi(i-2),1,color)
 		return
-	for digit in [number / 10, number % 10]:
+	for digit in [number / 10 % 10, number % 10]:
 		for i in 15:
 			if DIGITS[digit] & (1 << (14-i)):
 				_box(x-4+i%3, y+i/3, 1, 1, color)

@@ -532,7 +532,7 @@ func _title() -> String:
 func _draw_hud() -> void:
 	if not player: return
 	hud.draw_rect(Rect2(0,0,240,16),Color("091527ed"))
-	UI.text(hud,_title(),Vector2(5,12),9,UI.ACCENT)
+	UI.text(hud,_title(),Vector2(5,12),9,UI.ACCENT,TIP_X-9)
 	var back := "%s 返回" % InputPrompts.label([&"pause"])
 	var back_x := 236.0-ceilf(UI.width_of(back,9))
 	var room := back_x-TIP_X-4

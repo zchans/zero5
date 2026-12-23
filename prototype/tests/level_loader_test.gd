@@ -46,6 +46,7 @@ func _run() -> void:
 	_demo_data()
 	var nodes := await _demo_scene()
 	_two_rooms()
+	_styles()
 	_registry(nodes)
 	_errors()
 	_hostile_text()
@@ -185,7 +186,6 @@ func _two_rooms() -> void:
 	if not _usable(built, "two rooms"): return
 	# Levels cannot hold a ladder yet, so nobody can leave through this exit.
 	_check(built.notes.size() == 1 and built.notes[0].begins_with("level_two_rooms.json：yard.exit：ladder"), "two rooms notes %s" % [built.notes])
-	_check(built.route.zone(0).hint(Vector2(520, 273), 0) == ["出口缺少梯子"], "two rooms tip")
 	_check(built.route.size() == 2 and built.route.zone(0).id == "yard" and built.route.zone(1).id == "cellar", "play order")
 	if built.route.size() != 2: return
 	var yard: Zone = built.route.zone(0)
@@ -230,6 +230,23 @@ func _defaults(properties: Dictionary) -> Dictionary:
 	var out := {}
 	for key in properties: if properties[key].has("default"): out[key] = _ints(properties[key].default)
 	return out
+
+func _styles() -> void:
+	for style: String in ["hall", "shutter", "lock", "drop", "bend", "ladder", "boss"]:
+		var level: Dictionary = demo.duplicate(true)
+		level.rooms[0].objects[0].properties = {"style": style, "target": "b.start"}
+		level.rooms[0].objects[0].at = [100, 80]
+		level.rooms.append(_room("b"))
+		level.rooms[1].objects[0].at = [23, 144]
+		var built: Builder = _load(JSON.stringify(level)).built
+		if not _usable(built, "style " + style): continue
+		var zone := built.route.zone(0)
+		var door := style in ["shutter", "lock", "boss"]
+		_check(zone.exit_kind == Zone.Exit[style.to_upper()], "style %s is exit %d" % [style, zone.exit_kind])
+		# A door hangs in the right edge, so its x in the map means nothing.
+		_check(zone.exit == Vector2(442 if door else 100, 80) and zone.hint(Vector2(300, 65), 0) == ([] if door else ["向左前进"]),
+				"style %s at %s, tip %s" % [style, zone.exit, zone.hint(Vector2(300, 65), 0)])
+		_check(built.notes.size() == int(door or style == "ladder"), "style %s notes %s" % [style, built.notes])
 
 func _registry(offsets: Dictionary) -> void:
 	var tools := repo.path_join("tools/level")
@@ -386,6 +403,7 @@ func _errors() -> void:
 	for key in ["patrol", "cooldown", "template"]: _case("missing " + key, {ra + "properties/" + key: gone}, a, [key, "巡逻", "冷却", "模板"])
 	_case("missing style", {re + "properties/style": gone}, exit, ["style", "样式"])
 	_case("missing target", {re + "properties/target": gone}, exit, ["target", "通往"])
+	_case("pad height", {rp + "size": [40, 8]}, pad, ["高", "8"])
 	_case("pad without size", {rp + "size": gone}, pad, ["size", "尺寸"])
 	# Independent mistakes are all reported, by the loader and by the builder.
 	for group in [[{"rooms/0/terrain/1/rect": [0, 144, 480, 15], ra + "at": [999, 144], "rooms/0/objects/2/extra": 1, "name": 5},

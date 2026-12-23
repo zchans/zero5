@@ -6,6 +6,7 @@ extends RefCounted
 const Loader := preload("res://scripts/runtime/level_loader.gd")
 const Route := preload("res://scripts/runtime/stage_route.gd")
 const Zone := preload("res://scripts/runtime/stage_zone.gd")
+const Passage := preload("res://scripts/runtime/factory_passage.gd")
 const TERRAIN := {"solid": "#"}  # characters of stage_zone.gd
 const TEMPLATES := {"factory_guard": "res://scripts/factory_guard.gd"}
 const STYLES := {"hall": Zone.Exit.HALL, "shutter": Zone.Exit.SHUTTER, "lock": Zone.Exit.LOCK, "drop": Zone.Exit.DROP,
@@ -18,6 +19,11 @@ const KINDS := {
 	"exit": {"style": STYLES, "target": [TYPE_STRING, ""]},
 }
 const PAD_HEIGHT := 6
+# A door hangs in the right edge of its room, whatever x the map gives it. The tips
+# need a point in front of it: this far from the edge, as in the factory.
+const DOOR_FRONT := 38
+# The leaf of an entry door pushes out a player who starts closer to the edge than this.
+const DOOR_ROOM := 24
 
 var source: String
 var route: Route
@@ -100,12 +106,16 @@ func _check_target(id: String, place: String, field: String) -> void:
 func _chain(level: Dictionary) -> Array:
 	var specs := []
 	var played := {}
+	var behind_door := false
 	var at: String = level.start
 	while at:
 		var room: Dictionary = _starts[at][0]
 		var way: Dictionary = _exits.get(room.id, {})
 		played[room.id] = true
 		specs.append(_zone(room, _starts[at][1], way))
+		if behind_door and _starts[at][1].x < DOOR_ROOM:
+			notes.append(_say(at, "从门进来的出生点离左边至少 %d px，现在是 %d，重试时会被门推开" % [DOOR_ROOM, _starts[at][1].x]))
+		behind_door = way and Passage.is_door(STYLES[way.properties.style])
 		at = way.properties.target if way else ""
 		if at and played.has(_starts[at][0].id):
 			problems.append(_say(way.id, "target 通往已经走过的房间 %s，目前只能一路向前" % _starts[at][0].id))
@@ -113,6 +123,10 @@ func _chain(level: Dictionary) -> Array:
 	for room: Dictionary in level.rooms:
 		if not played.has(room.id): notes.append(_say("房间 " + room.id, "没有出口通到这里，试玩时不会出现"))
 	return specs
+
+# Whether nobody can leave through the exit because there is nothing to climb.
+static func lacks_ladder(exit_kind: int, cells: Array) -> bool:
+	return exit_kind == Zone.Exit.LADDER and not "H" in "".join(cells)
 
 func _zone(room: Dictionary, start: Vector2i, way: Dictionary) -> Dictionary:
 	var size: Vector2i = room.size / Zone.CELL
@@ -131,10 +145,9 @@ func _zone(room: Dictionary, start: Vector2i, way: Dictionary) -> Dictionary:
 	if way:
 		spec.exit = Vector2(way.at)
 		spec.exit_kind = STYLES[way.properties.style]
-		spec.hints = [{"text": ["向左前进"], "x": Vector2(way.at.x, INF)}]
-		if spec.exit_kind == Zone.Exit.LADDER and not "H" in "".join(rows):
-			notes.append(_say(way.id, "ladder 出口要爬梯子离开，这个房间没有梯子，试玩时走不出去"))
-			spec.hints = [{"text": ["出口缺少梯子"]}]
+		if Passage.is_door(spec.exit_kind): spec.exit.x = room.size.x - DOOR_FRONT
+		else: spec.hints = [{"text": ["向左前进"], "x": Vector2(way.at.x, INF)}]
+		if lacks_ladder(spec.exit_kind, rows): notes.append(_say(way.id, "ladder 出口要爬梯子离开，这个房间没有梯子，试玩时走不出去"))
 	else:
 		spec.hints = [{"text": ["这里没有出口"]}]
 	return spec
