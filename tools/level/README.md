@@ -1,6 +1,6 @@
 # 关卡类型表与坐标约定
 
-地图用 [Tiled](https://www.mapeditor.org/) 编辑，存为 `levels/*.tmj`。地图里能放什么、每个属性的默认值和范围，都登记在 [catalog.json](catalog.json)。样例是 [levels/demo.tmj](../../levels/demo.tmj)，图块为原创灰盒。动手搭关卡见[在 Tiled 里搭关卡](../tiled/README.md)，本文讲格式。检查和导出的命令见[导出说明](EXPORT.md)，在游戏里打开见[试玩说明](PLAY.md)，让 AI 提修改方案见[提案说明](PROPOSALS.md)。
+地图用 [Tiled](https://www.mapeditor.org/) 编辑，存为 `levels/*.tmj`。地图里能放什么、每个属性的默认值和范围，都登记在 [catalog.json](catalog.json)。样例是 [levels/demo.tmj](../../levels/demo.tmj)，图块为原创灰盒。动手搭关卡见[在 Tiled 里搭关卡](../tiled/README.md)，本文讲格式。检查和导出的命令见[导出说明](EXPORT.md)，在游戏里打开见[试玩说明](PLAY.md)，让 AI 提修改方案见[提案说明](PROPOSALS.md)，比较和采纳见[方案说明](REVIEW.md)。
 
 请用 Tiled 1.12.2。旧版 1.8.2 保存时会丢掉图层的 `class`，地图随即失效，其他版本没有试过。
 
