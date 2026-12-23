@@ -7,6 +7,7 @@ const Passage := preload("res://scripts/runtime/factory_passage.gd")
 const UI := preload("res://scripts/ui_style.gd")
 const Hellbat := preload("res://scripts/factory_hellbat.gd")
 const Backdrop := preload("res://scripts/runtime/factory_backdrop.gd")
+const SETTINGS_MENU := preload("res://scripts/settings_menu.gd")
 # Former layout of the zone data, for tests that still index it.
 static var PADS := Factory.old_parts("pads")
 static var PATROLS := Factory.old_parts("guards")
@@ -23,8 +24,10 @@ var door_art := Passage.Door.new()
 var belt_ticks := 0
 var clear := false
 var _retrying := false
+var manual_paused := false
 var hud := Control.new()
 var gauges := preload("res://scripts/runtime/health_gauges.gd").new()
+var settings_menu: SettingsMenu
 var layer := 2
 var zone := 0
 var elapsed := 0
@@ -65,8 +68,15 @@ func _ready() -> void:
 	music.bus = &"Music"
 	music.volume_db = -8
 	add_child(music)
+	$Interface.process_mode = Node.PROCESS_MODE_ALWAYS
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$Interface.add_child(hud)
 	$Interface.add_child(gauges)
+	settings_menu = SETTINGS_MENU.new()
+	settings_menu.size = Vector2(240, 160)
+	settings_menu.bind_settings(get_node("/root/SettingsService"))
+	settings_menu.close_requested.connect(_close_settings_menu)
+	$Interface.add_child(settings_menu)
 	hud.draw.connect(_draw_hud)
 	var view := preload("res://scripts/runtime/stage_view.gd").new()
 	view.present.connect(_present)
@@ -533,7 +543,7 @@ func _draw_hud() -> void:
 	if not player: return
 	hud.draw_rect(Rect2(0,0,240,16),Color("091527ed"))
 	UI.text(hud,_title(),Vector2(5,12),9,UI.ACCENT,TIP_X-9)
-	var back := "%s 返回" % InputPrompts.label([&"pause"])
+	var back := "%s 暂停" % InputPrompts.label([&"pause"])
 	var back_x := 236.0-ceilf(UI.width_of(back,9))
 	var room := back_x-TIP_X-4
 	UI.text(hud,UI.fit(_tips(),room,9),Vector2(TIP_X,12),9,UI.TEXT,room)
@@ -546,11 +556,32 @@ func _draw_hud() -> void:
 		var choices := "%s 重试    %s 返回标题" % [InputPrompts.result_retry_label(),InputPrompts.result_title_label()]
 		UI.text(hud,choices,Vector2(minf(64,202-ceilf(UI.width_of(choices,9))),101),9)
 
+func _open_settings_menu() -> void:
+	manual_paused = true
+	get_tree().paused = true
+	settings_menu.open_menu()
+
+func _close_settings_menu() -> void:
+	manual_paused = false
+	get_tree().paused = false
+	if is_instance_valid(player):
+		player.suppress_menu_close_inputs_until_released()
+
 func _unhandled_input(event: InputEvent) -> void:
-	if clear and InputPrompts.is_result_retry(event):
-		get_tree().reload_current_scene()
-	elif event.is_action_pressed("pause") or (clear and event.is_action_pressed("ui_accept")):
-		get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
+	if clear:
+		if InputPrompts.is_result_retry(event):
+			get_tree().reload_current_scene()
+		elif event.is_action_pressed("pause") or event.is_action_pressed("ui_accept"):
+			get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
+		return
+	if not is_instance_valid(player):
+		if event.is_action_pressed("pause"):
+			get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
+		return
+	if event.is_action_pressed("pause") and not event.is_echo() and door_phase == Door2D.NONE:
+		if is_instance_valid(settings_menu) and not settings_menu.is_menu_open():
+			_open_settings_menu()
+			get_viewport().set_input_as_handled()
 
 func _exit_tree() -> void:
 	music.stop()

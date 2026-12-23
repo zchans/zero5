@@ -430,3 +430,13 @@
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　审核合并 claude/ed03-loader-179798361212506。随后按 list 核对队列，主线领取 ED04，先读 tools/level/README.md 和 tools/level/EXPORT.md 的“交给 ED04 和 ED05”。ED07 可由其他代号并行。
 - 整合　2026-12-23 用户授权直接合入 main，将 976ddaf 压缩合并到 9d2d035，未经 Codex 审核。合并前再次核验领取仍为 VERIFIED，main 无新提交，内容与已验收的分支一致，只改交接说明。
+
+## 2026-12-23T00:25:30Z | UI01 | Antigravity | 已完成
+- 开始时间　2026-12-22T23:06:26Z
+- 基线　main 4905776 起步，收尾变基至 origin/main 88a81bd（含 Claude 的 ED02、ED03 与 ED04 占位），保留 ED03 顶栏截短。
+- 改动　核查项目画风规范与本地 RMZ3 原作菜单素材（`assets_local/rmz3_menu/`），统一更新开始页面、游戏内暂停菜单与通讯终端为 240×160 RMZ3 蓝图网格与金属铆钉外框画风。本地构建惰性复用原作武器图标、动态四角括号光标切片与 Zero 头像（仅裁切 48×48 无日文区域），便携包自动回退为同风格像素绘制以保持双包隔离。新增游戏内资料库（4 大分类 13 份中文档案，支持动态键位替换与终端自动归档）及双栏/分页阅读器，开始页面与暂停菜单补给页均可进入。重做装备切换、P 罐（储能罐）实时计量与回复预览、可读键帽与滚动条、系统页左右切换与二次确认提示、20 格像素音量滑块，补齐 16-Tick 翻页滑动与 8-Tick 武器选择器展开动画，新增不与键盘抢焦点的鼠标悬停/点击/滚轮交互，并为修理工厂与海堤接力接入完整暂停菜单。截屏复核后精修了矮行光标四角切片高度与操作页键帽右边距。
+- 文件　新增 prototype/scripts/runtime/rmz_menu_art.gd、archive_data.gd、archive_reader.gd 与对应 .uid，新增 prototype/tests/menu_ui_upgrade_test.gd 与 .uid；修改 prototype/scripts/ui_style.gd、initial_menu.gd、settings_menu.gd、interaction_terminal.gd、repair_lab.gd、skyway.gd、tools/build_playtest_pack.gd（仅 local 包加入 rmz3_menu 贴图）；同步 TASKS.md、ROADMAP.md、HANDOFF.md、prototype/ASSET_INVENTORY.md、prototype/BASE_SYSTEMS.md、prototype/README.md。
+- 验证　变基前全套通过 bash tools/build_playtest.sh check、bash tools/cloud_smoke.sh（28 项）与隔离存档 run_foundation_tests.sh（54 项，含 menu_ui_upgrade_test 46 项断言），并经 Xvfb 截取 13 张实拍图逐张检查排版与光标对齐；变基至 88a81bd 后复跑 level_loader_test、level_play_test、repair_lab_test、menu_ui_upgrade_test、input_prompts_test、audio_release_test 及 bash tools/build_playtest.sh check 全部通过。未测实体显卡、真实手柄、真实声卡听感与 Windows 桌面启动。
+- 遗留　未重建预构建本地/便携构建包与 Windows ZIP；实体显卡、真实手柄及 Windows 实机验收待后续进行。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　`ED04` 已由 Claude 领取、`REF01` 仍在进行中；若需继续编辑器主线可待 `ED04` 合入或并行领取 `ED07`。

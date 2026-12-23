@@ -1,18 +1,16 @@
 # 当前开发交接
 
-## 2026-12-23T00:14:16Z | ED03 | Claude | 已完成
+## 2026-12-23T00:25:30Z | UI01 | Antigravity | 已完成
 
-**导出的地图现在可以直接在游戏里玩。** 改地图、导出、再打开，地形和守卫就跟着变，不用改代码。命令和规则见[试玩说明](tools/level/PLAY.md)。领取凭据 `9d2d035`，工作分支 `claude/ed03-loader-179798361212506` 的 `976ddaf` 按用户授权直接压缩合入 main，基线 `9d2d035`，未经 Codex 审核。
+**开始页面、游戏内暂停菜单、通讯终端与游戏内资料阅读器已统一升级为 RMZ3 像素画风，并补齐光标/鼠标交互与全关卡暂停接入。** 本地构建按需复用 `assets_local/rmz3_menu/` 的武器图标、动态四角括号光标切片与 Zero 头像区域（不含烘焙日文），便携包自动回退为同配色像素绘制并继续通过双包隔离检查。基线为 `main 88a81bd`（含 Claude 已合入的 ED02/ED03 与进行中的 ED04 占位）。
 
-- 关卡和工厂共用同一套流程，角色、守卫、踏板、镜头、门和重试没有另写一份。工厂的回放摘要与改动前一致。
-- 走到最后一个房间的出口就过关。守卫的巡逻半径和首次冷却按地图里的值生效。
-- 版本不对、文件损坏或含有不认识的内容时，游戏停在错误页，写明文件、对象和原因，不会换成旧布局或工厂。
-- 分别挪一名守卫、挪踏板、删一格地形，再导出截图比较，镜头中都只有目标处变化。
-- 新增的加载测试 548 项和通关测试 122 项通过，后者用真实按键，四档帧率结果一致。快速测试 30 项、基础测试 55 项、工具测试 87 项和双包检查通过。
-- 导出和打开要用 `&&` 连着运行。地图有错时导出会失败并保留上一次的文件，单独打开看到的就是旧布局。
-- 地图里还不能放梯子，所以 `ladder` 出口暂时走不出去，游戏会提示，由 ED13 接入。分支和往返由 ED11 接入。
-- 以后登记的新类型还要在 `level_builder.gd` 里接入，否则含有它的关卡打不开，漏掉时测试会报错。
-- 额度未知，按不足处理，推送核验后暂停。`ED04`、`ED07` 可由不同代号并行领取，主线先做 `ED04`，读[任务书](tasks/EDITOR.md#ed04)。`ED05` 和 `ED06` 要等 `ED04`，给 ED05 的说明在[试玩说明](tools/level/PLAY.md#交给-ed05)。
+- **共享 RMZ3 像素 UI 与素材层**：[ui_style.gd](prototype/scripts/ui_style.gd) 新增蓝图网格、金属铆钉外框与斜角 L/R 页签、青色倒角面板、阴影文字、分段计量条、键帽与滚动条原语；[rmz_menu_art.gd](prototype/scripts/runtime/rmz_menu_art.gd) 惰性静态缓存本地原作素材并按行高自适应裁切 9 宫格四角光标，避免矮行碰边和切场对象增长。
+- **游戏内材料阅读**：新增 [archive_data.gd](prototype/scripts/runtime/archive_data.gd)（行动手册、世界档案、任务简报、通讯记录 4 类共 13 份中文材料，支持动态键位替换与未读追踪）与 [archive_reader.gd](prototype/scripts/runtime/archive_reader.gd)（秘密磁盘风格双栏列表 + 全屏分页阅读器）；[interaction_terminal.gd](prototype/scripts/interaction_terminal.gd) 同步为青色倒角样式并在交互时自动归档至通讯记录。
+- **开始页面与暂停菜单**：[initial_menu.gd](prototype/scripts/initial_menu.gd) 新增滚动菜单与「资料档案」入口、全项动态右侧简报卡（Zero 头像、当前方案与主副武器、存档/P 罐余量、未读资料数）及鼠标/滚轮支持；[settings_menu.gd](prototype/scripts/settings_menu.gd) 补齐真正的 16-Tick 水平滑动翻页与 8-Tick 武器选择器展开动画，修复装备页/系统页左右键交互，补全 P 罐与生命实时计量条、补给页内嵌资料阅读入口、可读键帽与 20 格音量滑块。
+- **全关卡暂停接入**：[repair_lab.gd](prototype/scripts/repair_lab.gd) 与 [skyway.gd](prototype/scripts/skyway.gd) 已接入 `SettingsMenu`，游戏内按暂停打开完整菜单（结算界面仍保留原有重开/返回标题操作），且不修改 `SessionService` 存档状态，同时保留 ED03 的顶栏截短。
+- **验证**：变基前通过 `bash tools/build_playtest.sh check`、`bash tools/cloud_smoke.sh`（28 项）与隔离存档 `run_foundation_tests.sh`（54 项，含新增 `menu_ui_upgrade_test.gd` 46 项断言）并经 Xvfb 截取 13 张实拍图核查；变基至 `88a81bd` 后复跑 `level_loader_test`、`level_play_test`、`repair_lab_test`、`menu_ui_upgrade_test`、`input_prompts_test`、`audio_release_test` 与 `bash tools/build_playtest.sh check` 全部通过。
+- **遗留**：实机手柄、实体显卡与 Windows 桌面视觉/听感未测，未重建预构建构建包。
+- **额度**：未知，按不足处理，推送核验后暂停。队列中 `ED04` 由 Claude 持有、`REF01` 仍在进行中；若需继续编辑器主线可待 `ED04` 合入或并行领取 `ED07`。
 
 ## GitHub 进度
 

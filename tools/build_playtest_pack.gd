@@ -34,7 +34,7 @@ func _init() -> void:
 		# Raw bytes are decoded at runtime. Keep these out of portable builds.
 		for path in preload("res://scripts/runtime/factory_map.gd").SOURCES + preload("res://scripts/runtime/hellbat_frames.gd").sources():
 			_add(path)
-		for dir in ["rmz3_hud","rmz3_classic_enemies","zero_mmz3/frames","zero_mmz3/resources","zero_mmz3/ladder_effects","zero_mmz3/library/frames","zero_mmz3/library/resources"]:
+		for dir in ["rmz3_hud","rmz3_menu/weapons","rmz3_menu/cursors","rmz3_menu/backgrounds","rmz3_classic_enemies","zero_mmz3/frames","zero_mmz3/resources","zero_mmz3/ladder_effects","zero_mmz3/library/frames","zero_mmz3/library/resources"]:
 			_tree("res://assets_local/" + dir)
 		for path in ["library/catalog.json","oam_reference/manifest.json"]:
 			_add("res://assets_local/zero_mmz3/" + path)

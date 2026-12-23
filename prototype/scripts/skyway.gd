@@ -3,6 +3,7 @@ extends Node2D
 const UI := preload("res://scripts/ui_style.gd")
 const Guard := preload("res://scripts/foundry_enemy.gd")
 const Sensor := preload("res://scripts/foundry_hurtbox.gd")
+const SETTINGS_MENU := preload("res://scripts/settings_menu.gd")
 const DECKS := [
 	Rect2(0,140,238,20), Rect2(278,124,216,36), Rect2(540,140,172,20),
 	Rect2(752,124,150,36), Rect2(946,108,104,52), Rect2(1090,140,350,20),
@@ -16,11 +17,13 @@ const FINISH := 1406
 var player: FeelPlayer
 var guards: Array[PatrolEnemy] = []
 var clear := false
+var manual_paused := false
 var ticks := 0
 var retries := 0
 var lit := false
 var hud := Control.new()
 var gauges := preload("res://scripts/runtime/health_gauges.gd").new()
+var settings_menu: SettingsMenu
 @onready var camera: Camera2D = $Camera2D
 
 func _ready() -> void:
@@ -48,8 +51,15 @@ func _ready() -> void:
 			add_child(guard)
 			guards.append(guard)
 			break
+	$Interface.process_mode = Node.PROCESS_MODE_ALWAYS
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$Interface.add_child(hud)
 	$Interface.add_child(gauges)
+	settings_menu = SETTINGS_MENU.new()
+	settings_menu.size = Vector2(240, 160)
+	settings_menu.bind_settings(get_node("/root/SettingsService"))
+	settings_menu.close_requested.connect(_close_settings_menu)
+	$Interface.add_child(settings_menu)
 	hud.draw.connect(_draw_hud)
 	var view := preload("res://scripts/runtime/stage_view.gd").new()
 	view.present.connect(_present)
@@ -90,11 +100,28 @@ func _present() -> void:
 	queue_redraw()
 	hud.queue_redraw()
 
+func _open_settings_menu() -> void:
+	manual_paused = true
+	get_tree().paused = true
+	settings_menu.open_menu()
+
+func _close_settings_menu() -> void:
+	manual_paused = false
+	get_tree().paused = false
+	if is_instance_valid(player):
+		player.suppress_menu_close_inputs_until_released()
+
 func _unhandled_input(event: InputEvent) -> void:
-	if clear and InputPrompts.is_result_retry(event):
-		get_tree().reload_current_scene()
-	elif event.is_action_pressed("pause") or (clear and event.is_action_pressed("ui_accept")):
-		get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
+	if clear:
+		if InputPrompts.is_result_retry(event):
+			get_tree().reload_current_scene()
+		elif event.is_action_pressed("pause") or event.is_action_pressed("ui_accept"):
+			get_tree().change_scene_to_file("res://scenes/initial_menu.tscn")
+		return
+	if event.is_action_pressed("pause") and not event.is_echo():
+		if is_instance_valid(settings_menu) and not settings_menu.is_menu_open():
+			_open_settings_menu()
+			get_viewport().set_input_as_handled()
 
 func _draw() -> void:
 	var left := camera.position.x - 120
@@ -136,4 +163,4 @@ func _draw_hud() -> void:
 		UI.text(hud,"用时 %.2f 秒    重试 %d 次" % [ticks/60.0,retries], Vector2(44,85),9)
 		UI.text(hud,"%s 重开    %s 返回标题" % [InputPrompts.result_retry_label(),InputPrompts.result_title_label()],Vector2(44,101),9)
 	elif player.position.x < 100:
-		UI.text(hud,"向右到达灯塔    %s 返回" % InputPrompts.label([&"pause"]),Vector2(12,38),9)
+		UI.text(hud,"向右到达灯塔    %s 暂停" % InputPrompts.label([&"pause"]),Vector2(12,38),9)
