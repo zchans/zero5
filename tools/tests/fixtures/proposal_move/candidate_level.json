@@ -1,0 +1,57 @@
+{
+  "format": "zero5-level",
+  "schema_version": 1,
+  "id": "proposal-move",
+  "name": "移动示例",
+  "start": "east.start",
+  "properties": {},
+  "rooms": [
+    {
+      "id": "cellar",
+      "name": "地下金库",
+      "size": [240, 160],
+      "properties": {},
+      "terrain": [{"kind": "solid", "rect": [0, 128, 240, 32]}],
+      "objects": [
+        {
+          "id": "cellar.vault-keeper",
+          "kind": "guard",
+          "name": "暗格看守",
+          "at": [120, 128],
+          "properties": {"cooldown": 75, "patrol": 12, "template": "factory_guard"}
+        }
+      ]
+    },
+    {
+      "id": "east",
+      "name": "东侧场地",
+      "size": [480, 160],
+      "properties": {},
+      "terrain": [{"kind": "solid", "rect": [0, 128, 480, 32]}],
+      "objects": [
+        {
+          "id": "east.exit",
+          "kind": "exit",
+          "name": "出口",
+          "at": [464, 128],
+          "properties": {"style": "hall", "target": ""}
+        },
+        {
+          "id": "east.guard-a",
+          "kind": "guard",
+          "name": "守卫 A",
+          "at": [320, 128],
+          "properties": {"cooldown": 75, "patrol": 12, "template": "factory_guard"}
+        },
+        {
+          "id": "east.guard-b",
+          "kind": "guard",
+          "name": "守卫 B",
+          "at": [432, 128],
+          "properties": {"cooldown": 75, "patrol": 12, "template": "factory_guard"}
+        },
+        {"id": "east.start", "kind": "player_start", "name": "出生点", "at": [40, 128], "properties": {}}
+      ]
+    }
+  ]
+}

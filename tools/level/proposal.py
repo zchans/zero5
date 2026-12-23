@@ -262,7 +262,7 @@ class Trial:
     def finish(self):
         """What can only be told once all of it is done. Gives the level of the copy, or None."""
         left, _, width, _ = self.scope.area
-        for change in self.changes:
+        for change in {change["id"]: change for change in self.changes}.values():  # the last one of each object
             item = self.items.get(change["id"])
             if item is None:
                 continue

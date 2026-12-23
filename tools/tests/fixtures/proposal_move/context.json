@@ -1,0 +1,97 @@
+{
+  "format": "zero5-context",
+  "schema_version": 1,
+  "selection_id": "arena-east",
+  "base_revision": "sha256:426bdd308426cc4181b3d15ee7d26aa25d2c7f8c06fa428d8681d0954866f9be",
+  "goal": "刚落地别马上挨打，让我站着能打到",
+  "room": {"id": "east", "name": "东侧场地", "size": [480, 160]},
+  "area": [240, 0, 240, 160],
+  "objects": [
+    {
+      "id": "east.guard-a",
+      "kind": "guard",
+      "name": "守卫 A",
+      "at": [304, 128],
+      "properties": {"cooldown": 75, "patrol": 12, "template": "factory_guard"},
+      "allowed": ["move", "set cooldown", "set template"],
+      "refused": {"remove": "巡逻半径已锁定", "set patrol": "巡逻半径已锁定"}
+    },
+    {
+      "id": "east.guard-b",
+      "kind": "guard",
+      "name": "守卫 B",
+      "at": [432, 128],
+      "properties": {"cooldown": 75, "patrol": 12, "template": "factory_guard"},
+      "allowed": [],
+      "refused": {
+        "move": "这个对象已锁定",
+        "remove": "这个对象已锁定",
+        "set cooldown": "这个对象已锁定",
+        "set patrol": "这个对象已锁定",
+        "set template": "这个对象已锁定"
+      }
+    }
+  ],
+  "kinds": {
+    "guard": {
+      "label": "守卫",
+      "add": true,
+      "properties": {
+        "template": {
+          "label": "敌人模板",
+          "type": "string",
+          "values": ["factory_guard"],
+          "default": "factory_guard"
+        },
+        "patrol": {"label": "巡逻半径", "type": "float", "unit": "px", "min": 1, "max": 240, "default": 12},
+        "cooldown": {"label": "首次开火冷却", "type": "int", "unit": "tick", "min": 0, "max": 600, "default": 75}
+      }
+    }
+  },
+  "nearby": {
+    "area": [0, 0, 480, 160],
+    "objects": [
+      {
+        "id": "east.exit",
+        "kind": "exit",
+        "name": "出口",
+        "at": [464, 128],
+        "properties": {"style": "hall", "target": ""}
+      },
+      {"id": "east.start", "kind": "player_start", "name": "出生点", "at": [40, 128], "properties": {}}
+    ],
+    "terrain": [{"kind": "solid", "rect": [0, 128, 480, 32]}]
+  },
+  "used_ids": ["east.exit", "east.guard-a", "east.guard-b", "east.start"],
+  "rules": [
+    "坐标是房间内的整数像素，向右、向下为正。守卫的位置是脚底，也就是脚下地面的 y。时间单位是 60 Hz 的帧。",
+    "玩家的画面是 240 × 160 px，顶部 16 px 是状态栏。",
+    "守卫在脚点左右各走一个巡逻半径，整段都要有地面，身体宽 18、高 30 px，不能碰到地形。",
+    "玩家从进房间的那一边过来，在离守卫 56 到 96 px 的地方站着和跑着都要能打到，子弹要和守卫重叠至少 4 px。",
+    "一屏里最多 2 名守卫。",
+    "area 是 [左, 上, 宽, 高]。改动前后的位置和改动后的整段巡逻都要在里面。",
+    "每组单独成立，人会只选其中几组。必须一起用的改动放进同一组。确实要依赖前面的组时写 \"needs\": [\"那组的 id\"]。"
+  ],
+  "findings": [],
+  "answer": {
+    "limits": {"ops": 20, "groups": 10, "needs": "可省略", "reason": "一行，最多 200 个字", "name": "一行，最多 40 个字"},
+    "operations": {
+      "move": ["after", "before", "id"],
+      "set": ["after", "before", "field", "id"],
+      "add": ["at", "id", "kind", "name（可省略）", "properties（可省略）"],
+      "remove": ["before", "id"]
+    },
+    "example": {
+      "schema_version": 1,
+      "base_revision": "照抄上面的 base_revision",
+      "selection_id": "arena-east",
+      "groups": [
+        {
+          "id": "小写字母开头的编号",
+          "reason": "为什么这样改，一句话",
+          "ops": [{"op": "move", "id": "房间.对象", "before": [0, 0], "after": [16, 0]}]
+        }
+      ]
+    }
+  }
+}
