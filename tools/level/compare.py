@@ -50,7 +50,7 @@ def covers(old, new):
     """Whether a finding tells nothing that another one did not tell already."""
     if any(old.get(name) != new.get(name) for name in ("rule", "room")) or LEVELS.index(old["level"]) > LEVELS.index(new["level"]):
         return False
-    if new["rule"] == "crowd":  # fewer of the same guards are no new crowd
+    if new["rule"] in ("crowd", "close"):  # fewer of the same guards are nothing new
         return set(new["objects"]) <= set(old["objects"])
     if old["objects"] != new["objects"]:
         return False

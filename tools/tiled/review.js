@@ -379,15 +379,26 @@ zero5.push(function (z5) {
     function describe(plan, free, { dialog, button, label, row }) {
         const { proposal } = plan, { wanted: ticked, about, details } = review.plans[shown], wanted = ticked || [];
         const groups = (proposal.groups || []).filter(group => !group.ok).concat((proposal.groups || []).filter(group => group.ok));
-        if (about) label([about].concat(details || []).join("\n"));
+        const part = !!details && groups.some(group => !wanted.includes(group.id));
+        if (about) label([about].concat(part ? "下面是按全部改动说的，你没有全选" : [], details || []).join("\n"));
         label(conclusion(plan));
+        const lines = [];
+        for (const [found, word] of [[plan.new, "多出"], [plan.eased, "减轻"], [plan.gone, "消除"]])
+            for (const finding of found || [])
+                lines.push(word + "　" + LEVELS[finding.level] + "　" + (word === "多出" && finding.level === "fail" ? finding.text : finding.title));
+        if (lines.length) label(list(lines));
+        // Above the groups, because with many of them the panel is higher than the screen.
+        const index = shown;
+        button("试玩方案 " + plan.label, () => z5.play.start(review.map, plan.map, "方案 " + plan.label), !!plan.map && free && !run && state === "same");
+        button("采纳方案 " + plan.label, () => adopt(index), plan.ok && free && !run && state === "same");
+        row();
         if (plan.played) label("同样的按键跑一遍　" + plan.played.text);
         const inGroups = [].concat(...groups.map(group => group.errors.map(error => error.text)));
         const general = proposal.errors.map(error => error.text).filter(text => !inGroups.includes(text));
         if (general.length) label(list(general));
         for (const group of groups.slice(page * PAGE, (page + 1) * PAGE)) {
-            const box = dialog.addCheckBox(group.id, wanted.includes(group.id));
-            const index = shown;
+            const who = [...new Set((group.ok ? group.changes : []).map(change => change.name || change.id))].join("、");
+            const box = dialog.addCheckBox(z5.plain((who ? who + "　" : "") + group.id), wanted.includes(group.id));
             box.enabled = (group.ok || box.checked) && free;
             box.toggled.connect(on => { try { tick(index, group.id, on); } catch (error) { say(error.message); } });
             row();
@@ -403,15 +414,6 @@ zero5.push(function (z5) {
             dialog.addLabel((page + 1) + " / " + pages);
             row();
         }
-        const lines = [];
-        for (const [found, word] of [[plan.new, "多出"], [plan.eased, "减轻"], [plan.gone, "消除"]])
-            for (const finding of found || [])
-                lines.push(word + "　" + LEVELS[finding.level] + "　" + (word === "多出" && finding.level === "fail" ? finding.text : finding.title));
-        if (lines.length) label(list(lines));
-        const index = shown;
-        button("试玩方案 " + plan.label, () => z5.play.start(review.map, plan.map, "方案 " + plan.label), !!plan.map && free && !run && state === "same");
-        button("采纳方案 " + plan.label, () => adopt(index), plan.ok && free && !run && state === "same");
-        row();
     }
 
     tiled.activeAssetChanged.connect(() => {

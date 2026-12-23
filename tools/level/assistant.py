@@ -356,7 +356,7 @@ def write(path, node):
 
 def take(reply, folder, result):
     """Reads a reply and leaves the answer, and the files that review.js and proposal.py read, with the request."""
-    request = saved(folder, "request.json", "没有找到这份回复对应的请求，它可能已经清掉了")
+    request = saved(folder, "request.json", "没有找到这份回复对应的请求。可能是 AI 抄错了编号，也可能请求太早，已经清掉了")
     answer = read_answer(reply, request)
     write(folder / "answer.json", answer)
     write(folder / "selection.json", answer["selection"])

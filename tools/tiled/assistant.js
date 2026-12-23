@@ -68,8 +68,15 @@ zero5.push(function (z5) {
     // The command of the person's AI, or "" if there is none.
     const command = () => files ? "" : new Process().getEnv("ZERO5_AGENT").trim();
 
+    // Its name, and that of the script if it is a shell or the like.
+    function programOf(command) {
+        const parts = (command.match(/"[^"]*"|'[^']*'|[^\s,\[\]]+/g) || []).map(part => FileInfo.fileName(part.replace(/["']/g, "")));
+        const script = /^(bash|sh|zsh|cmd(\.exe)?|powershell(\.exe)?|pwsh|python[\d.]*(\.exe)?|py|node|npx|env)$/i.test(parts[0]) && parts.slice(1).find(part => !/^[-\/]/.test(part));
+        return parts[0] ? parts[0] + (script ? " " + script : "") : "";
+    }
+
     function sharing() {
-        const program = command() && FileInfo.fileName(/^\[?\s*("[^"]*"|'[^']*'|\S+)/.exec(command())[1].replace(/["']/g, ""));
+        const program = programOf(command());
         return (program ? "点按钮就会发给 " + program + "：" : "请求只写成文件，由你交给 AI。里面有：")
             + "房间大小和允许改动的范围，选中的守卫，周边一屏内的对象和地形，房间里用过的编号，你写的要求，检查结果。"
             + "再调时另有上次的回复，试的是哪个方案，和前 3 次受击的原因、前 1 秒的按键与各方位置。"
