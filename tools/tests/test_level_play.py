@@ -552,6 +552,11 @@ A_main="buster"
 A_sub="saber"
 B_main="saber"
 B_sub="buster"
+
+[armor]
+body="none"
+foot="quick_foot"
+head="none"
 """
 
 
@@ -563,11 +568,12 @@ class SaveData(unittest.TestCase):
         own.mkdir(parents=True)
         (own / "settings.cfg").write_text(SETTINGS, encoding="utf-8")
         before = files(home)
-        script = keys(5) + keys(1, "switch_loadout", press=True) + keys(20)
+        script = keys(5) + keys(1, "switch_loadout", press=True) + keys(20, "move_right")
         run = Run(None, script, home=home)
         self.assertEqual(run.code, 0, run.result)
         chosen = {"assist_jump": True, "active_loadout": "B",
-                  "loadouts": {"A": {"main": "buster", "sub": "saber"}, "B": {"main": "saber", "sub": "buster"}}}
+                  "loadouts": {"A": {"main": "buster", "sub": "saber"}, "B": {"main": "saber", "sub": "buster"}},
+                  "armor_chips": {"head": "none", "body": "none", "foot": "quick_foot"}}
         self.assertEqual(run.record[0]["settings"], chosen)
         copied = (run.session / "data" / USER / "settings.cfg").read_text(encoding="utf-8")
         self.assertIn('active_loadout="A"', copied, "the switch was not saved in the session")

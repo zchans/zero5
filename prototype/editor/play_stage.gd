@@ -4,11 +4,12 @@ extends "res://scripts/level_stage.gd"
 # as described in tools/level/PLAYTEST.md. Builds leave this folder out.
 #   godot --path prototype res://editor/play_stage.tscn -- --session=DIR --digest=sha256:… [--from=ID] [--replay=FILE] [--runner=PORT]
 # DIR holds level.json and receives record.jsonl. The save data has to be in it too.
-# Nobody else may be left to end the game, so it ends when PORT on this machine closes.
+# The game ends when PORT on this machine closes, see runner_link.gd.
 const Shot := preload("res://scripts/classic_enemy_projectile.gd")
 const View := preload("res://scripts/runtime/route_rules.gd")
+const RunnerLink := preload("res://editor/runner_link.gd")
 const FORMAT := "zero5-playtest"
-const VERSION := 1
+const VERSION := 2  # check.py needs the `on` of 2
 const RESTART_KEY := KEY_F5
 const LEAVE_KEY := KEY_F10
 const FEET := Vector2(0, 15)  # from the player's centre; the map gives feet
@@ -19,8 +20,6 @@ class Step extends Node:
 	func _physics_process(_delta: float) -> void: taken.emit()
 
 var options := {"session": "", "digest": "", "from": "", "replay": "", "runner": ""}
-var runner := StreamPeerTCP.new()
-var _met_runner := false
 var record: FileAccess
 var tick := 0        # number of the tick to be written next
 var guards := {}     # object id -> node, of the current room
@@ -51,15 +50,11 @@ func _ready() -> void:
 	settings.active_loadout_changed.connect(func(_loadout: String) -> void: _rearmed = true)
 	settings.loadout_changed.connect(func(_loadout: String, _main: String, _sub: String) -> void: _rearmed = true)
 	if options.runner:
-		runner.connect_to_host("127.0.0.1", int(options.runner))
-		get_tree().process_frame.connect(_watch_runner)
+		var link := RunnerLink.new(int(options.runner))
+		link.closed.connect(_finish.bind("stopped"))
+		add_child(link)
 	super()
 	settings_menu.leave_hint = "结束试玩"
-
-func _watch_runner() -> void:
-	runner.poll()
-	if runner.get_status() == StreamPeerTCP.STATUS_CONNECTED: _met_runner = true
-	elif _met_runner: _finish("stopped")
 
 func _open() -> bool:
 	if not options.session or not OS.get_user_data_dir().simplify_path().begins_with(options.session.simplify_path() + "/"):
@@ -104,13 +99,8 @@ static func _at(point: Vector2) -> Array:
 	return [snappedf(point.x, 0.01), snappedf(point.y, 0.01)]
 
 func _settings() -> Dictionary:
-	return {"assist_jump": settings.assist_jump, "active_loadout": settings.active_loadout, "loadouts": settings.loadouts}
-
-# Ids of the objects of one kind in the current room, in the order of the file.
-func _ids(kind: String) -> Array:
-	var id := route.zone(zone).id
-	var room: Dictionary = loaded.level.rooms.filter(func(r: Dictionary) -> bool: return r.id == id)[0]
-	return room.objects.filter(func(o: Dictionary) -> bool: return o.kind == kind).map(func(o: Dictionary) -> String: return o.id)
+	return {"assist_jump": settings.assist_jump, "active_loadout": settings.active_loadout, "loadouts": settings.loadouts,
+		"armor_chips": settings.armor_chips}
 
 # --- one tick -------------------------------------------------------------------
 
@@ -139,6 +129,8 @@ func _after() -> void:
 	if inputs.direction_edge: line.direction_edge = inputs.direction_edge
 	line.merge({"player": _at(player.position + FEET), "hp": player.hp, "state": player.state,
 		"camera": _at(camera.get_screen_center_position() - Vector2(View.WIDTH, View.HEIGHT) / 2), "guards": {}})
+	if player.ladder: line.on = "ladder"
+	elif player.is_on_floor(): line.on = "floor"
 	for id: String in guards:
 		var guard: Variant = guards[id]
 		if is_instance_valid(guard) and not guard.dead: line.guards[id] = _at(guard.position) + [guard.state]
@@ -261,6 +253,7 @@ func _use(chosen: Dictionary) -> void:
 	for loadout: String in chosen.loadouts:
 		for slot: String in chosen.loadouts[loadout]: settings.set_loadout_weapon(loadout, slot, chosen.loadouts[loadout][slot])
 	settings.set_active_loadout(chosen.active_loadout)
+	for slot: String in chosen.get("armor_chips", {}): settings.set_armor_chip(slot, chosen.armor_chips[slot])
 
 # The menu stops the game between two ticks, so what was done in it comes before the
 # next one. A room that is entered again is then complete when that tick begins.

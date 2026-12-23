@@ -45,13 +45,13 @@ class CannotPlay(Exception):
 
 # --- before the game ---------------------------------------------------------------
 
-def tidy():
+def tidy(folder=None, keep=KEEP):
     """Keeps the newest sessions. Only folders with such a name are ever removed, and
     none of a game that may still be running, which has no result yet."""
     yesterday = time.time() - 24 * 3600
-    old = sorted(path for path in SESSIONS.glob("*") if SESSION_NAME.fullmatch(path.name) and path.is_dir()
+    old = sorted(path for path in (folder or SESSIONS).glob("*") if SESSION_NAME.fullmatch(path.name) and path.is_dir()
                  and ((path / "result.json").is_file() or path.stat().st_mtime < yesterday))
-    for path in old[:-KEEP]:
+    for path in old[:max(0, len(old) - keep)]:
         shutil.rmtree(path, ignore_errors=True)
 
 
@@ -75,6 +75,8 @@ def engine():
     found = found or shutil.which("godot")
     if not found:
         raise CannotPlay("no_engine", "没有找到 Godot 4.7，先按 CLOUD_START.md 恢复，或用 GODOT_BIN 指明位置")
+    if not (PROJECT / ".godot/global_script_class_cache.cfg").is_file():
+        raise CannotPlay("not_imported", "游戏项目还没有导入，先按 CLOUD_START.md 运行一次")
     return found
 
 
@@ -90,7 +92,7 @@ def user_folder(environment):
     return base / "app_userdata" / name
 
 
-def isolated(session):
+def isolated(session, settings=True):
     """The environment of the game, with its save data in the session. It starts from
     a copy of the person's settings, so that keys and volume are the usual ones."""
     variable = {"win32": "APPDATA", "darwin": "HOME"}.get(sys.platform, "XDG_DATA_HOME")
@@ -98,7 +100,8 @@ def isolated(session):
     folder = user_folder(environment)
     folder.mkdir(parents=True)
     try:
-        shutil.copyfile(user_folder(os.environ) / "settings.cfg", folder / "settings.cfg")
+        if settings:
+            shutil.copyfile(user_folder(os.environ) / "settings.cfg", folder / "settings.cfg")
     except (OSError, KeyError, RuntimeError):
         pass  # never saved any, or no home
     return environment
@@ -147,12 +150,13 @@ def first_difference(old, new):
 
 # --- one playtest ---------------------------------------------------------------------
 
-def run_game(command, session, tied):
+def run_game(scene, arguments, session, tied=False, headless=False, settings=True, limit=None):
     """(exit code, whether it was stopped). The game connects to a port of this program and
     ends when that closes, so it never outlives it, however this program ends."""
+    command = [engine(), *(["--headless", "--fixed-fps", str(TICKS)] if headless else []), "--path", str(PROJECT), scene, "--", *arguments]
     stopped = threading.Event()
     with socket.create_server(("127.0.0.1", 0)) as server, open(session / "game.log", "wb") as log:
-        environment = isolated(session)
+        environment = isolated(session, settings)
         try:
             game = subprocess.Popen(command + ["--runner=%d" % server.getsockname()[1]], env=environment,
                                     stdin=subprocess.DEVNULL, stdout=log, stderr=log)
@@ -172,7 +176,7 @@ def run_game(command, session, tied):
         if tied:
             threading.Thread(target=stop, daemon=True).start()
         try:
-            return game.wait(), stopped.is_set()
+            return game.wait(limit), stopped.is_set()
         except BaseException:
             game.kill()
             raise
@@ -191,19 +195,15 @@ def play(map_path, base, source, entrance="", session=None, replay=None, headles
         entrance = entrance or next((line.get("entrance") for line in old if line["type"] == "start"), "") or level["start"]
         if entrance not in starts:
             raise CannotPlay("no_entrance", "入口 %s 不是出生点，可选 %s" % (entrance, "、".join(starts)))
-        godot = engine()
-        if not (PROJECT / ".godot/global_script_class_cache.cfg").is_file():
-            raise CannotPlay("not_imported", "游戏项目还没有导入，先按 CLOUD_START.md 运行一次")
+        engine()  # before there is a session
         session = Path(session).resolve() if session else new_session()
         if (session / "record.jsonl").exists() or (session / "data").exists():
             raise CannotPlay("used_session", "%s 已经用过，换一个试玩目录" % session)
         export.write(*texts, session / "level.json")
-        command = [godot, *(["--headless", "--fixed-fps", str(TICKS)] if headless else []), "--path", str(PROJECT),
-                   "res://editor/play_stage.tscn", "--", "--session=" + session.as_posix(), "--digest=" + result["digest"],
-                   "--from=" + entrance]
+        arguments = ["--session=" + session.as_posix(), "--digest=" + result["digest"], "--from=" + entrance]
         if replay:
-            command.append("--replay=" + Path(replay).resolve().as_posix())
-        code, stopped = run_game(command, session, tied)
+            arguments.append("--replay=" + Path(replay).resolve().as_posix())
+        code, stopped = run_game("res://editor/play_stage.tscn", arguments, session, tied, headless)
         result.update(entrance=entrance, session=str(session), record=str(session / "record.jsonl"))
         lines = read_record(session / "record.jsonl")
         result.update(summary(lines))
@@ -247,7 +247,11 @@ def tell(result):
             death["text"] = "第 %d 帧阵亡，%s" % (death["tick"], cause(death))
     elif not result["ok"]:
         result["text"] = "没有开始试玩，%d 处错误" % len(result["errors"])
-    for error in result.get("errors", []):
+    tell_errors(result.get("errors", []))
+
+
+def tell_errors(errors):
+    for error in errors:
         place = error.get("object") or ("房间 " + error["room"] if error.get("room") else error.get("name"))
         if place and "tiled_id" in error:  # two objects may have the same id
             place += "，画布 %s, %s" % tuple(error["canvas"])
@@ -268,6 +272,18 @@ def told(result):
     return "\n".join(lines)
 
 
+def origin(parser, args):
+    """(folder that tilesets are relative to, name for the source). Also answers the editor."""
+    stdin = args.map == "-"
+    if args.tied and (stdin or not args.json):
+        parser.error("--tied 要与 --json 同用，地图也不能从标准输入读取")
+    if args.tied:
+        print('{"started": true}', flush=True)  # so that the editor can tell this program from another
+    name = args.name or args.map
+    source = "stdin" if name == "-" else validate.public(name) if Path(name).is_absolute() or name == args.map else name
+    return args.base or (Path() if stdin else Path(args.map).parent), source
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="试玩 Tiled 地图，不改地图和正式存档")
     parser.add_argument("map", metavar="MAP", help="地图文件，可以是草稿的副本，- 表示从标准输入读取")
@@ -284,14 +300,7 @@ def main(argv=None):
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # so that the game goes as well
     if args.headless and not args.replay:
         parser.error("--headless 只能与 --replay 同用")
-    stdin = args.map == "-"
-    if args.tied and (stdin or not args.json):
-        parser.error("--tied 要与 --json 同用，地图也不能从标准输入读取")
-    base = args.base or (Path() if stdin else Path(args.map).parent)
-    name = args.name or args.map
-    source = "stdin" if name == "-" else validate.public(name) if Path(name).is_absolute() or name == args.map else name
-    if args.tied:
-        print('{"started": true}', flush=True)  # so that the editor can tell this program from another
+    base, source = origin(parser, args)
     result = play(args.map, base, source, args.entrance, args.session, args.replay, args.headless, args.tied)
     tell(result)
     if "session" in result:

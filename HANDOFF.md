@@ -1,15 +1,16 @@
 # 当前开发交接
 
-## 2026-12-23T05:42:30Z | UI03 | Antigravity | 已完成
+## 2026-12-23T06:26:36Z | ED06 | Claude | 已完成
 
-**已全面梳理菜单中的箭头视觉、光标叠层与页面交互逻辑，全菜单统一为 RMZ3 像素 PCB 电路与单层四角括号风格。** 基线为 `main d9e4250`，所有既有 30/60/120/144 FPS 回放摘要、双包隔离边界与 56 项基础测试均保持 100% 通过。
+**现在可以在 Tiled 里按 F7 检查没保存的地图，点一条结果就跳到出问题的对象。** 操作、规则和结果格式见[检查说明](tools/level/CHECKS.md)。改动来自 `claude/ed06-checks-179799303915650` 的 `f71511e`，按用户授权直接压缩合入 main，基线 `8af5eef`，未经 Codex 审核。
 
-- **装备页电路去箭头化与逻辑纠偏**：[rmz_menu_art.gd](prototype/scripts/runtime/rmz_menu_art.gd) 将 `draw_circuit_link` 的双向/斜向箭头改为低噪 1px PCB 电路走线、端接焊盘、中心汇流节点与 90° 2px 倒角折线；[settings_menu.gd](prototype/scripts/settings_menu.gd) 移除装备页「方案 A」处与底部 `[Q] 声音` 页签冲突的 `[Q]` 键帽，改为 `A/B` 切换标识，并清理未使用辅助函数。
-- **全菜单单层光标与像素小箭头**：[initial_menu.gd](prototype/scripts/initial_menu.gd)、[archive_reader.gd](prototype/scripts/runtime/archive_reader.gd) 与 [settings_menu.gd](prototype/scripts/settings_menu.gd) 统一移除与四角括号碰撞的绿色三角光标，并为操作页选中行补足 2px 左右留白；[ui_style.gd](prototype/scripts/ui_style.gd) 新增 3×5 像素水平箭头 `draw_mini_arrow` 替换系统页切换项与资料阅读器翻页按钮中的过大 Unicode 三角。
-- **阅读器边缘页签与文案一致性**：[archive_reader.gd](prototype/scripts/runtime/archive_reader.gd) 在阅读模式首/末页隐藏无效的 `Q 上一页` / `E 下一页` 页签并屏蔽对应悬停与点击；统一暂停菜单、弹窗及资料库底部提示中的方向键间距（`↑/↓`、`←/→`、`方向键选择`），保留标题页提示文案契约。
-- **验证**：`--check-only` 五脚本、`bash tools/build_playtest.sh check`（local 3107 项、portable 156 项与 3 份误打包反例）、`bash tools/cloud_smoke.sh`（30 项，四档回放摘要不变）、隔离存档 `bash tools/run_foundation_tests.sh`（56 项通过、0 失败）全过，并经 Xvfb 重新截取全部 17 张界面图逐张目视复核。
-- **遗留**：实机手柄、实体显卡、真实声卡与 Windows 桌面实测未做，未重建预构建构建包。
-- **额度**：未知，按不足处理，推送核验后暂停。队列中 `ED06` 由 Claude 持有、`REF01` 仍在进行中，可待用户确认菜单效果或并行推进 `ED07`。
+- **能查什么**　打不到或埋墙的守卫、同屏超过两名守卫、看不见的落点、走不到或悬空的出口、埋住的出生点。有不合规则的地方时写着「还不能验收」，草稿照常能保存。
+- **怎么看结果**　每行开头写明来自估算、模拟、实测还是待实测。按 F9 照说明走一次再按 F7，待实测会变成写明帧数的实测。
+- **给后续工具**　`check.py --json` 可以比较两张候选地图，ED08 和 ED09 可以直接用。规则只在 [layout_checks.gd](prototype/scripts/runtime/layout_checks.gd) 里写一份，工厂测试也用它。
+- **验证**　274 项单元测试通过，工厂旧测试的输出与抽取前逐行一致。用真实鼠标键盘验收一轮，独立审查的 13 项问题均已处理。冒烟、基础 56 项和双包隔离检查通过。
+- **没查的**　蹬墙、梯子、踩敌人和等时机的路线。Windows 和 macOS 没测。以前的试玩记录不能用作实测，要重新试玩。
+- **额度**　未知，按不足处理，推送核验后暂停。
+- **下一步**　领取 ED07 选区上下文。ED08 要等 ED07。REF01 仍由 Antigravity 进行。
 
 ## GitHub 进度
 

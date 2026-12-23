@@ -482,3 +482,14 @@
 - 遗留　无新增遗留；未重建预构建本地/便携构建包与 Windows ZIP，实机硬件验收沿用 UI01/UI02 记录。
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　`ED06` 已由 Claude 领取、`REF01` 仍在进行中；可待用户确认菜单手感或并行推进 `ED07` / 后续编辑器主线。
+
+## 2026-12-23T06:26:36Z | ED06 | Claude | 已完成
+- 开始时间　2026-12-23T02:30:32Z
+- 基线　main d9e4250，收尾时并入 8af5eef。
+- 改动　在 Tiled 里按 F7，把地图现在的样子放进游戏里检查：守卫的地面、埋墙、站射和跑射，同屏人数，看不见的落点，出口和出生点。点一条结果就选中对象、移过画面并画出方框、弹道和那一屏的取景框。每行说明写明来自估算、模拟、实测或待实测，实测只认内容相同的地图的试玩记录，并写出是哪次试玩、第几帧。有不合规则的地方时结果写着还不能验收，草稿照常能保存。规则从工厂测试抽到 layout_checks.gd，测试和编辑器用同一份，运行游戏的代码不引用测试目录。试玩记录增加是否站在地面，记录版本升为 2。
+- 文件　新增 prototype/scripts/runtime/layout_checks.gd、prototype/editor/check_stage.gd、check_stage.tscn、runner_link.gd 和对应 uid、tools/level/check.py、CHECKS.md、tools/tiled/diagnostics.js、tools/tests/test_level_check.py、test_tiled_diagnostics.py。修改 prototype/tests/factory_density.gd、factory_jump_audit.gd、factory_layout_test.gd、prototype/scripts/level_stage.gd、prototype/editor/play_stage.gd、prototype/FACTORY_LAYOUT_AUDIT.md、FACTORY_JUMP_AUDIT.md、tools/level/play.py、PLAYTEST.md、tools/tiled/main.js、play.js、author.js、README.md、tools/tests/test_level_play.py、test_tiled_play.py、ROADMAP.md。
+- 验证　TILED_BIN 指向 1.12.2，tools/tests 全部 274 项通过，其中新增命令行检查 42 项、检查面板 32 项。任务书的五个样例和改回后的反例都有测试。工厂布局、维修厂通关、布局三项旧测试的输出与抽取前逐行一致，镜头 678 项和跳跃误差 77 项无失败。冒烟、基础 56 项和双包隔离检查通过。在 Xvfb 里用真实鼠标键盘验收一轮，盲跳试玩后由待实测变成写明帧数的实测，提出的面板遮挡、过期提示等问题改完后截图核对。独立审查的 13 项问题均已处理，包括一处死循环、打不到的守卫被放过和记录误作实测，较重的几条补了回归测试。
+- 遗留　走法搜索不含蹬墙、梯子、踩敌人和等时机，走不到的地方除出口外不会报出来。同屏的风险靠试玩排除不了，要改巡逻范围才会消失。只在 Linux 和虚拟屏幕上测过，Windows、macOS 未测。加入本检查以前的试玩记录不能用作实测，要重新试玩。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　按 list 核对队列，ED07 可以领取，ED08 还要等 ED07。结果格式见 tools/level/CHECKS.md。
+- 整合　claude/ed06-checks-179799303915650 的 f71511e 按用户授权直接压缩合入 main，基线 8af5eef，未经 Codex 审核。

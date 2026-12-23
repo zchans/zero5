@@ -2,14 +2,10 @@ extends RefCounted
 
 # Observer for the unchanged input replay. The previous sample is the last
 # grounded pose before takeoff, not the frame that received the jump input.
-const Rules := preload("res://scripts/runtime/route_rules.gd")
-const HUD := 16
-const HEADROOM := 30
-const SURFACE := 2
-const VIEW := Vector2i(Rules.WIDTH, Rules.HEIGHT)
-# Fully visible frames before contact when a landing starts out of view. Falling
-# at 7 px a frame with the player as high as the sprite allows leaves 14.
-const DESCENT_LEAD := 14
+const Checks := preload("res://scripts/runtime/layout_checks.gd")
+const HUD := Checks.HUD
+const VIEW := Checks.VIEW
+const DESCENT_LEAD := Checks.DESCENT_LEAD
 var step := ""
 var failures := 0
 var jumps := 0
@@ -79,46 +75,11 @@ func _begin(kind: String) -> void:
 	_flight.step = step
 	_views.clear()
 
-# Build exposed support at the actual contact height. Contiguous floor pieces
-# form one surface. A wall rising out of a long solid row splits that surface.
 static func _support(world: Node2D, width: int, y: int, x: float, half: float) -> Vector2i:
-	var cells := PackedByteArray()
-	cells.resize(width)
-	for body in world.get_children():
-		if not body is StaticBody2D or not (body.collision_layer & 1): continue
-		for col in body.get_children():
-			if not col is CollisionShape2D or col.disabled: continue
-			var rect: Rect2 = col.global_transform * col.shape.get_rect()
-			var floor_piece := is_equal_approx(rect.position.y, y)
-			if not floor_piece and (col.one_way_collision or rect.end.y <= y-HEADROOM or rect.position.y >= y):
-				continue
-			for i in range(maxi(0, floori(rect.position.x)), mini(width, ceili(rect.end.x))):
-				cells[i] |= 1 if floor_piece else 2
-	# The center can still hang outside the ledge at first contact.
-	for i in range(maxi(0, floori(x-half)), mini(width, ceili(x+half))):
-		if cells[i] != 1: continue
-		var left := i
-		var right := i+1
-		while left > 0 and cells[left-1] == 1: left -= 1
-		while right < width and cells[right] == 1: right += 1
-		return Vector2i(left, right)
-	return Vector2i.ZERO
+	return Checks.support(world, width, y, x, half)
 
 static func measure(view: Vector2i, span: Vector2i, depart: int, land: Vector2i) -> Dictionary:
-	var start := span.x
-	var width := mini(span.y - span.x, Rules.LANDING)
-	if depart >= span.y:
-		start = span.y - width
-	elif depart >= span.x:
-		# For vertical drops, jumps through pads or continuous floors, keep
-		# the local touchdown in view instead of a remote end of the floor.
-		start = clampi(land.x - width/2, span.x, span.y-width)
-	var visible := maxi(0, mini(view.x+VIEW.x, start+width) - maxi(view.x, start))
-	return {
-		"start": start, "missing_x": Rules.LANDING - visible,
-		"above": maxi(0, view.y + HUD - (land.y - HEADROOM)),
-		"below": maxi(0, land.y + SURFACE - (view.y + VIEW.y)),
-	}
+	return Checks.measure(view, span, depart, land)
 
 func _land(stage: Node, now: Dictionary, x: float, half: float) -> void:
 	var dest := Vector2i(now.feet)
@@ -128,7 +89,7 @@ func _land(stage: Node, now: Dictionary, x: float, half: float) -> void:
 	_check(span.y > span.x, info + " no exposed floor at first contact")
 	if span.y <= span.x: return
 	var result := measure(_flight.view, span, roundi(_flight.feet.x), dest)
-	var missing: bool = result.missing_x + result.above + result.below > 0
+	var missing: bool = Checks.hidden(result) + result.narrow > 0
 	var contact := minf(x+half, span.y) - maxf(x-half, span.x)
 	var belt := ""
 	if _flight.belt: belt += " belt_start"
@@ -145,13 +106,8 @@ func _land(stage: Node, now: Dictionary, x: float, half: float) -> void:
 		else: falls += 1
 		if missing:
 			blind_descents += 1
-			# Count consecutive fully visible physics frames before contact.
-			# -1 means the strip is still clipped on the landing frame.
-			var lead := -1
-			for i in range(_views.size()-1, -1, -1):
-				var sample := measure(_views[i], span, roundi(_flight.feet.x), dest)
-				if sample.missing_x + sample.above + sample.below > 0: break
-				lead += 1
+			# Ground that is too narrow for a landing never counts as seen here.
+			var lead := -1 if result.narrow else Checks.lead(_views, span, roundi(_flight.feet.x), dest)
 			info += " DESCENT_OUT_OF_VIEW lead=%d" % lead
 			_check(lead >= DESCENT_LEAD, info)
 	print("LAND ", info)

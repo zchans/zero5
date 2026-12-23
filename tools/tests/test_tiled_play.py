@@ -674,7 +674,7 @@ class Failures(Playing, unittest.TestCase):
 
 # --- a Tiled without QML timers --------------------------------------------------------
 
-# Qt itself cannot be changed, so the copy of play.js gets its own name for it, which refuses timers.
+# Qt itself cannot be changed, so the copy of main.js gets its own name for it, which refuses timers.
 NO_TIMERS = """const Qt = (function (real) {
     return { createQmlObject: () => { zeroRefused = true; throw new Error("no timers"); },
              callLater: f => real.callLater(f), rect: (x, y, w, h) => real.rect(x, y, w, h) };
@@ -700,7 +700,7 @@ class WithoutTimers(Playing, unittest.TestCase):
 
     @classmethod
     def replaced(cls):
-        return {"tools/tiled/play.js": NO_TIMERS + (ROOT / "tools/tiled/play.js").read_text(encoding="utf-8")}
+        return {"tools/tiled/main.js": NO_TIMERS + (ROOT / "tools/tiled/main.js").read_text(encoding="utf-8")}
 
     def test_a_playtest_still_ends(self):
         self.assertEqual(self.record("finished"), {"refused": True, "ending": "replayed", "hits": True})
