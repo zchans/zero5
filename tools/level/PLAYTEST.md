@@ -4,12 +4,14 @@
 
 ## 在 Tiled 里试玩
 
-1. 点选一个出生点，按 **F9**，或在「Map」菜单里点「从这里试玩」。选中别的对象时，从同一房间里离它最近的出生点开始。只选了房间时，优先用关卡起点。
+1. 点选一个出生点，按 **F9**，或在「Map」菜单里点「从这里试玩」。选中别的对象时，从同一房间里离它最近的出生点开始。只在 Layers 里选了房间时，优先用关卡起点，没有就用第一个。
 2. 游戏在单独的窗口里打开，编辑器照常可用。再按一次 F9 会结束这一局，用最新的草稿重新开始。
-3. 在游戏里，R 重试当前房间，**F5** 从入口重来，**F10** 返回编辑器。暂停菜单里的「返回编辑器」和直接关窗口也可以。
-4. 有受击、阵亡、提示或错误时，试玩面板会自动打开，按帧列出是谁打中的。点「在地图上定位」，选中那个对象并把画面移过去。
+3. 在游戏里，R 重试当前房间，**F5** 从入口重来，**F10** 返回编辑器。暂停菜单里的「返回编辑器」和直接关窗口也可以。过关后按 R 也是从入口重来。关掉 Tiled 时游戏一起结束。
+4. 有受击、阵亡或错误时，试玩面板会自动打开，按帧列出是谁打中的。点「在地图上定位」，选中那个对象并把画面移过去。
 
 也可以从「Map」菜单打开试玩面板，在「入口」里固定一个出生点。不管从哪个房间开始，前面的房间都不出现，后面的照常连接。
+
+F5 和 F10 在暂停菜单打开时不起作用。把它们改成了游戏按键的人，要用暂停菜单返回。手柄没有对应 F5 的按钮。
 
 地图有错误时不会启动游戏，面板列出和[导出程序](EXPORT.md)相同的错误。需要先按 [CLOUD_START.md](../../CLOUD_START.md) 恢复引擎和素材，并装有 Python 3。找不到 Python 或 Godot 时，用环境变量 `ZERO5_PYTHON` 和 `GODOT_BIN` 指明位置，再重开 Tiled。
 
@@ -21,25 +23,26 @@ python3 tools/level/play.py - --base levels < draft.tmj             # 从标准�
 python3 tools/level/play.py levels/demo.tmj --replay build/play/<目录>/record.jsonl --headless
 ```
 
-加 `--json` 输出机器可读的结果，正常试玩返回 0，出错返回 1。
+加 `--json` 输出机器可读的结果，正常试玩返回 0，出错返回 1，参数写错返回 2。
 
-第三条用一份记录里的按键代替玩家，再逐帧对照新旧记录，说出从哪一帧起、哪一项不同。地图没变时应当完全一致，改过地图就能看出同一组按键的结果差在哪里。`--headless` 不开窗口，几秒跑完，不加就能看着它重放。按键也可以手写，每帧一行，例如 `{"type":"tick","held":{"move_right":1},"pressed":["jump"]}`。
+第三条用一份记录里的按键代替玩家，从记录里的入口出发，再逐帧对照新旧记录，说出从哪一帧起、哪一项不同。地图没变时应当完全一致，改过地图就能看出同一组按键的结果差在哪里。`--headless` 不开窗口，几秒跑完，不加就能看着它重放。按键也可以手写，每帧一行，例如 `{"type":"tick","held":{"move_right":1},"pressed":["jump"]}`，这时没有可对照的内容，只记录结果。
 
 ## 试玩目录
 
-每次在 `build/play/<时间>/` 新建一个，只保留最近 20 个，不进 Git。
+每次在 `build/play/<时间>/` 新建一个，不进 Git。只保留最近 20 个，想留下的记录要自己复制出来。
 
 | 文件 | 内容 |
 | --- | --- |
 | `draft.tmj` | 从 Tiled 试玩时，内存中地图的副本 |
 | `level.json`、`level.index.json` | 导出的关卡和索引，与单独导出的一字不差 |
 | `record.jsonl` | 试玩记录，见下 |
+| `result.json` | 试玩结果，和 `--json` 输出的相同 |
 | `game.log` | 游戏的控制台输出 |
 | `data/` | 这一局的设置和存档 |
 
 **数据摘要只有一个。** 索引、试玩结果和记录首行里的 `digest` 都是 `level.json` 的 SHA-256。同样的内容摘要相同，存没存盘、从哪个入口进都不影响。游戏启动前自己再算一遍，对不上就不开始。
 
-**正式存档不会被写入。** 游戏的数据目录换到 `data/`，开局前把正式的设置复制一份，按键和音量照旧，局内的修改不带回去。游戏发现数据目录不在试玩目录里时拒绝启动。
+**正式存档不会被写入。** 游戏的数据目录换到 `data/`，开局前把正式的设置复制一份，按键和音量照旧，局内的修改不带回去。游戏发现数据目录不在试玩目录里时拒绝启动。只在 Linux 上测过，Windows 和 macOS 未测。
 
 ## 记录格式
 
@@ -50,13 +53,13 @@ python3 tools/level/play.py levels/demo.tmj --replay build/play/<目录>/record.
 | `start` | 第一行 | `format`、`schema_version`、`level`、`digest`、`entrance`、`settings` 配装和跳跃宽限、`notes` 提示 |
 | `refused` | 没能开始，代替 `start` | `problems` |
 | `room` | 进入房间 | `room`、`why`。`why` 是 `start`、`exit`、`death` 阵亡后、`key` 按 R、`menu` 菜单里重试或 `restart` 从入口重来。`exit` 时 `by` 是走过的出口 |
-| `tick` | 每个物理帧 | `frame` 引擎帧号，`held` 按住的动作和力度，`pressed`、`released`、`direction_edge`，`player`、`hp`、`state`，`camera` 画面左上角，`guards` 每名守卫的位置和状态，`shots` 每颗敌弹的位置和发射者 |
+| `tick` | 每个物理帧 | `frame` 引擎帧号，`room`，`held` 按住的动作和力度，`pressed`、`released`、`direction_edge`，`player`、`hp`、`state`，`camera` 画面左上角，`guards` 每名守卫的位置和状态，`shots` 每颗敌弹的位置和发射者 |
 | `hit` | 受击 | `by` 对象编号，`cause` 是 `shot` 或 `touch`，`damage`、`hp` 剩余，`player`，`at` 伤害来源的位置，子弹另有 `fired` 发射帧 |
 | `death` | 阵亡 | `cause` 除上面两种外还有 `fall` 掉出房间和 `hazard` 危险地形，`by`、`player` |
 | `defeat` | 击破守卫 | `id` |
 | `menu`、`restart` | 关闭暂停菜单、按 F5 | 供回放使用 |
 | `clear` | 过关 | `by` 出口，`elapsed`、`retries` |
-| `end` | 最后一行 | `why` 是 `left`、`closed` 或 `replayed`。没有这一行说明游戏被结束或崩溃 |
+| `end` | 最后一行 | `why` 是 `left` 返回编辑器、`closed` 关窗口、`replayed` 回放完毕或 `stopped` 从编辑器结束。没有这一行说明游戏崩溃或被强行结束 |
 
 事件的 `tick` 是它后面那一帧的编号。
 

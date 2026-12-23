@@ -70,6 +70,7 @@ var title_context := false
 # Set by a stage: what leaving it does, and where that leads.
 var leave := Callable()
 var leave_name := "标题"
+var leave_hint := "返回标题界面"
 var _page := PAGE_EQUIP
 var _confirm_action := ""
 
@@ -1595,7 +1596,7 @@ func _draw_page_system() -> void:
 					badge = "再次确认执行?"
 					badge_col = UI.GOLD
 				else:
-					badge = "安全退出" if title_context else "返回%s界面" % leave_name
+					badge = "安全退出" if title_context else leave_hint
 					badge_col = UI.MUTED
 			3:
 				badge = "◀ 增强 ▶" if assist else "◀ 经典 ▶"

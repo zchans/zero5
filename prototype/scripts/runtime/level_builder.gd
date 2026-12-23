@@ -32,20 +32,23 @@ var problems := PackedStringArray()
 var notes := PackedStringArray()
 var _starts := {}  # object id -> [room, foot point]
 var _exits := {}   # room id -> exit
+var _whole := true
 
 # With `start`, the level begins at that spawn instead of its own.
 static func open(path: String, start := "") -> RefCounted:
 	var loader := Loader.read(path)
 	if loader.problems.is_empty():
 		if start: loader.level.start = start
-		return build(loader.level, loader.source)
+		return build(loader.level, loader.source, not start)
 	var refused := new()
 	refused.source = loader.source
 	refused.problems = loader.problems
 	return refused
 
-static func build(from: Dictionary, name := "") -> RefCounted:
+# A level that is not played `whole` has rooms before its start, which is no mistake.
+static func build(from: Dictionary, name := "", whole := true) -> RefCounted:
 	var builder := new()
+	builder._whole = whole
 	builder.source = name.get_file()
 	builder.level = from
 	builder._build()
@@ -126,7 +129,7 @@ func _chain() -> Array:
 			problems.append(_say(way.id, "target 通往已经走过的房间 %s，目前只能一路向前" % _starts[at][0].id))
 			break
 	for room: Dictionary in level.rooms:
-		if not played.has(room.id): notes.append(_say("房间 " + room.id, "没有出口通到这里，试玩时不会出现"))
+		if _whole and not played.has(room.id): notes.append(_say("房间 " + room.id, "没有出口通到这里，试玩时不会出现"))
 	return specs
 
 # Whether nobody can leave through the exit because there is nothing to climb.

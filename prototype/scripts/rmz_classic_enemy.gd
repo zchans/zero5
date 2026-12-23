@@ -266,6 +266,7 @@ func _spawn_projectile(projectile_velocity: Vector2, offset: Vector2) -> void:
 	var projectile := PROJECTILE.new() as ClassicEnemyProjectile
 	projectile.velocity = projectile_velocity
 	projectile.position = position + offset
+	projectile.shooter = self
 	get_parent().add_child(projectile)
 
 

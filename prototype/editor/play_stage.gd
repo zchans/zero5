@@ -2,8 +2,9 @@ extends "res://scripts/level_stage.gd"
 
 # Plays a snapshot of a map for tools/level/play.py and writes down what happens,
 # as described in tools/level/PLAYTEST.md. Builds leave this folder out.
-#   godot --path prototype res://editor/play_stage.tscn -- --session=DIR --digest=sha256:… [--from=ID] [--replay=FILE]
+#   godot --path prototype res://editor/play_stage.tscn -- --session=DIR --digest=sha256:… [--from=ID] [--replay=FILE] [--runner=PORT]
 # DIR holds level.json and receives record.jsonl. The save data has to be in it too.
+# Nobody else may be left to end the game, so it ends when PORT on this machine closes.
 const Shot := preload("res://scripts/classic_enemy_projectile.gd")
 const View := preload("res://scripts/runtime/route_rules.gd")
 const FORMAT := "zero5-playtest"
@@ -17,7 +18,9 @@ class Step extends Node:
 	func _init(priority: int) -> void: process_physics_priority = priority
 	func _physics_process(_delta: float) -> void: taken.emit()
 
-var options := {"session": "", "digest": "", "from": "", "replay": ""}
+var options := {"session": "", "digest": "", "from": "", "replay": "", "runner": ""}
+var runner := StreamPeerTCP.new()
+var _met_runner := false
 var record: FileAccess
 var tick := 0        # number of the tick to be written next
 var guards := {}     # object id -> node, of the current room
@@ -28,6 +31,7 @@ var _why := "start"  # why the next room is entered; empty: through an exit
 var _killer := {}
 var _restart_asked := false
 var _menu_retry := false
+var _rearmed := false  # the menu touched the weapons, which drops a charge
 var _cleared := false
 @onready var inputs: FrameSnapshot = get_node("/root/FrameInput")
 @onready var settings: GameSettingsStore = get_node("/root/SettingsService")
@@ -44,7 +48,18 @@ func _ready() -> void:
 		var node := Step.new(step[0])
 		node.taken.connect(step[1])
 		add_child(node)
+	settings.active_loadout_changed.connect(func(_loadout: String) -> void: _rearmed = true)
+	settings.loadout_changed.connect(func(_loadout: String, _main: String, _sub: String) -> void: _rearmed = true)
+	if options.runner:
+		runner.connect_to_host("127.0.0.1", int(options.runner))
+		get_tree().process_frame.connect(_watch_runner)
 	super()
+	settings_menu.leave_hint = "结束试玩"
+
+func _watch_runner() -> void:
+	runner.poll()
+	if runner.get_status() == StreamPeerTCP.STATUS_CONNECTED: _met_runner = true
+	elif _met_runner: _finish("stopped")
 
 func _open() -> bool:
 	if not options.session or not OS.get_user_data_dir().simplify_path().begins_with(options.session.simplify_path() + "/"):
@@ -115,7 +130,7 @@ func _before() -> void:
 
 func _after() -> void:
 	if not record or _cleared: return
-	var line := {"type": "tick", "tick": tick, "frame": Engine.get_physics_frames(), "held": {}}
+	var line := {"type": "tick", "tick": tick, "frame": Engine.get_physics_frames(), "room": route.zone(zone).id, "held": {}}
 	for action in FrameSnapshot.ACTIONS:
 		if inputs.held(action): line.held[action] = snappedf(inputs.strength(action), 0.001)
 	for edge: Array in [["pressed", inputs.pressed], ["released", inputs.released]]:
@@ -164,19 +179,10 @@ func _retry() -> void:
 	_why = "menu" if _menu_retry else "death" if player.hp == 0 or _killer else "key"
 	super()
 
-# A shot leaves the muzzle of the guard that is firing in this very tick.
 func _on_child(node: Node) -> void:
 	if not node is Shot: return
-	var by := ""
-	var nearest := INF
-	for id: String in guards:
-		var guard: Variant = guards[id]
-		if not is_instance_valid(guard) or guard.state != &"fire" or guard.state_ticks != RmzClassicEnemy.HUNTER_SHOT_TICK: continue
-		var distance: float = guard.position.distance_to(node.position)
-		if distance < nearest:
-			nearest = distance
-			by = id
-	shots.append([node, by, tick])
+	var by: Variant = guards.find_key(node.shooter)
+	shots.append([node, by if by else "", tick])
 
 # The source is the shot or guard that stands exactly where the damage came from.
 func _on_hurt(amount: int, at: Vector2, kind: String) -> void:
@@ -202,21 +208,23 @@ func _on_died() -> void:
 # --- menu, keys and the way back ----------------------------------------------------
 
 func _open_settings_menu() -> void:
-	if options.replay: _leave()
-	else: super()
+	if options.replay: return _leave()
+	super()
+	_rearmed = false
 
 func _close_settings_menu() -> void:
 	super()
-	_event("menu", {"retry": _menu_retry, "settings": _settings()})
+	_event("menu", {"retry": _menu_retry, "rearmed": _rearmed, "settings": _settings()})
 	_menu_retry = false
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [RESTART_KEY, LEAVE_KEY] \
 			and not GameSettingsStore.ACTION_NAMES.any(event.is_action):
 		if event.keycode == LEAVE_KEY: _leave()
-		else: _restart_asked = not options.replay
+		elif not options.replay: _restart_asked = true
 	elif not clear: super(event)
-	elif InputPrompts.is_result_retry(event): _restart_asked = not options.replay
+	elif InputPrompts.is_result_retry(event):
+		if not options.replay: _restart_asked = true
 	elif event.is_action_pressed("pause") or event.is_action_pressed("ui_accept"): _leave()
 
 func _leave() -> void:
@@ -250,12 +258,9 @@ func _read_replay() -> bool:
 func _use(chosen: Dictionary) -> void:
 	if not chosen: return
 	settings.assist_jump = chosen.assist_jump
-	# Setting a weapon drops a charge that is being held, so only what differs is set.
 	for loadout: String in chosen.loadouts:
-		for slot: String in chosen.loadouts[loadout]:
-			var weapon: String = chosen.loadouts[loadout][slot]
-			if settings.get_loadout_weapon(loadout, slot) != weapon: settings.set_loadout_weapon(loadout, slot, weapon)
-	if settings.active_loadout != chosen.active_loadout: settings.set_active_loadout(chosen.active_loadout)
+		for slot: String in chosen.loadouts[loadout]: settings.set_loadout_weapon(loadout, slot, chosen.loadouts[loadout][slot])
+	settings.set_active_loadout(chosen.active_loadout)
 
 # The menu stops the game between two ticks, so what was done in it comes before the
 # next one. A room that is entered again is then complete when that tick begins.
@@ -266,6 +271,7 @@ func _take_orders() -> void:
 			_restart_asked = true
 			continue
 		_use(order.settings)
+		if order.get("rearmed"): player.cancel_weapon_state_for_equipment_change()
 		_menu_retry = order.retry
 		if order.retry: player.respawn()
 		_close_settings_menu()
@@ -277,9 +283,10 @@ func _feed() -> void:
 		_finish("replayed")
 		return
 	var line: Dictionary = replay[tick]
+	var held: Dictionary = line.get("held", {})
 	inputs.direction_edge = int(line.get("direction_edge", 0))
 	for action in FrameSnapshot.ACTIONS:
-		inputs._strength[action] = float(line.held.get(String(action), 0))
-		inputs._held[action] = line.held.has(String(action))
+		inputs._strength[action] = float(held.get(String(action), 0))
+		inputs._held[action] = held.has(String(action))
 		inputs._pressed[action] = String(action) in line.get("pressed", [])
 		inputs._released[action] = String(action) in line.get("released", [])

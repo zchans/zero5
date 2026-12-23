@@ -16,9 +16,11 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import threading
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import export  # noqa: E402
@@ -32,7 +34,7 @@ TICKS = 60  # per second
 ENGINES = {"win32": "tools/godot-4.7-windows/Godot_v4.7-stable_win64_console.exe",
            "linux": "tools/godot-4.7/Godot_v4.7-stable_linux.x86_64"}
 CAUSES = {"shot": "%s 的子弹", "touch": "碰到 %s", "fall": "掉出房间", "hazard": "危险地形"}
-ENDINGS = {"left": "返回编辑器", "closed": "关闭窗口", "replayed": "回放完毕", "stopped": "从外面结束"}
+STOPPING = 3  # seconds a game gets to end by itself
 
 
 class CannotPlay(Exception):
@@ -44,8 +46,11 @@ class CannotPlay(Exception):
 # --- before the game ---------------------------------------------------------------
 
 def tidy():
-    """Keeps the newest sessions. Only folders with such a name are ever removed."""
-    old = sorted(path for path in SESSIONS.glob("*") if SESSION_NAME.fullmatch(path.name) and path.is_dir())
+    """Keeps the newest sessions. Only folders with such a name are ever removed, and
+    none of a game that may still be running, which has no result yet."""
+    yesterday = time.time() - 24 * 3600
+    old = sorted(path for path in SESSIONS.glob("*") if SESSION_NAME.fullmatch(path.name) and path.is_dir()
+                 and ((path / "result.json").is_file() or path.stat().st_mtime < yesterday))
     for path in old[:-KEEP]:
         shutil.rmtree(path, ignore_errors=True)
 
@@ -64,7 +69,7 @@ def new_session():
 
 def engine():
     given = os.environ.get("GODOT_BIN") or validate.ROOT / ENGINES.get(sys.platform, "")
-    if Path(given).is_file():
+    if Path(given).is_file() and os.access(given, os.X_OK):
         return str(given)
     found = shutil.which(str(given)) or shutil.which("godot")
     if not found:
@@ -80,7 +85,7 @@ def user_folder(environment):
     elif sys.platform == "darwin":
         base = Path(environment["HOME"], "Library/Application Support/Godot")
     else:
-        base = Path(environment.get("XDG_DATA_HOME") or Path(environment["HOME"], ".local/share"), "godot")
+        base = Path(environment.get("XDG_DATA_HOME") or Path.home() / ".local/share", "godot")
     return base / "app_userdata" / name
 
 
@@ -93,8 +98,8 @@ def isolated(session):
     folder.mkdir(parents=True)
     try:
         shutil.copyfile(user_folder(os.environ) / "settings.cfg", folder / "settings.cfg")
-    except (OSError, KeyError):
-        pass  # never saved any
+    except (OSError, KeyError, RuntimeError):
+        pass  # never saved any, or no home
     return environment
 
 
@@ -104,7 +109,7 @@ def read_record(path):
     """The lines of a record. A game that was killed may leave half a line."""
     lines = []
     try:
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return lines
     for line in text.splitlines():
@@ -112,7 +117,7 @@ def read_record(path):
             lines.append(json.loads(line))
         except ValueError:
             break
-    return lines
+    return [line for line in lines if isinstance(line, dict) and "type" in line]
 
 
 def moments(lines, kind):
@@ -128,13 +133,12 @@ def summary(lines):
 
 
 def first_difference(old, new):
-    """Where two runs part: the tick and what differs. Only what the old record holds is
-    compared, so a list of keys written by hand is a valid old record."""
+    """Where two runs part: the tick and what differs."""
     old, new = ([line for line in lines if line["type"] == "tick"] for lines in (old, new))
     for before, after in zip(old, new):
-        for key in ("player", "hp", "state", "camera", "guards", "shots"):
-            if key in before and before[key] != after.get(key):
-                return {"tick": after["tick"], "what": key, "before": before[key], "after": after.get(key)}
+        for key in ("room", "player", "hp", "state", "camera", "guards", "shots"):
+            if before.get(key) != after.get(key):
+                return {"tick": after["tick"], "what": key, "before": before.get(key), "after": after.get(key)}
     if len(old) != len(new):
         return {"tick": len(new), "what": "ticks", "before": len(old), "after": len(new)}
     return None
@@ -142,66 +146,85 @@ def first_difference(old, new):
 
 # --- one playtest ---------------------------------------------------------------------
 
+def run_game(command, session, tied):
+    """(exit code, whether it was stopped). The game connects to a port of this program and
+    ends when that closes, so it never outlives it, however this program ends."""
+    stopped = threading.Event()
+    with socket.create_server(("127.0.0.1", 0)) as server, open(session / "game.log", "wb") as log:
+        environment = isolated(session)
+        try:
+            game = subprocess.Popen(command + ["--runner=%d" % server.getsockname()[1]], env=environment,
+                                    stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+        except OSError as error:
+            raise CannotPlay("no_engine", "启动不了 %s：%s" % (command[0], error.strerror)) from error
+
+        def stop():
+            while os.read(sys.stdin.fileno(), 4096):  # not sys.stdin.buffer: its lock is still held at exit
+                pass
+            stopped.set()
+            server.close()
+            for end in (game.terminate, game.kill):
+                try:
+                    return game.wait(STOPPING)
+                except subprocess.TimeoutExpired:
+                    end()
+        if tied:
+            threading.Thread(target=stop, daemon=True).start()
+        try:
+            return game.wait(), stopped.is_set()
+        except BaseException:
+            game.kill()
+            raise
+
+
 def play(map_path, base, source, entrance="", session=None, replay=None, headless=False, tied=False):
-    session = Path(session).resolve() if session else new_session()
     result, texts = export.run(map_path, base, source)
-    result["session"] = str(session)
     if not texts:
         return result
     try:
         level = json.loads(texts[0])
         starts = [item["id"] for room in level["rooms"] for item in room["objects"] if item["kind"] == "player_start"]
-        entrance = entrance or level["start"]
+        old = read_record(Path(replay)) if replay else []
+        if replay and not any(line["type"] == "tick" for line in old):
+            raise CannotPlay("no_replay", "%s 不是试玩记录" % replay)
+        entrance = entrance or next((line.get("entrance") for line in old if line["type"] == "start"), "") or level["start"]
         if entrance not in starts:
             raise CannotPlay("no_entrance", "入口 %s 不是出生点，可选 %s" % (entrance, "、".join(starts)))
-        old = read_record(Path(replay)) if replay else []
-        if replay and not any(line.get("type") == "tick" for line in old):
-            raise CannotPlay("no_replay", "%s 不是试玩记录" % replay)
         godot = engine()
         if not (PROJECT / ".godot/global_script_class_cache.cfg").is_file():
             raise CannotPlay("not_imported", "游戏项目还没有导入，先按 CLOUD_START.md 运行一次")
-        level_path = session / "level.json"
-        export.write(*texts, level_path)
-        written = export.digest(level_path.read_text(encoding="utf-8"))
-        assert written == json.loads(export.index_path(level_path).read_text(encoding="utf-8"))["digest"]
-        result.update(entrance=entrance, record=str(session / "record.jsonl"))
+        session = Path(session).resolve() if session else new_session()
+        if (session / "record.jsonl").exists() or (session / "data").exists():
+            raise CannotPlay("used_session", "%s 已经用过，换一个试玩目录" % session)
+        export.write(*texts, session / "level.json")
         command = [godot, *(["--headless", "--fixed-fps", str(TICKS)] if headless else []), "--path", str(PROJECT),
-                   "res://editor/play_stage.tscn", "--", "--session=" + session.as_posix(), "--digest=" + written,
+                   "res://editor/play_stage.tscn", "--", "--session=" + session.as_posix(), "--digest=" + result["digest"],
                    "--from=" + entrance]
         if replay:
             command.append("--replay=" + Path(replay).resolve().as_posix())
-        stopped = threading.Event()
-        with open(session / "game.log", "wb") as log:
-            game = subprocess.Popen(command, env=isolated(session), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
-            if tied:
-                def stop():
-                    sys.stdin.buffer.read()
-                    stopped.set()
-                    game.terminate()
-                threading.Thread(target=stop, daemon=True).start()
-            try:
-                code = game.wait()
-            except BaseException:
-                game.kill()
-                raise
+        code, stopped = run_game(command, session, tied)
+        result.update(entrance=entrance, session=str(session), record=str(session / "record.jsonl"))
         lines = read_record(session / "record.jsonl")
         result.update(summary(lines))
-        first = lines[0] if lines else {}
-        if first.get("type") == "refused":
-            result["errors"] = [{"code": "refused", "message": text, "pointer": ""} for text in first["problems"]]
-            raise CannotPlay("refused", "")
+        first, last = (lines[0], lines[-1]) if lines else ({}, {})
+        if first.get("type") != "start":
+            # Without a record the reasons are only on the console.
+            console = (session / "game.log").read_text(encoding="utf-8", errors="replace").splitlines()
+            problems = first.get("problems") or [line for line in console if line.startswith("试玩：")]
+            if problems:
+                result["errors"] = [{"code": "refused", "message": text, "pointer": ""} for text in problems]
+                raise CannotPlay("refused", "")
         result["notes"] = first.get("notes", [])
-        end = lines[-1] if lines and lines[-1]["type"] == "end" else {}
-        result["ending"] = end.get("why") or ("stopped" if stopped.is_set() else "crashed")
-        if result["ending"] == "crashed" or code and not stopped.is_set():
+        result["ending"] = last["why"] if last.get("type") == "end" else "stopped" if stopped else "crashed"
+        if result["ending"] == "crashed" or code and not stopped:
             raise CannotPlay("crashed", "游戏意外退出，代码 %d，见 %s" % (code, session / "game.log"))
-        if replay:
+        if any("player" in line for line in old if line["type"] == "tick"):  # not a list of keys written by hand
             result["difference"] = first_difference(old, lines)
     except CannotPlay as error:
         result["ok"] = False
         result.setdefault("errors", error.errors)
     except OSError as error:
-        result.update(ok=False, errors=[{"code": "unwritable", "message": "试玩目录 %s：%s" % (session, error.strerror), "pointer": ""}])
+        result.update(ok=False, errors=[{"code": "unwritable", "message": "写不了试玩目录，%s：%s" % (error.filename, error.strerror), "pointer": ""}])
     return result
 
 
@@ -213,23 +236,25 @@ def cause(line):
 def tell(result):
     """Adds a `text` for people to the result and to everything that it lists."""
     if "ending" in result:
-        result["text"] = "%s，%.1f 秒%s，重试 %d 次，受击 %d 次，阵亡 %d 次" % (
-            ENDINGS.get(result["ending"], "意外退出"), result["ticks"] / TICKS, "过关" if result["cleared"] else "",
-            result["retries"] + result["restarts"], len(result["hits"]), len(result["deaths"]))
+        parts = [{"replayed": "回放完毕", "crashed": "意外退出"}.get(result["ending"], "试玩结束"), "共 %.1f 秒" % (result["ticks"] / TICKS)]
+        parts += ["过关"] * result["cleared"] + ["重来 %d 次" % (result["retries"] + result["restarts"]),
+                                              "受击 %d 次" % len(result["hits"]), "阵亡 %d 次" % len(result["deaths"])]
+        result["text"] = "，".join(parts)
         for hit in result["hits"]:
             hit["text"] = "第 %d 帧，%s，剩 %d 点" % (hit["tick"], cause(hit), hit["hp"])
         for death in result["deaths"]:
             death["text"] = "第 %d 帧阵亡，%s" % (death["tick"], cause(death))
-    else:
+    elif not result["ok"]:
         result["text"] = "没有开始试玩，%d 处错误" % len(result["errors"])
     for error in result.get("errors", []):
-        error["text"] = validate.describe(error)
+        place = error.get("object") or ("房间 " + error["room"] if error.get("room") else error.get("name"))
+        error["text"] = "%s：%s" % (place, error["message"]) if place else error["message"]
 
 
 def told(result):
     lines = [result["text"]]
-    for part in ("errors", "hits", "deaths"):
-        lines += ["  " + line["text"] for line in result.get(part, [])]
+    lines += ["  " + (validate.describe(error) if error["pointer"] else error["text"]) for error in result.get("errors", [])]
+    lines += ["  " + line["text"] for part in ("hits", "deaths") for line in result.get(part, [])]
     lines += ["  " + note for note in result.get("notes", [])]
     if "difference" in result:
         other = result["difference"]
@@ -257,13 +282,20 @@ def main(argv=None):
     if args.headless and not args.replay:
         parser.error("--headless 只能与 --replay 同用")
     stdin = args.map == "-"
-    if stdin and args.tied:
-        parser.error("地图从标准输入读取时不能用 --tied")
+    if args.tied and (stdin or not args.json):
+        parser.error("--tied 要与 --json 同用，地图也不能从标准输入读取")
     base = args.base or (Path() if stdin else Path(args.map).parent)
     name = args.name or args.map
     source = "stdin" if name == "-" else validate.public(name) if Path(name).is_absolute() or name == args.map else name
+    if args.tied:
+        print('{"started": true}', flush=True)  # so that the editor can tell this program from another
     result = play(args.map, base, source, args.entrance, args.session, args.replay, args.headless, args.tied)
     tell(result)
+    if "session" in result:
+        (Path(result["session"]) / "result.json").write_text(json.dumps(result, ensure_ascii=False) + "\n", encoding="utf-8")
+    elif args.session and SESSION_NAME.fullmatch(args.session.name) and args.session.resolve().parent == SESSIONS \
+            and not (args.session / "record.jsonl").exists():
+        shutil.rmtree(args.session, ignore_errors=True)  # nothing was played
     tidy()
     if args.json:
         print(json.dumps(result, ensure_ascii=False))
