@@ -637,7 +637,6 @@ class Findings(Base):
                     continue
                 editor = self.record(name) if name.startswith("variant_") else self.record("reorder")["after"]["table"]
                 self.assertEqual(answer["rooms"], [row[0] for row in editor["rooms"] if row[1]])
-                # the game also tells about ladders and spawns behind doors, which the editor does not
                 self.assertEqual(sorted_faults(answer["faults"]), sorted_faults(editor["faults"]))
 
 

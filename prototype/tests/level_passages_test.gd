@@ -25,6 +25,7 @@ class Trigger extends Node:
 			act.call()
 
 var stage: Node
+var settings: Node
 var checks := 0
 var failures := 0
 var trace := 0
@@ -62,6 +63,10 @@ func _finish() -> void:
 
 func _run() -> void:
 	root.get_node("SessionService").save_path = "user://level_passages_test.json"
+	# Default keys and no chips, whatever the player of this machine has set.
+	settings = root.get_node("SettingsService")
+	settings.config_path = "user://level_passages_test.cfg"
+	settings.reset_defaults()
 	repo = ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 	temp = ProjectSettings.globalize_path("user://level_passages_%d" % OS.get_process_id())
 	DirAccess.make_dir_recursive_absolute(temp)
@@ -72,7 +77,8 @@ func _run() -> void:
 				"-o", sample, "--json"], output, true)
 		if _check(code == 0, "export of the sample: %d %s" % [code, output]):
 			_faults()
-			for part: Callable in [_sample_walk, _order, _entries, _races, _door_phases, _armed, _two_exits, _far_door, _gates]:
+			for part: Callable in [_sample_walk, _order, _entries, _races, _door_phases, _armed, _two_exits, _far_door, _gates,
+					_doors_within, _ladders_within, _within_races, _jumps, _lamps, _drop_mouth, _ladder_tops, _tips_and_faults]:
 				await part.call()
 	_finish()
 
@@ -649,3 +655,242 @@ func _gates() -> void:
 		stage.route.ways(0)[0].gate = "open"
 		await _walk(130)
 		_check(not shut and await _try(style), style + ": opened during play")
+
+# --- a door to a spawn of its own room ----------------------------------------
+
+# Such a door does not open: after the count the player is moved, the room stays.
+func _within(style: String, far: int, gate: String, guard := true) -> String:
+	var objects := [_spawn("a", "start", 110), _spawn("a", "far", far), _exit("a", "on", style, 202, "a.far", gate)]
+	if guard: objects.append(_guard("a", 16))
+	return _write("within", _level([_room("a", objects)], "within"))
+
+# Holds right until the player has been moved to the left of where it stood.
+func _warp(label: String) -> void:
+	var last := [stage.player.position.x]
+	await _hold("move_right", func():
+		var moved: bool = stage.player.position.x < last[0] - 20
+		last[0] = stage.player.position.x
+		return moved, label)
+
+func _doors_within() -> void:
+	for style: String in DOORS:
+		if not await _open(_within(style, 70, "open" if style == "lock" else "style")): return
+		var world: int = stage.world.get_instance_id()
+		var guard: int = get_nodes_in_group("enemy")[0].get_instance_id()
+		log_phases = {}
+		await _warp(style + " door within the room")
+		_check(stage.world.get_instance_id() == world and get_nodes_in_group("enemy").map(func(g): return g.get_instance_id()) == [guard]
+				and log_phases.keys() == [Door2D.NONE] and _feet().distance_to(Vector2(70, 144)) < 3 and stage.retries == 0,
+				"%s door within the room: at %s, phases %s" % [style, _feet(), log_phases.keys()])
+		_consistent(style + " within")
+		await _retry(style + " within")
+		_check(stage.came.id == "" and _feet().distance_to(Vector2(110, 144)) < 1 and get_nodes_in_group("enemy").size() == 1
+				and stage.retries == 1, "%s door within, retry: %s" % [style, _feet()])
+	# A lock that a guard holds does not move anyone.
+	if not await _open(_within("lock", 70, "style")): return
+	Input.action_press("move_right")
+	await _ticks(100)
+	Input.action_release("move_right")
+	_check(stage.player.position.x > 200 and stage.passage.locked, "locked door within the room: %s" % _feet())
+	for node in get_nodes_in_group("enemy"): node.force_defeat()
+	await _warp("unlocked door within the room")
+	# The spawn lies in front of the door itself: moved once, not again and again.
+	if not await _open(_within("shutter", 220, "style", false)): return
+	# A move sets the count back within its step, so it shows as going from 7 to 0.
+	var counts := [0]
+	var before := 0
+	Input.action_press("move_right")
+	for i in 120:
+		await _tick()
+		if before == 7 and stage.gate_ticks == 0: counts[0] += 1
+		before = stage.gate_ticks
+	Input.action_release("move_right")
+	_check(counts[0] == 1 and not stage.passage.armed and _feet().x > 215, "spawn in the door's mouth: %d times, %s" % [counts[0], _feet()])
+	await _walk(170)
+	await _hold("move_right", func(): return stage.gate_ticks == 7, "the door again, once left")
+	# Two doors, one above the other, each to a spawn in front of the other.
+	var room := _room("a", [_spawn("a", "start", 160), _spawn("a", "low", 220), _spawn("a", "high", 220, 80),
+			_exit("a", "down", "shutter", 202, "a.high"), _exit("a", "up", "boss", 202, "a.low", "style", 80)])
+	room.terrain.append({"kind": "solid", "rect": [128, 80, 112, 16]})
+	if not await _open(_write("pair", _level([room], "pair"))): return
+	for want: int in [80, 144, 80]:
+		await _hold("move_right", func(): return (absf(_feet().y - want) < 1 and stage.gate_ticks == 0 and stage.player.position.x > 214
+				and stage.player.is_on_floor()), "door to %d" % want)
+		var at := _feet()
+		Input.action_press("move_right")
+		await _ticks(40)
+		Input.action_release("move_right")
+		_check(absf(at.y - want) < 1 and _feet().distance_to(at) < 4, "two doors: holding right after %d moved %s to %s" % [want, at, _feet()])
+		await _walk(175)
+	_check(log_rooms.size() == 1, "two doors rebuilt the room: %s" % [log_rooms])
+	# Hurt at the door: no move while hurt, then as usual.
+	if not await _open(_within("shutter", 70, "style", false)): return
+	var hit := _trigger(func(): return stage.gate_ticks == 4,
+			func(): stage.player.take_damage(1, stage.player.position + Vector2(-20, 0)), FrameSnapshot.Phase.CONTACT)
+	Input.action_press("move_right")
+	await _wait(func(): return hit.done[0], "hit at the door")
+	hit.queue_free()
+	var early := false
+	for i in 200:
+		await _tick()
+		if stage.player.position.x < 100: break
+		early = early or (stage.player.hurt_ticks > 0 and stage.gate_ticks > 0)
+	Input.action_release("move_right")
+	_check(not early and stage.player.position.x < 100 and stage.player.hp == T.MAX_HP - 1, "hurt at the door: %s hp %d" % [_feet(), stage.player.hp])
+	# Jumping into it.
+	if not await _open(_within("shutter", 70, "style", false)): return
+	await _walk(190)
+	for action in ["move_right", "jump"]: Input.action_press(action)
+	var airborne := [false]
+	await _wait(func():
+		if stage.gate_ticks == 7: airborne[0] = not stage.player.is_on_floor()
+		return stage.player.position.x < 100, "jump into the door")
+	for action in ["move_right", "jump"]: Input.action_release(action)
+	await _settle("after a move in mid-air")
+	_check(airborne[0] and absf(_feet().y - 144) < 1 and log_rooms.size() == 1, "moved in mid-air %s: %s" % [airborne[0], _feet()])
+	_consistent("moved in mid-air")
+
+# From a ladder to a pad of the same room: the player lets go and stands on it.
+func _ladders_within() -> void:
+	for style: String in ["ladder", "drop"]:
+		var room := _room("a", [_spawn("a", "start", 40), _spawn("a", "far", 200, 96), _exit("a", "on", style, 120, "a.far", "style", 96),
+				{"id": "a.pad", "kind": "pad", "name": "pad", "at": [176, 96], "size": [48, Builder.PAD_HEIGHT], "properties": {}}], 240, 112)
+		if not await _open(_write("ladder-within", _level([room], "ladder-within"))): return
+		await _walk(120)
+		await _hold("move_up", func(): return stage.player.position.x > 190, style + " within the room")
+		var lost: bool = stage.player.ladder == null
+		await _ticks(30)
+		_check(lost and _feet().distance_to(Vector2(200, 96)) < 1 and stage.player.is_on_floor() and log_rooms.size() == 1,
+				"%s within the room: at %s, let go %s" % [style, _feet(), lost])
+		await _walk(185)
+		_check(absf(_feet().y - 96) < 1, "%s within the room: cannot walk on, at %s" % [style, _feet()])
+		await _retry(style + " within the room")
+		_check(_feet().distance_to(Vector2(40, 144)) < 1, "%s within the room, retry: %s" % [style, _feet()])
+
+# Retry and death around the tick on which a door within the room moves.
+func _within_races() -> void:
+	for style: String in DOORS:
+		for kind: Array in [["retry", 6], ["retry", 7], ["death", 8]]:
+			var label := "%s at count %d of a %s door within the room" % [kind[0], kind[1], style]
+			if not await _open(_within(style, 70, "open", false)): return
+			var trigger: Trigger
+			if kind[0] == "retry":
+				trigger = _trigger(func(): return stage.gate_ticks == kind[1], func():
+					Input.action_release("move_right")
+					Input.action_press("reset_lab"), FrameSnapshot.Phase.INPUT - 10)
+			else:
+				trigger = _trigger(func(): return stage.gate_ticks == kind[1], func():
+					Input.action_release("move_right")
+					stage.player.kill(), FrameSnapshot.Phase.CONTACT)
+			var old: int = stage.world.get_instance_id()
+			await _hold("move_right", func(): return trigger.done[0], label)
+			trigger.queue_free()
+			await _wait(func(): return stage.world.get_instance_id() != old, label + ": no rebuild", 80)
+			Input.action_release("reset_lab")
+			await _settle(label)
+			_check(_feet().distance_to(Vector2(110, 144)) < 1 and stage.retries == 1 and log_rooms.size() == 2, "%s: %s" % [label, _feet()])
+			_consistent(label)
+
+# --- jumps in front of the way back -------------------------------------------
+
+func _jumps() -> void:
+	for case: Array in [["hall", false], ["hall", true], ["drop", false], ["shutter", false]]:
+		var style: String = case[0]
+		var x := 220 if style == "shutter" else 100
+		if not await _open(_write("jumps", _level([_room("a", [_spawn("a", "start", 40), _exit("a", "on", "hall", 140, "b.start")]),
+				_room("b", [_spawn("b", "start", x), _exit("b", "back", style, 202 if style == "shutter" else x, "a.start")])], "jumps"))): return
+		await _hold("move_right", _in("b"), "to b")
+		await _settle("b")
+		settings.armor_chips.foot = "double_jump" if case[1] else "none"
+		var highest := 144.0
+		for i in 3:
+			Input.action_press("jump")
+			await _wait(func(): return not stage.player.is_on_floor(), "take off", 10)
+			for j in 120:
+				highest = minf(highest, _feet().y)
+				if stage.player.is_on_floor() or _here() != "b": break
+				if case[1] and j == 20: Input.action_release("jump")
+				if case[1] and j == 22: Input.action_press("jump")
+				await _tick()
+			Input.action_release("jump")
+			await _ticks(20)
+		settings.armor_chips.foot = "none"
+		# At a door the spawn touches the leaf, and a jump there kicks off it as off a
+		# wall, 14 px away: the player is still not taken, whether armed or not.
+		_check(highest < (50 if case[1] else 100) and _here() == "b" and (style == "shutter" or not stage.passage.armed),
+				"%s: three jumps %d high, now in %s, armed %s" % [style, 144 - highest, _here(), stage.passage.armed])
+		await _walk(x - 40)
+		await _ticks(12)
+		_check(stage.passage.armed, style + ": not armed 40 px away")
+		await _hold("move_right", _in("a"), style + ": taken on coming back")
+
+# --- lamps while the view moves on --------------------------------------------
+
+func _lamps() -> void:
+	for case: Array in [["lock", "open", false, false], ["lock", "style", true, true], ["shutter", "shut", false, true],
+			["boss", "shut", false, true], ["hall", "shut", false, true], ["shutter", "style", false, false]]:
+		var objects := [_spawn("b", "start", 40), _exit("b", "next", case[0], 202, "", case[1])]
+		if case[2]: objects.append(_guard("b", 130))
+		if not await _open(_write("lamps", _level([_room("a", [_spawn("a", "start", 150), _exit("a", "on", "shutter", 202, "b.start")]),
+				_room("b", objects)], "lamps"))): return
+		await _hold("move_right", func(): return stage.door_phase == Door2D.SCROLL, "lamps")
+		var seen := []
+		var scrolled := 0
+		while stage.door_phase != Door2D.NONE and seen.size() < 300:
+			if stage.door_phase == Door2D.SCROLL: scrolled += 1
+			seen.append(stage.passage.locked)
+			await _tick()
+		await _ticks(3)
+		_check(scrolled > 10 and seen.all(func(v): return v == case[3]) and stage.passage.locked == case[3],
+				"%s, gate %s: lamp %s during %d ticks of scroll, then %s" % [case[0], case[1], seen.slice(0, 3), scrolled, stage.passage.locked])
+
+# --- how far a drop exit reaches ----------------------------------------------
+
+func _drop_mouth() -> void:
+	# The start lies above the exit: within 24 px it is in front of it, beyond not.
+	for height: int in [16, 32]:
+		if not await _open(_write("drop", _level([_room("a", [_spawn("a", "start", 120, 144 - height), _exit("a", "on", "drop", 120, "b.start")]),
+				_room("b", [_spawn("b", "start", 40), _exit("b", "exit", "hall", 200)])], "drop"))): return
+		await _ticks(60)
+		_check(_here() == ("a" if height == 16 else "b"), "start %d px above a drop exit: in %s" % [height, _here()])
+		if height != 16: continue
+		await _walk(80)
+		await _hold("move_right", _in("b"), "the drop exit, once left")
+
+# --- how low a ladder may end -------------------------------------------------
+
+func _ladder_tops() -> void:
+	for top: int in [48, 64]:
+		var room := _room("a", [_spawn("a", "start", 40), _exit("a", "on", "ladder", 120, "b.start")])
+		room.terrain.append({"kind": "ladder", "rect": [112, top, 16, 144 - top]})
+		if not await _open(_write("top", _level([room, _room("b", [_spawn("b", "start", 40), _exit("b", "exit", "hall", 200)])], "top"))): return
+		var whys: Array = stage.route.faults.map(func(f): return f.why)
+		_check(whys.has("ladder") == (top == 64), "ladder top %d: faults %s" % [top, whys])
+		await _walk(120)
+		Input.action_press("move_up")
+		for i in 120:
+			if _here() != "a": break
+			await _tick()
+		Input.action_release("move_up")
+		_check(_here() == ("b" if top == 48 else "a"), "ladder top %d: in %s at %s" % [top, _here(), _feet()])
+
+# --- a file without gates, the lock tip, door notes ---------------------------
+
+func _tips_and_faults() -> void:
+	var old := _level([_room("a", [_spawn("a", "start", 110), _exit("a", "on", "lock", 202, "b.start"), _guard("a", 16)]),
+			_room("b", [_spawn("b", "start", 40), _exit("b", "exit", "hall", 200)])], "old")
+	for room: Dictionary in old.rooms:
+		for item: Dictionary in room.objects: item.properties.erase("gate")
+	if not await _open(_write("old", old)): return
+	_check(stage.route.ways(0)[0].gate == "style" and stage.passage.locked and stage._tips() == ["击破守卫解锁"],
+			"file without gates: %s %s" % [stage.route.ways(0), stage._tips()])
+	for node in get_nodes_in_group("enemy"): node.force_defeat()
+	await _hold("move_right", _in("b"), "file without gates")
+	for case: Array in [["lock", "style", true], ["lock", "shut", false], ["lock", "open", false], ["hall", "shut", false], ["shutter", "shut", false]]:
+		if not await _open(_gated(case[0], case[1], true)): return
+		var tips: Array = stage._tips()
+		_check(not stage.passage.near_exit and (tips == ["击破守卫解锁"]) == case[2], "tip of %s, gate %s: %s" % [case[0], case[1], tips])
+	for case: Array in [[23, "near"], [121, "far"]]:
+		var got := _fault_list(_level([_room("a", [_spawn("a", "start", 40), _exit("a", "on", "shutter", 202, "b.start"),
+				_exit("a", "two", "boss", 202, "b.start", "style", 80)]), _room("b", [_spawn("b", "start", case[0]), _exit("b", "exit", "hall", 200)])], case[1]))
+		_check(got == [[case[1], "note", "b", ["b.start"]]], "two doors to one spawn: %s" % [got])

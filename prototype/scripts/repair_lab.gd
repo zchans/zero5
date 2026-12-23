@@ -402,6 +402,7 @@ func _cross(source_id: int, out := 0) -> void:
 		_finish_stage()
 	elif way.to == zone:
 		# To another place of the same zone, which stays as it is.
+		player.let_go()
 		player.position = way.arrives - Vector2(0,15)
 		player.velocity = Vector2.ZERO
 		cut_view = true

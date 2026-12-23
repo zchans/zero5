@@ -137,8 +137,8 @@ func update_gate(feet: Vector2, sealed: bool) -> void:
 		locked = sealed
 		queue_redraw()
 	near_exit = absf(feet.x - goal.x) <= 60 and absf(feet.y - goal.y) <= 52
-	# A jump does not count as going away.
-	armed = armed or not mouth(way, width).grow_side(SIDE_TOP, 64).has_point(feet)
+	# A jump does not count as going away, nor does a double one, 103 px high.
+	armed = armed or not mouth(way, width).grow_side(SIDE_TOP, 112).has_point(feet)
 
 func reached(player: FeelPlayer) -> bool:
 	if outgoing < 0 or locked or not armed or player.death_ticks: return false
