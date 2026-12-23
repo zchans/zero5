@@ -151,7 +151,7 @@ func _look_at_all() -> void:
 		if i in entered: continue
 		var shut := _all().filter(func(way: Dictionary) -> bool: return way.to == i and _stays_shut(way))
 		_fault("shut", "risk", i, [], null, "现在进不来",
-			"通到这里的出口一直封闭：%s" % _names(shut) if shut else "前面的房间就进不去")
+			"通到这里的出口封闭着，也没有事件打开它：%s" % _names(shut) if shut else "前面的房间就进不去")
 	ends = ends.filter(func(end: Array) -> bool: return end[0] in entered)
 	if ends.size() > 1:
 		for end: Array in ends:

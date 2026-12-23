@@ -238,8 +238,11 @@ class Run:
 	# Whether there is somebody left to beat, now or later. A door that waits for all guards
 	# stays shut until then, also in the pause between two waves.
 	func busy() -> bool:
-		return bosses.values().any(func(boss: Object) -> bool: return _is_up(boss)) \
-			or here.groups.any(func(group: Dictionary) -> bool: return states[group.id].now != CLEARED and group.begins or _comes(group.id))
+		return boss_up() != null or here.groups.any(func(group: Dictionary) -> bool: return states[group.id].now != CLEARED and group.begins or _comes(group.id))
+
+	func boss_up() -> Object:
+		for boss: Variant in bosses.values(): if _is_up(boss): return boss
+		return null
 
 	# The group that is fought, with its wave and the number of waves, or nothing.
 	func fight() -> Dictionary:
@@ -312,7 +315,7 @@ class Run:
 
 	func _meets(event: Dictionary, news: Dictionary) -> bool:
 		if event.when != "hp": return news.has("%s:%s" % [event.when, event.source])
-		var boss: Object = bosses.get(event.source)
+		var boss: Variant = bosses.get(event.source)
 		if not is_instance_valid(boss) or _low.get(event.id) == boss or boss.hp * 100 > boss.MAX_HP * event.hp: return false
 		_low[event.id] = boss
 		return true

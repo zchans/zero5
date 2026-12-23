@@ -72,7 +72,8 @@ func _enter(index: int, from_x := -1.0, keep_old := false, by := {}) -> void:
 
 func _events() -> void:
 	run.step(Rect2(player.position - BODY / 2, BODY))
-	if boss and boss.dead: boss = null
+	for other: Variant in run.bosses.values(): if is_instance_valid(other) and other.dead: other.queue_free()
+	boss = run.boss_up()
 	signs.queue_redraw()
 
 func _guarded() -> bool:
