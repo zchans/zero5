@@ -472,3 +472,13 @@
 - 遗留　未重建预构建本地/便携构建包与 Windows ZIP；实体显卡、真实手柄及 Windows 实机验收待后续进行。
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　`ED06` 已由 Claude 领取、`REF01` 仍在进行中；若需继续编辑器主线可待 `ED06` 合入或并行领取 `ED07`。
+
+## 2026-12-23T05:42:30Z | UI03 | Antigravity | 已完成
+- 开始时间　2026-12-23T05:23:25Z
+- 基线　main d9e4250。
+- 改动　针对菜单中箭头杂乱、光标叠层与按键标识冲突问题梳理全套菜单视觉与交互逻辑：1）在 `RmzMenuArt.draw_circuit_link` 中去除生硬的双向/锯齿斜向箭头，改为贴近 RMZ3 原作的低噪 PCB 1px 电路走线、端接焊盘、中心汇流节点与 90° 2px 倒角折线，并清理未使用的 `_draw_arrow_*` 与 `_draw_vertical_circuit_trace` 辅助函数；2）移除开始页面、资料列表以及暂停菜单补给/操作/系统/声音页中与 RMZ3 四角括号光标碰撞叠加的 `UI.draw_list_cursor` 绿色三角，全菜单统一为单层括号光标 + 金色选中标签，同时为操作页选中行增加 2px 左右留白；3）移除装备页「方案 A」槽位右侧与底部 `[Q] 声音` 页签冲突的 `[Q]` 键帽，改为清晰无冲突的 `A/B` 切换标识；4）在 `ui_style.gd` 新增 3×5 像素水平箭头 `UI.draw_mini_arrow`，替换系统页切换项与资料阅读器翻页按钮的大号 Unicode 三角；5）资料阅读器在首页/末页隐藏无效的 `Q 上一页` / `E 下一页` 底部页签并同步屏蔽其悬停与点击响应；6）统一暂停菜单、弹窗与资料库底部提示中的方向键间距（`↑/↓`、`←/→`、`方向键选择`），保持 `InitialMenu._controls_hint()` 既定文案契约不变。
+- 文件　修改 prototype/scripts/ui_style.gd、prototype/scripts/runtime/rmz_menu_art.gd、prototype/scripts/initial_menu.gd、prototype/scripts/runtime/archive_reader.gd、prototype/scripts/settings_menu.gd；同步 TASKS.md、ROADMAP.md、HANDOFF.md、WORKLOG.md。
+- 验证　Linux Godot 4.7 通过五份改动脚本 `--check-only`、`bash tools/build_playtest.sh check`（local 3107 项、portable 156 项与 3 份误打包反例全拒绝）、`bash tools/cloud_smoke.sh`（30 项，30/60/120/144 FPS 回放摘要全部不变）、隔离存档 `XDG_DATA_HOME` 运行 `bash tools/run_foundation_tests.sh`（56 项通过、0 失败）。另经 Xvfb 重新截取全部 17 张菜单画面并逐张核对标题、装备电路、芯片弹窗、资料列表/阅读、补给、操作、系统与声音页的箭头、括号留白与页签逻辑。未测实体显卡、真实手柄、真实声卡听感与 Windows 桌面启动。
+- 遗留　无新增遗留；未重建预构建本地/便携构建包与 Windows ZIP，实机硬件验收沿用 UI01/UI02 记录。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　`ED06` 已由 Claude 领取、`REF01` 仍在进行中；可待用户确认菜单手感或并行推进 `ED07` / 后续编辑器主线。

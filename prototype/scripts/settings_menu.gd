@@ -1643,11 +1643,6 @@ func _draw_page_content(page_idx: int, x_offset: float) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-func _draw_vertical_circuit_trace(x: int, y: int, h: int, active: bool) -> void:
-	draw_rect(Rect2(x - 1, y, 4, h), UI.OUTLINE)
-	draw_rect(Rect2(x, y, 2, h), UI.CYAN_BRIGHT if active else UI.CYAN_MID)
-
-
 func _draw_page_equip() -> void:
 	var hp := _read_player_hp()
 	var max_hp := FeelTuning.MAX_HP
@@ -1686,19 +1681,19 @@ func _draw_page_equip() -> void:
 	UI.text_shadow(self, a_str, Vector2(144, 55), 7, UI.GOLD if a_active else UI.MUTED, 39)
 	UI.text_shadow(self, b_str, Vector2(224.0 - UI.width_of(b_str, 7), 55), 7, UI.GOLD if not a_active else UI.MUTED, 39)
 
-	# Authentic RMZ3 Cyan Circuit Links (drawn BEFORE the 7 slot panels)
+	# Authentic subtle RMZ3 PCB circuit traces (drawn BEFORE the 7 slot panels)
 	var sel := _rows[PAGE_EQUIP]
 	RmzMenuArt.draw_circuit_link(self, Vector2(108, 72), Vector2(132, 72), true, sel == 0 or sel == 4)
 	RmzMenuArt.draw_circuit_link(self, Vector2(108, 92), Vector2(132, 92), true, sel == 1 or sel == 5)
 	RmzMenuArt.draw_circuit_link(self, Vector2(108, 112), Vector2(132, 112), true, sel == 2 or sel == 6)
 
-	_draw_vertical_circuit_trace(59, 81, 3, sel == 0 or sel == 1)
-	_draw_vertical_circuit_trace(59, 101, 3, sel == 1 or sel == 2)
-	_draw_vertical_circuit_trace(181, 81, 3, sel == 4 or sel == 5)
-	_draw_vertical_circuit_trace(181, 101, 3, sel == 5 or sel == 6)
+	RmzMenuArt.draw_circuit_link(self, Vector2(59, 81), Vector2(59, 84), false, sel == 0 or sel == 1)
+	RmzMenuArt.draw_circuit_link(self, Vector2(59, 101), Vector2(59, 104), false, sel == 1 or sel == 2)
+	RmzMenuArt.draw_circuit_link(self, Vector2(181, 81), Vector2(181, 84), false, sel == 4 or sel == 5)
+	RmzMenuArt.draw_circuit_link(self, Vector2(181, 101), Vector2(181, 104), false, sel == 5 or sel == 6)
 
-	RmzMenuArt.draw_circuit_link(self, Vector2(52, 121), Vector2(76, 130), false, sel == 2 or sel == 3)
-	RmzMenuArt.draw_circuit_link(self, Vector2(188, 121), Vector2(164, 130), false, sel == 6 or sel == 3)
+	RmzMenuArt.draw_circuit_link(self, Vector2(58, 121), Vector2(76, 130), false, sel == 2 or sel == 3)
+	RmzMenuArt.draw_circuit_link(self, Vector2(182, 121), Vector2(164, 130), false, sel == 6 or sel == 3)
 
 	# 7 Connected 2-Column Slots (0..6)
 	for row_idx in PAGE_ROW_COUNTS[PAGE_EQUIP]:
@@ -1711,8 +1706,8 @@ func _draw_page_equip() -> void:
 			RmzMenuArt.draw_weapon_icon(self, weapon, Vector2(12, rect.position.y + 1.0), false)
 			var action_key := _trim_to_width(InputPrompts.label([&"main_attack" if row_idx == 0 else &"sub_attack"]), 28.0, 7)
 			var cap_w := _keycap_width(action_key, 7)
-			UI.keycap(self, action_key, Vector2(105.0 - cap_w, rect.position.y + 3.0), 7, selected)
-			var lbl_max := maxf(24.0, 105.0 - cap_w - 33.0)
+			UI.keycap(self, action_key, Vector2(104.0 - cap_w, rect.position.y + 3.0), 7, selected)
+			var lbl_max := maxf(24.0, 104.0 - cap_w - 33.0)
 			UI.text_shadow(self, _weapon_label(weapon), Vector2(31, rect.position.y + 12.0), 8, UI.GOLD if selected else UI.CYAN_BRIGHT, lbl_max)
 		elif row_idx == 2:
 			var badge_col := UI.GOLD if _active_loadout == "A" else UI.CYAN_BRIGHT
@@ -1721,11 +1716,10 @@ func _draw_page_equip() -> void:
 			draw_rect(Rect2(14, rect.position.y + 4.0, 12, 1), badge_col)
 			var lx := 14.0 + roundf((12.0 - UI.width_of(_active_loadout, 7)) * 0.5)
 			UI.text_shadow(self, _active_loadout, Vector2(lx, rect.position.y + 11.0), 7, badge_col)
-			var sw_key := _trim_to_width(InputPrompts.label([&"switch_loadout"]), 28.0, 7)
-			var cap_w := _keycap_width(sw_key, 7)
-			UI.keycap(self, sw_key, Vector2(105.0 - cap_w, rect.position.y + 3.0), 7, selected)
-			var lbl_max := maxf(24.0, 105.0 - cap_w - 33.0)
-			UI.text_shadow(self, "方案 %s" % _active_loadout, Vector2(31, rect.position.y + 12.0), 8, UI.GOLD if selected else badge_col, lbl_max)
+			var pill_lbl := "切换" if selected else "A/B"
+			var pill_w := UI.width_of(pill_lbl, 7)
+			UI.text_shadow(self, pill_lbl, Vector2(103.0 - pill_w, rect.position.y + 11.0), 7, UI.GREEN_HP if selected else UI.MUTED)
+			UI.text_shadow(self, "方案 %s" % _active_loadout, Vector2(31, rect.position.y + 12.0), 8, UI.GOLD if selected else badge_col, 48)
 		elif row_idx == 3:
 			var resume_lbl := "继续游戏"
 			var rx := rect.position.x + roundf((rect.size.x - UI.width_of(resume_lbl, 8)) * 0.5)
@@ -1743,7 +1737,7 @@ func _draw_page_equip() -> void:
 			var bx := 153.0 + roundf((11.0 - UI.width_of(short_badge, 7)) * 0.5)
 			UI.text_shadow(self, short_badge, Vector2(bx, rect.position.y + 11.0), 7, UI.GOLD if selected else UI.CYAN_BRIGHT)
 			var name_col := UI.GOLD if selected else (UI.CYAN_BRIGHT if chip_id != "none" else UI.TEXT)
-			UI.text_shadow(self, chip_name, Vector2(168, rect.position.y + 12.0), 8, name_col, 59)
+			UI.text_shadow(self, chip_name, Vector2(168, rect.position.y + 12.0), 8, name_col, 58)
 
 	RmzMenuArt.draw_bracket_cursor(self, _equip_row_rect(sel), _animation_tick, true)
 
@@ -1784,13 +1778,12 @@ func _draw_page_supplies() -> void:
 		var selected := i == sel
 		_draw_row_bg(rect, selected)
 		if selected:
-			UI.draw_list_cursor(self, Vector2(rect.position.x + 2, rect.position.y + 4), _animation_tick, UI.GREEN_HP)
 			RmzMenuArt.draw_bracket_cursor(self, rect.grow(-1.0), _animation_tick, true)
 		var badge := ""
 		var badge_col := UI.MUTED
 		match i:
 			0:
-				UI.text_shadow(self, "使用 P 罐恢复生命", Vector2(22, rect.position.y + 11), 9, UI.TEXT if selected else UI.MUTED)
+				UI.text_shadow(self, "使用 P 罐恢复生命", Vector2(18, rect.position.y + 11), 9, UI.GOLD if selected else UI.MUTED)
 				if healable > 0:
 					badge = "可回复 +%d" % healable
 					badge_col = UI.GREEN_HP
@@ -1799,22 +1792,22 @@ func _draw_page_supplies() -> void:
 				else:
 					badge = "储量不足"
 			1:
-				UI.text_shadow(self, "保存当前检查点", Vector2(22, rect.position.y + 11), 9, UI.TEXT if selected else UI.MUTED)
+				UI.text_shadow(self, "保存当前检查点", Vector2(18, rect.position.y + 11), 9, UI.GOLD if selected else UI.MUTED)
 				if can_save:
 					badge = "自动/手动"
 					badge_col = UI.CYAN_BRIGHT
 				else:
 					badge = "分区重试"
 			2:
-				RmzMenuArt.draw_disk_icon(self, Vector2(21, rect.position.y + 1), unread_docs == 0, selected)
-				UI.text_shadow(self, "阅读资料档案", Vector2(39, rect.position.y + 11), 9, UI.TEXT if selected else UI.MUTED)
+				RmzMenuArt.draw_disk_icon(self, Vector2(17, rect.position.y + 1), unread_docs == 0, selected)
+				UI.text_shadow(self, "阅读资料档案", Vector2(35, rect.position.y + 11), 9, UI.GOLD if selected else UI.MUTED)
 				if unread_docs > 0:
 					badge = "%d 未读" % unread_docs
 					badge_col = UI.GOLD
 				else:
 					badge = "%d 份材料" % total_docs
 					badge_col = UI.CYAN_BRIGHT
-		UI.text_shadow(self, badge, Vector2(224.0 - UI.width_of(badge, 8), rect.position.y + 11), 8, badge_col)
+		UI.text_shadow(self, badge, Vector2(222.0 - UI.width_of(badge, 8), rect.position.y + 11), 8, badge_col)
 
 
 func _draw_page_control() -> void:
@@ -1836,21 +1829,21 @@ func _draw_page_control() -> void:
 		var selected := idx == sel
 		if selected:
 			draw_rect(rect, UI.SELECTED)
-			UI.draw_list_cursor(self, Vector2(rect.position.x + 2, rect.position.y + 3), _animation_tick, UI.GREEN_HP)
+			draw_rect(Rect2(rect.position.x + 1, rect.position.y + 1, rect.size.x - 2, 1), UI.CYAN_BRIGHT)
 			RmzMenuArt.draw_bracket_cursor(self, rect.grow(-1.0), _animation_tick, true)
 		elif slot % 2 == 1:
 			draw_rect(rect, Color(0.016, 0.094, 0.188, 0.45))
 
 		if idx < CONTROL_ACTIONS.size():
-			UI.text_shadow(self, CONTROL_ZH[idx], Vector2(24, rect.position.y + 10), 8, UI.TEXT if selected else UI.MUTED, 94)
+			UI.text_shadow(self, CONTROL_ZH[idx], Vector2(23, rect.position.y + 10), 8, UI.GOLD if selected else UI.MUTED, 94)
 			var raw_key := _binding_text(CONTROL_ACTIONS[idx])
-			var disp_key := _trim_to_width(raw_key, 78.0, 8)
+			var disp_key := _trim_to_width(raw_key, 76.0, 8)
 			var cap_w := _keycap_width(disp_key, 8)
-			UI.keycap(self, disp_key, Vector2(208.0 - cap_w, rect.position.y + 1), 8, selected)
+			UI.keycap(self, disp_key, Vector2(206.0 - cap_w, rect.position.y + 1), 8, selected)
 		else:
-			UI.text_shadow(self, "恢复默认按键", Vector2(24, rect.position.y + 10), 8, UI.GOLD if selected else UI.TEXT)
+			UI.text_shadow(self, "恢复默认按键", Vector2(23, rect.position.y + 10), 8, UI.GOLD if selected else UI.TEXT)
 			var reset_tag := "重置全部"
-			UI.text_shadow(self, reset_tag, Vector2(208.0 - UI.width_of(reset_tag, 8), rect.position.y + 10), 8, UI.GOLD if selected else UI.CYAN_MID)
+			UI.text_shadow(self, reset_tag, Vector2(206.0 - UI.width_of(reset_tag, 8), rect.position.y + 10), 8, UI.GOLD if selected else UI.CYAN_MID)
 
 	UI.scrollbar(self, Rect2(223, 46, 4, 78), sel, CONTROL_VISIBLE_ROWS, total)
 
@@ -1874,16 +1867,17 @@ func _draw_page_system() -> void:
 		var confirming := (i == 1 and _confirm_action == "retry") or (i == 2 and _confirm_action in ["quit", "title"])
 		_draw_row_bg(rect, selected, confirming)
 		if selected:
-			UI.draw_list_cursor(self, Vector2(rect.position.x + 2, rect.position.y + 4), _animation_tick, UI.CRIMSON if confirming else UI.GREEN_HP)
 			RmzMenuArt.draw_bracket_cursor(self, rect.grow(-1.0), _animation_tick, true)
-		UI.text_shadow(self, labels[i], Vector2(22, rect.position.y + 11), 9, UI.TEXT if selected else UI.MUTED)
+		UI.text_shadow(self, labels[i], Vector2(18, rect.position.y + 11), 9, UI.GOLD if selected else UI.MUTED)
 
 		var badge := ""
 		var badge_col := UI.CYAN_BRIGHT
+		var is_toggle := false
 		match i:
 			0:
-				badge = "◀ 全屏 ▶" if fullscreen else "◀ 窗口 ▶"
+				badge = "全屏" if fullscreen else "窗口"
 				badge_col = UI.GOLD if selected else UI.CYAN_BRIGHT
+				is_toggle = true
 			1:
 				if confirming:
 					badge = "再次确认重试?"
@@ -1899,20 +1893,31 @@ func _draw_page_system() -> void:
 					badge = "安全退出" if title_context else leave_hint
 					badge_col = UI.MUTED
 			3:
-				badge = "◀ 增强 ▶" if assist else "◀ 经典 ▶"
+				badge = "增强" if assist else "经典"
 				badge_col = UI.GOLD if selected else UI.CYAN_BRIGHT
+				is_toggle = true
 			4:
 				badge = "返回标题" if title_context else "继续游戏"
 				badge_col = UI.GREEN_HP if selected else UI.MUTED
 
 		if confirming:
 			var bw := ceili(UI.width_of(badge, 8)) + 8
-			var pill := Rect2(224.0 - float(bw), rect.position.y + 2.0, float(bw), 12.0)
+			var pill := Rect2(222.0 - float(bw), rect.position.y + 2.0, float(bw), 12.0)
 			draw_rect(pill, Color("5a1420"))
 			draw_rect(pill, UI.CRIMSON, false, 1.0)
 			UI.text_shadow(self, badge, Vector2(pill.position.x + 4.0, rect.position.y + 11), 8, UI.GOLD)
+		elif is_toggle:
+			var tw := UI.width_of(badge, 8)
+			var right_arrow_x := 218.0
+			var text_x := right_arrow_x - 6.0 - tw
+			var left_arrow_x := text_x - 6.0
+			var arrow_col := UI.GOLD if selected else UI.CYAN_MID
+			var cy := rect.position.y + 8.0
+			UI.draw_mini_arrow(self, Vector2(left_arrow_x, cy), -1, arrow_col)
+			UI.text_shadow(self, badge, Vector2(text_x, rect.position.y + 11), 8, badge_col)
+			UI.draw_mini_arrow(self, Vector2(right_arrow_x, cy), 1, arrow_col)
 		else:
-			UI.text_shadow(self, badge, Vector2(224.0 - UI.width_of(badge, 8), rect.position.y + 11), 8, badge_col)
+			UI.text_shadow(self, badge, Vector2(222.0 - UI.width_of(badge, 8), rect.position.y + 11), 8, badge_col)
 
 
 func _draw_page_audio() -> void:
@@ -1926,10 +1931,9 @@ func _draw_page_audio() -> void:
 
 		UI.cyber_panel(self, rect, selected)
 		if selected:
-			UI.draw_list_cursor(self, Vector2(rect.position.x + 3, rect.position.y + 4), _animation_tick, UI.GREEN_HP)
 			RmzMenuArt.draw_bracket_cursor(self, rect.grow(-1.0), _animation_tick, true)
 
-		UI.text_shadow(self, AUDIO_ZH[i], Vector2(22, rect.position.y + 11), 9, UI.TEXT if selected else UI.MUTED)
+		UI.text_shadow(self, AUDIO_ZH[i], Vector2(18, rect.position.y + 11), 9, UI.GOLD if selected else UI.MUTED)
 		var val_text := "[静音]" if muted else "%d%%" % roundi(vol * 100.0)
 		var val_col := UI.CRIMSON if muted else (UI.GOLD if selected else UI.CYAN_BRIGHT)
 		UI.text_shadow(self, val_text, Vector2(218.0 - UI.width_of(val_text, 8), rect.position.y + 11), 8, val_col)
@@ -1963,8 +1967,8 @@ func _draw_bottom_bar(active_tab_page: int) -> void:
 				hint_col = UI.CYAN_BRIGHT
 			else:
 				hint_options = [
-					"↑↓←→ 选择  %s 确认/配置  %s 返回" % [confirm, cancel],
-					"↑↓←→ 选择  %s 确认  %s 返回" % [confirm, cancel],
+					"方向键选择  %s 确认/配置  %s 返回" % [confirm, cancel],
+					"方向键选择  %s 确认  %s 返回" % [confirm, cancel],
 					"%s 确认  %s 返回" % [confirm, cancel],
 				]
 		PAGE_SUPPLIES:
@@ -1974,7 +1978,7 @@ func _draw_bottom_bar(active_tab_page: int) -> void:
 			]
 		PAGE_CONTROL:
 			hint_options = [
-				"↑↓ 选择  %s 改键（冲突互换）  %s 返回" % [confirm, cancel],
+				"↑/↓ 选择  %s 改键（冲突互换）  %s 返回" % [confirm, cancel],
 				"%s 改键  %s 返回" % [confirm, cancel],
 			]
 		PAGE_SYSTEM:
@@ -1985,13 +1989,13 @@ func _draw_bottom_bar(active_tab_page: int) -> void:
 				]
 			else:
 				hint_options = [
-					"←→ 切换选项  %s 确认  %s 返回" % [confirm, cancel],
+					"←/→ 切换选项  %s 确认  %s 返回" % [confirm, cancel],
 					"%s 确认  %s 返回" % [confirm, cancel],
 				]
 		PAGE_AUDIO:
 			hint_options = [
-				"←→ 调节 5%%  %s 静音/恢复  %s 返回" % [confirm, cancel],
-				"←→ 调节  %s 静音  %s 返回" % [confirm, cancel],
+				"←/→ 调节 5%%  %s 静音/恢复  %s 返回" % [confirm, cancel],
+				"←/→ 调节  %s 静音  %s 返回" % [confirm, cancel],
 			]
 	var hint := UI.fit(hint_options, 220.0, hint_size)
 	var hx := 120.0 - roundf(UI.width_of(hint, hint_size) * 0.5)
@@ -2064,7 +2068,7 @@ func _draw_weapon_selector_modal() -> void:
 
 	var confirm := InputPrompts.label([&"jump", &"ui_accept"], CLAIMED_BEFORE_CONFIRM)
 	var cancel := InputPrompts.label([&"ui_cancel"])
-	var modal_hint := "←→ 切换  %s 确认  %s 取消" % [confirm, cancel]
+	var modal_hint := "←/→ 切换  %s 确认  %s 取消" % [confirm, cancel]
 	var mhx := 120.0 - roundf(UI.width_of(modal_hint, 8) * 0.5)
 	UI.text_shadow(self, modal_hint, Vector2(maxf(20.0, mhx), 114), 8, UI.MUTED, 200)
 
@@ -2132,7 +2136,7 @@ func _draw_armor_selector_modal() -> void:
 
 	var confirm := InputPrompts.label([&"jump", &"ui_accept"], CLAIMED_BEFORE_CONFIRM)
 	var cancel := InputPrompts.label([&"ui_cancel"])
-	var modal_hint := "←→ 切换  %s 装备  %s 取消" % [confirm, cancel]
+	var modal_hint := "←/→ 切换  %s 装备  %s 取消" % [confirm, cancel]
 	var mhx := 120.0 - roundf(UI.width_of(modal_hint, 8) * 0.5)
 	UI.text_shadow(self, modal_hint, Vector2(maxf(20.0, mhx), 124), 8, UI.MUTED, 200)
 

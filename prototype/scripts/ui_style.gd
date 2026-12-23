@@ -360,6 +360,20 @@ static func draw_list_cursor(canvas: CanvasItem, at: Vector2, tick: int, color: 
 	_px(canvas, x + 2, y + 2, 1, 3, color)
 	_px(canvas, x + 3, y + 3, 1, 1, color.lightened(0.35))
 
+# Draws a crisp 3x5 pixel horizontal mini arrow centered at `center` (dir_x < 0 left, > 0 right).
+static func draw_mini_arrow(canvas: CanvasItem, center: Vector2, dir_x: int, color: Color) -> void:
+	var cx := roundi(center.x)
+	var cy := roundi(center.y)
+	var sx := -1 if dir_x < 0 else 1
+	# 1px drop shadow
+	for k in 3:
+		var h := 5 - k * 2
+		_px(canvas, cx + sx * (k - 1) + 1, cy - (h >> 1) + 1, 1, h, OUTLINE)
+	# Crisp filled arrow pixels
+	for k in 3:
+		var h := 5 - k * 2
+		_px(canvas, cx + sx * (k - 1), cy - (h >> 1), 1, h, color)
+
 static func scrollbar(canvas: CanvasItem, track: Rect2, index: int, visible_count: int, total_count: int) -> void:
 	if total_count <= visible_count or visible_count <= 0:
 		return
