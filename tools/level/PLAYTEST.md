@@ -50,10 +50,10 @@ python3 tools/level/play.py levels/demo.tmj --replay build/play/<目录>/record.
 
 | `type` | 何时写 | 字段 |
 | --- | --- | --- |
-| `start` | 第一行 | `format`、`schema_version`、`level`、`digest`、`entrance`、`settings` 配装和跳跃宽限、`notes` 提示 |
+| `start` | 第一行 | `format`、`schema_version`、`level`、`digest`、`entrance`、`settings` 配装、护甲芯片和跳跃宽限、`notes` 提示 |
 | `refused` | 没能开始，代替 `start` | `problems` |
 | `room` | 进入房间 | `room`、`why`。`why` 是 `start`、`exit`、`death` 阵亡后、`key` 按 R、`menu` 菜单里重试或 `restart` 从入口重来。`exit` 时 `by` 是走过的出口 |
-| `tick` | 每个物理帧 | `frame` 引擎帧号，`room`，`held` 按住的动作和力度，`pressed`、`released`、`direction_edge`，`player`、`hp`、`state`，`camera` 画面左上角，`guards` 每名守卫的位置和状态，`shots` 每颗敌弹的位置和发射者 |
+| `tick` | 每个物理帧 | `frame` 引擎帧号，`room`，`held` 按住的动作和力度，`pressed`、`released`、`direction_edge`，`player`、`hp`、`state`，`on` 是 `floor` 站在地面或 `ladder` 抓着梯子，腾空时没有，`camera` 画面左上角，`guards` 每名守卫的位置和状态，`shots` 每颗敌弹的位置和发射者 |
 | `hit` | 受击 | `by` 对象编号，`cause` 是 `shot` 或 `touch`，`damage`、`hp` 剩余，`player`，`at` 伤害来源的位置，子弹另有 `fired` 发射帧 |
 | `death` | 阵亡 | `cause` 除上面两种外还有 `fall` 掉出房间和 `hazard` 危险地形，`by`、`player` |
 | `defeat` | 击破守卫 | `id` |
@@ -66,6 +66,7 @@ python3 tools/level/play.py levels/demo.tmj --replay build/play/<目录>/record.
 ## 给后续任务
 
 - 结果里的 `hits`、`deaths` 和 `errors` 都带 `text`，可以直接显示。
+- 记录也是[关卡检查](CHECKS.md)的实测依据。
 - 编辑器脚本用 `zero5.api.play` 的 `start(map)`、`stop()`、`locate(moment)` 和 `last()`，见 [play.js](../tiled/play.js)。
 - 对比两个方案时，把候选地图写成副本，用同一份 `record.jsonl` 各跑一次 `--replay`，再比较两份新记录。
 - 新的伤害来源要在 [play_stage.gd](../../prototype/editor/play_stage.gd) 的 `_on_hurt` 里补上怎样找到对象，否则 `by` 为空，`cause` 是代码里的原名。
