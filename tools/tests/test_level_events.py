@@ -599,6 +599,11 @@ class Playing(unittest.TestCase):
         same = [[{k: v for k, v in line.items() if k != "frame"} for line in run.record] for run in (first, again)]
         self.assertEqual(same[0], same[1])
 
+    def test_table_in_the_guide(self):
+        code, out, err = timeline(played("through").session / "record.jsonl")
+        self.assertEqual(code, 0, err)
+        self.assertIn(out, (ROOT / "tools/level/ENCOUNTERS.md").read_text(encoding="utf-8"))
+
     def test_table(self):
         rows = rows_of("through")
         self.assertEqual([r["text"] for r in rows if r["type"] != "defeat" or r["room"] == "yard"], [
