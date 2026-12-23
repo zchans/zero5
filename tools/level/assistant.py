@@ -124,9 +124,10 @@ def read_ask(path):
 
 def playtest(path, room, digests):
     """What happened around the hits of a playtest in this room. `digests` tells what each map was."""
-    problems, lines = context.Problems(), play.read_record(Path(path))
+    problems = context.Problems()
+    lines = [line for line in play.read_record(Path(path)) if line["type"] == "start" or type(line.get("tick")) is int]
     start = lines[0] if lines and lines[0]["type"] == "start" else {}
-    if start.get("digest") not in digests:
+    if not isinstance(start.get("digest"), str) or start["digest"] not in digests:
         problems.add("other-level", "这次试玩的不是现在的地图，也不是上次的方案，请重新试玩" if start else "读不到试玩记录")
         problems.stop()
     ticks = {line["tick"]: line for line in lines if line["type"] == "tick" and line.get("room") == room}
@@ -225,10 +226,15 @@ def command_of(text):
 APART = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
 
 
-def leash(pid):
+def leash(pid, folder):
     """A process of its own that ends the AI, and what that has started, as soon as the
     program that holds the other end of its input lets go, even if that was killed."""
     sys.stdin.buffer.read()
+    end_all(pid)
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def end_all(pid):
     if os.name == "nt":
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return
@@ -251,7 +257,7 @@ def run_agent(command, folder, stopped, limit, end, turn=""):
             agent = subprocess.Popen(command, cwd=empty, stdin=prompt, stdout=out, stderr=log, **APART)
         except OSError as error:
             refuse("no-agent", "启动不了 %s：%s" % (command[0], error.strerror))
-        rope = subprocess.Popen([sys.executable, __file__, "--leash", str(agent.pid)], stdin=subprocess.PIPE, **APART)
+        rope = subprocess.Popen([sys.executable, __file__, "--leash", str(agent.pid), empty], stdin=subprocess.PIPE, **APART)
         try:
             while agent.poll() is None:
                 if stopped.wait(0.1):
@@ -262,8 +268,8 @@ def run_agent(command, folder, stopped, limit, end, turn=""):
                     refuse("too-large", "回复超过 %d KB，已停止" % (MOST // 1024))
         finally:
             rope.stdin.close()
+            agent.wait()  # first, else the rope sees it as long as nobody has asked how it ended
             rope.wait()
-            agent.wait()
     if agent.returncode:
         said = [line for path in (notes, reply) for line in path.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip()]
         refuse("agent-failed", "AI 命令出错，代码 %d%s" % (agent.returncode, "：" + context.shown(said[-1]) if said else ""))
@@ -298,7 +304,10 @@ def read_text(path):
         refuse("unreadable", "读不到回复：%s" % error.strerror)
     if len(raw) > MOST:
         refuse("too-large", "回复超过 %d KB" % (MOST // 1024))
-    return raw.decode("utf-8-sig", errors="replace")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        refuse("not-utf-8", "回复不是 UTF-8 文本")
 
 
 def words(most, empty=False):
@@ -358,15 +367,21 @@ def take(reply, folder, result):
                   "收到说明" if request["ask"] == "explain" else "收到说明，但没有方案")
 
 
-def send(args, base, source, folder, stopped, result):
+def send(args, base, source, stopped, result):
     ask, command = read_ask(args.request), None
     agent = "" if args.files else os.environ.get("ZERO5_AGENT", "").strip()
     if agent:
         command = command_of(agent)  # before anything is written
     draft = context.read_map(args.map, base)
-    prompt, shares, notes, revision = describe(draft, ask, folder.name, source, args.tied)
-    if stopped.is_set():
-        refuse("cancelled", "已取消，没有发送")
+    folder = args.output or play.new_session(DRAFTS)
+    try:
+        prompt, shares, notes, revision = describe(draft, ask, folder.name, source, args.tied)
+        if stopped.is_set():
+            refuse("cancelled", "已取消，没有发送")
+    except BaseException:
+        if not args.output:
+            folder.rmdir()
+        raise
     folder.mkdir(parents=True, exist_ok=True)
     context.save(folder / "prompt.md", prompt)
     write(folder / "request.json", {**{key: ask[key] for key in ("ask", "selection")}, "request_id": folder.name, "base_revision": revision})
@@ -377,17 +392,17 @@ def send(args, base, source, folder, stopped, result):
     since = time.monotonic()
     result.update(agent=Path(command[0]).name)
     for turn in "", "-2":
-        reply = read_text(run_agent(command, folder, stopped, args.limit, since + args.limit, turn))
+        reply = run_agent(command, folder, stopped, args.limit, since + args.limit, turn)
         result.update(seconds=round(time.monotonic() - since, 1))
         try:
-            return take(json_in(reply), folder, result)
+            return take(json_in(read_text(reply)), folder, result)
         except validate.MapError as error:
             if turn or stopped.is_set():
                 raise
             play.tell_errors(error.errors)
             why = "；".join(item["text"] for item in error.errors[:5])
         notes.append("第一次的回复读不进来，已请 AI 重写一次：" + why)
-        context.save(folder / "prompt-2.md", prompt + AGAIN % (why, reply[:AGAIN_MOST]))
+        context.save(folder / "prompt-2.md", prompt + AGAIN % (why, reply.read_text(encoding="utf-8", errors="replace")[:AGAIN_MOST]))
 
 
 # --- for people --------------------------------------------------------------------------------------
@@ -410,7 +425,7 @@ def told(result):
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["--leash"]:
-        return leash(int(argv[1]))
+        return leash(int(argv[1]), argv[2])
     parser = argparse.ArgumentParser(description="向 AI 询问选区，或请它提方案，不改地图")
     parser.add_argument("map", metavar="MAP", nargs="?", help="地图文件，可以是草稿的副本，- 表示从标准输入读取。读回复时不用写")
     parser.add_argument("--base", type=Path, help="图块集路径相对的目录，默认是地图所在目录")
@@ -441,7 +456,7 @@ def main(argv=None):
             reply = json_in(read_text(args.reply))
             take(reply, args.output or folder_of(reply.get("request_id")), result)
         else:
-            send(args, base, result["source"], args.output or play.new_session(DRAFTS), stopped, result)
+            send(args, base, result["source"], stopped, result)
     except validate.MapError as error:
         result.update(ok=False, errors=error.errors, text={"cancelled": "已取消"}.get(error.errors[0]["code"], "没有得到回答"))
         play.tell_errors(result["errors"])

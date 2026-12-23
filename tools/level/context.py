@@ -141,6 +141,11 @@ def parse(raw, what, most=FILE_LIMIT):
     if not errors and not isinstance(data, dict):
         problems.add("malformed", "%s应为 JSON 对象" % what)
     problems.stop()
+    try:  # Python reads more than others do
+        json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except ValueError:
+        problems.add("malformed", "%s里有 NaN、Infinity 或残缺的字符" % what)
+    problems.stop()
     return data
 
 

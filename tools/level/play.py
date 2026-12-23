@@ -263,7 +263,7 @@ def tell_errors(errors):
         in_group = re.match(r"/groups/(\d+)/", error.get("pointer", ""))
         if not place and in_group and not error.get("group"):  # of a proposal, and without a name to call it by
             place = "第 %d 组" % (int(in_group[1]) + 1)
-        if place and "tiled_id" in error:  # two objects may have the same id
+        if place and "tiled_id" in error and error.get("canvas"):  # two objects may have the same id
             place += "，画布 %s, %s" % tuple(error["canvas"])
         error["text"] = "%s：%s" % (place, error["message"]) if place else error["message"]
 

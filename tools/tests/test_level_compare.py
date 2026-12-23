@@ -356,6 +356,97 @@ class Plans(Case):
         self.assertEqual((result["plans"][0]["new"], result["plans"][0]["gone"]), ([], []))
 
 
+@needs_game
+class Replay(Case):
+    """--replay: the keys of one playtest, a walk into guard A, on the map and on every plan."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.source = game.save(game.demo())
+        run = game.Run(cls.source, game.keys(150, "move_right"))
+        cls.record, cls.hits = run.session / "record.jsonl", run.result["hits"]
+        cls.plans = request(cls.source, FEWER, [group("gone", remove(A, [168, 144]))])
+
+    def replay(self, record, wanted=None, *args, code=0):
+        path = Path(record)
+        before = path.is_file() and (path.read_bytes(), path.stat().st_mtime_ns)
+        result = self.result(self.source, wanted or self.plans, "--replay", path, *args, code=code)
+        self.assertEqual(path.is_file() and (path.read_bytes(), path.stat().st_mtime_ns), before, "the record was written")
+        return result
+
+    def key(self, hits):
+        return [(hit["tick"], hit["by"], hit["cause"]) for hit in hits]
+
+    def test_every_map_is_played_with_the_same_keys(self):
+        out = game.folder("out")
+        sessions = set((game.REPO / "build/play").glob("*"))
+        result = self.replay(self.record, None, "-o", out)
+        self.assertEqual(set((game.REPO / "build/play").glob("*")), sessions, "a comparison is no playtest to keep")
+        without_b, without_a = result["plans"]
+        for played in result["played"], without_b["played"], without_a["played"]:
+            self.assertEqual(sorted(played), ["cleared", "deaths", "hits", "ok", "text", "ticks"])
+            self.assertEqual((played["ok"], played["ticks"]), (True, 150))
+        self.assertEqual(self.key(result["played"]["hits"]), self.key(self.hits))
+        self.assertIn(A, [hit["by"] for hit in self.hits], "the keys should walk into guard A")
+        # guard B is far away, so only the plan without guard A plays differently
+        self.assertEqual(self.key(without_b["played"]["hits"]), self.key(self.hits))
+        self.assertEqual(without_a["played"]["hits"], [])
+        self.assertIn("受击 %d 次" % len(self.hits), result["played"]["text"])
+        for hit in self.hits[:3]:
+            self.assertIn(str(hit["tick"]), result["played"]["text"])
+        self.assertEqual((result["played"]["cleared"], len(result["played"]["deaths"])), (False, 0))
+        self.assertIn("没有走到出口", result["played"]["text"])
+        self.assertIn("受击 0 次", without_a["played"]["text"])
+        # the same as a playtest of the candidate
+        alone = game.Run(out / "plan-2.tmj", self.record)
+        self.assertEqual((alone.result["hits"], alone.result["ticks"]), ([], 150))
+
+    def test_for_people_and_only_the_plans_that_can_be_made(self):
+        done = self.run_compare(self.source, self.plans, "--replay", self.record)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.decode().count("按键对照"), 3)
+        self.assertIn("按键对照  原稿，", done.stdout.decode())
+        wrong = [group("wrong", move(B, [400, 80], [384, 80]))]
+        result = self.replay(self.record, request(self.source, wrong, FEWER), code=1)
+        broken, fine = result["plans"]
+        self.assertNotIn("played", broken)
+        self.assertEqual((result["played"]["ok"], fine["played"]["ok"]), (True, True))
+        self.assertEqual(self.key(fine["played"]["hits"]), self.key(self.hits))
+        self.assertNotIn("played", self.result(self.source, self.plans))
+
+    def test_records_that_cannot_be_replayed(self):
+        folder = game.folder("record")
+        lines = self.record.read_bytes().splitlines(keepends=True)
+        contents = {"not a record": b"\xff\xfe\x00\nnot json\n", "no ticks": lines[0], "a map": self.source.read_bytes()}
+        paths = {"missing": folder / "no-such.jsonl"}
+        one = {**self.plans, "plans": self.plans["plans"][:1]}
+        for number, (name, content) in enumerate(contents.items()):
+            paths[name] = folder / ("%d.jsonl" % number)
+            paths[name].write_bytes(content)
+        for name, path in paths.items():
+            with self.subTest(name):
+                result = self.replay(path, one)
+                self.assertTrue(result["ok"], "the comparison itself is made")
+                for played in [result["played"]] + [plan["played"] for plan in result["plans"]]:
+                    self.assertEqual((played["ok"], "hits" in played), (False, False), played)
+                    self.assertIn("不是试玩记录", played["text"])
+                    self.assertIn(str(path), played["text"])
+
+    def test_a_record_from_an_entrance_that_is_gone_or_cut_off(self):
+        lines = self.record.read_text(encoding="utf-8").splitlines()
+        folder = game.folder("record")
+        start = {**json.loads(lines[0]), "entrance": "intro.nowhere"}
+        (folder / "gone.jsonl").write_text("\n".join([json.dumps(start)] + lines[1:]) + "\n", encoding="utf-8")
+        result = self.replay(folder / "gone.jsonl")
+        for played in [result["played"]] + [plan["played"] for plan in result["plans"]]:
+            self.assertFalse(played["ok"])
+            self.assertIn("intro.nowhere 不是出生点", played["text"])
+        ticks = [number for number, line in enumerate(lines) if '"tick"' in line and json.loads(line)["type"] == "tick"]
+        (folder / "cut.jsonl").write_text("\n".join(lines[:ticks[20]]) + '\n{"type": "ti', encoding="utf-8")
+        result = self.replay(folder / "cut.jsonl")
+        self.assertEqual([plan["played"]["ticks"] for plan in result["plans"]] + [result["played"]["ticks"]], [20, 20, 20])
+
+
 class Differences(unittest.TestCase):
     """compare.differences on findings written by hand."""
 
