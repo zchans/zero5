@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "base_revision": "sha256:426bdd308426cc4181b3d15ee7d26aa25d2c7f8c06fa428d8681d0954866f9be",
+  "selection_id": "arena-east",
+  "groups": [
+    {
+      "id": "delay-contact",
+      "reason": "将落点旁守卫向右移 16 px",
+      "ops": [{"op": "move", "id": "east.guard-a", "before": [304, 128], "after": [320, 128]}]
+    }
+  ]
+}

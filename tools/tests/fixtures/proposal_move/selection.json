@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "selection_id": "arena-east",
+  "room": "east",
+  "objects": ["east.guard-a", "east.guard-b"],
+  "area": [240, 0, 240, 160],
+  "locked": ["east.guard-b", "east.guard-a.patrol"],
+  "goal": "刚落地别马上挨打，让我站着能打到"
+}
