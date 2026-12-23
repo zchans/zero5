@@ -183,7 +183,9 @@ func _demo_scene() -> Dictionary:
 func _two_rooms() -> void:
 	var built := Builder.open(fixtures.path_join("level_two_rooms.json"))
 	if not _usable(built, "two rooms"): return
-	_check(built.notes.is_empty(), "two rooms notes %s" % [built.notes])
+	# Levels cannot hold a ladder yet, so nobody can leave through this exit.
+	_check(built.notes.size() == 1 and built.notes[0].begins_with("level_two_rooms.json：yard.exit：ladder"), "two rooms notes %s" % [built.notes])
+	_check(built.route.zone(0).hint(Vector2(520, 273), 0) == ["出口缺少梯子"], "two rooms tip")
 	_check(built.route.size() == 2 and built.route.zone(0).id == "yard" and built.route.zone(1).id == "cellar", "play order")
 	if built.route.size() != 2: return
 	var yard: Zone = built.route.zone(0)
@@ -210,7 +212,7 @@ func _two_rooms() -> void:
 	var loaded := _load(JSON.stringify(level))
 	if not _usable(loaded.built, "unreached room"): return
 	var notes: PackedStringArray = loaded.built.notes
-	_check(notes.size() == 1 and notes[0].get_slice("：", 0).get_file() == "case.json" and notes[0].get_slice("：", 1) == "房间 attic", "unreached room notes %s" % [notes])
+	_check(notes.size() == 2 and notes[1].begins_with("case.json：房间 attic："), "unreached room notes %s" % [notes])
 	_check(loaded.built.route.size() == 2, "unreached room is in the route")
 
 func _room(id: String) -> Dictionary:

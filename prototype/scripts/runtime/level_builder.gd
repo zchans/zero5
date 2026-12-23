@@ -132,6 +132,9 @@ func _zone(room: Dictionary, start: Vector2i, way: Dictionary) -> Dictionary:
 		spec.exit = Vector2(way.at)
 		spec.exit_kind = STYLES[way.properties.style]
 		spec.hints = [{"text": ["向左前进"], "x": Vector2(way.at.x, INF)}]
+		if spec.exit_kind == Zone.Exit.LADDER and not "H" in "".join(rows):
+			notes.append(_say(way.id, "ladder 出口要爬梯子离开，这个房间没有梯子，试玩时走不出去"))
+			spec.hints = [{"text": ["出口缺少梯子"]}]
 	else:
 		spec.hints = [{"text": ["这里没有出口"]}]
 	return spec
