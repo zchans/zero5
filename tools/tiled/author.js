@@ -497,8 +497,15 @@ zero5.push(function (z5) {
         drag = null;
         say(painting() ? "拖出要" + (mode === PAINT ? "擦掉" : "画上") + "的范围，右键结束"
             : mode ? "点一下摆放" + kinds()[mode].label + "，右键取消。按住 Shift 不吸附" : "点选或拖动对象");
-        if (!inHand()) tiled.trigger("Zero5Author");
+        take(5);
         refresh();
+    }
+
+    // Again a few moments later: when the current layer has changed, Tiled goes back to the
+    // tool that was used on that kind of layer, but not at once.
+    function take(times) {
+        if (!inHand()) tiled.trigger("Zero5Author");
+        if (times > 1) Qt.callLater(() => take(times - 1));
     }
 
     // Undo can take away the object or its room while the button is held.
