@@ -482,7 +482,7 @@ class Replies(Case):
                 self.assertIn("不是请求编号", result["errors"][0]["text"])
         code, out, _ = self.run_it("--reply", self.file(reply(request_id=self.ID), "reply.txt"), "--json")
         self.failed(json.loads(out), "other-request")
-        self.assertIn("可能已经清掉", json.loads(out)["errors"][0]["text"])
+        self.assertIn("可能是 AI 抄错了编号，也可能请求太早，已经清掉了", json.loads(out)["errors"][0]["text"])
         self.assertFalse((drafts() / self.ID).exists())
         for path in self.temp / "no-such.txt", game.folder("reply"):
             with self.subTest(path=path.name):

@@ -241,6 +241,18 @@ class ErrorTest(unittest.TestCase):
         setp(find(m, "guard-b"), "patrol", 8, "int")
         self.assertEqual(both(m)[0], golden("level_demo")[0])
 
+    def test_a_reference_says_whether_there_is_anything_to_name(self):
+        def messages(m):
+            return [e["message"] for e in self.errors(m) if e["code"] == "bad-reference"]
+
+        m = load()
+        setp(find(m, "exit"), "target", "intro.nowhere")
+        self.assertEqual(messages(m), ["通往 target 要填某个出生点的完整编号，写成“房间.对象”，现在的“intro.nowhere”不存在或不是出生点。"])
+        layer(m, "objects")["objects"].remove(find(m, "start"))
+        found = messages(m)
+        self.assertIn("通往 target 指向的“intro.nowhere”不能用，地图里还没有出生点，先摆一个。", found)
+        self.assertEqual([text for text in found if "完整编号" in text], [])
+
     def test_broken_target_is_not_a_bad_reference(self):
         m = load()
         find(m, "start")["rotation"] = 90

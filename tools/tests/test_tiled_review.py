@@ -60,6 +60,8 @@ const drawn = list => {
     return list.map(([x, y]) => tile.image.pixel(Math.round(x), Math.round(y)) >>> 0);
 };
 const texts = () => Object.keys(widgets);
+// The box of a group is named after those it changes, then the id.
+const box = id => texts().find(k => k === id || k.endsWith("　" + id)) || id;
 const on = name => name in widgets && widgets[name].enabled;
 const said = part => texts().some(k => k.indexOf(part) >= 0);
 // The top left pixels of the bodies that are marked.
@@ -73,6 +75,15 @@ const x = (m, id) => obj(m, id).x;
 const reviews = () => File.directoryEntries(z.path("build/review"), File.Dirs | File.NoDotAndDotDot, File.Name);
 const centre = () => { const view = tiled.mapEditor.currentMapView; return [Math.round(view.center.x), Math.round(view.center.y)]; };
 const thrown = fn => { try { fn(); } catch (e) { return e.message; } return null; };
+
+// The panel as high as what is in it, a moment after it was filled: [has, needs].
+var heights = [];
+const settled = (name, dialog) => {
+    let since;
+    then("", () => { since = Date.now(); });
+    until("some time", () => Date.now() - since > 500);
+    then(name, () => [dialog().geometry.height, dialog().minimumSizeHint.height]);
+};
 
 // A: two changes of guard A, and a third guard well left of both. B: guard B goes.
 const delay = group("delay", [movement(A, [168, 144], [184, 144]), setting(A, "patrol", 12, 8)],
@@ -95,8 +106,9 @@ then("start", () => {
 });
 compared();
 then("first", () => Object.assign(see(), { drawn: drawn(bodies(marks(m))), wanted: v.wanted(0), dialogs: dialogs.length,
-    checked: [widgets.delay.checked, widgets.extra.checked], accept: on("采纳方案 A"), offset: [room(m).offset.x, room(m).offset.y],
-    ok: v.last().result.plans.map(p => [p.ok, p.new.length, p.gone.length]) }));
+    checked: [widgets[box("delay")].checked, widgets[box("extra")].checked], accept: on("采纳方案 A"), offset: [room(m).offset.x, room(m).offset.y],
+    ok: v.last().result.plans.map(p => [p.ok, p.new.length, p.gone.length]),
+    widths: texts().filter(k => k.startsWith("理由：")).map(k => widgets[k].minimumWidth) }));
 then("", () => { lookAt(m, 420, 40); placed = centre(); press("方案 B"); });
 then("", () => {});
 then("second", () => Object.assign(see(), { drawn: drawn(bodies(marks(m))), placed: placed }));
@@ -106,11 +118,11 @@ then("original", see);
 then("", () => press("方案 A"));
 then("", () => {});
 then("back", see);
-then("", () => press("extra"));
+then("", () => press(box("extra")));
 then("ticking", () => [v.running(), snap(m) === before]);
 compared();
 then("unticked", () => Object.assign(see(), { wanted: v.wanted(0), other: v.wanted(1),
-    ops: v.last().result.plans[0].proposal.changes.map(c => c.id), checked: widgets.extra.checked }));
+    ops: v.last().result.plans[0].proposal.changes.map(c => c.id), checked: widgets[box("extra")].checked }));
 then("history", () => {
     m.undo();
     const one = [x(m, B), m.modified];
@@ -124,6 +136,7 @@ then("", () => { answer = true; press("放弃方案"); });
 then("", () => {});
 then("discarded", () => Object.assign(see(), { status: v.status(), last: v.last(), label: v.status() in widgets,
     again: on("重新比较"), discard: on("放弃方案"), wanted: v.wanted(0) || null }));
+settled("height_discarded", () => dialogs[0]);
 then("", () => { asks.splice(0); compare(m, [[delay]]); v.discard(); });
 until("its processes gone", () => comparers() === 0);
 then("", () => {});
@@ -133,10 +146,11 @@ then("dropped", () => ({ last: v.last(), running: v.running(), status: v.status(
 const wrong = group("wrong", [movement(B, [400, 80], [384, 80])]);
 then("", () => compare(m, [[delay, wrong]]));
 compared();
-const problem = () => ({ boxes: texts().filter(k => k === "delay" || k === "wrong"), box: on("wrong"), accept: on("采纳方案 A"),
+const problem = () => ({ boxes: texts().filter(k => k === box("delay") || k === box("wrong")), box: on(box("wrong")),
+    accept: on("采纳方案 A"),
     same: snap(m) === before });
 then("with_problem", problem);
-then("", () => press("wrong"));
+then("", () => press(box("wrong")));
 compared();
 then("without_problem", problem);
 """
@@ -147,18 +161,20 @@ const groups = [
     group("g1", [setting(A, "cooldown", 75, 60)]), group("g2", [setting(B, "cooldown", 90, 80)], { needs: ["g1"] }),
     group("g3", [setting(A, "patrol", 12, 14)], { needs: ["g2"] }), group("g4", [movement(A, [168, 144], [176, 144])]),
     group("g5", [setting(B, "patrol", 8, 10)], { needs: ["g4"] }), group("g6", [movement(B, [432, 80], [428, 80])])];
-const boxes = () => texts().filter(k => /^g\d$/.test(k)).map(k => [k, widgets[k].checked]);
+const boxes = () => texts().filter(k => /(^|　)g\d$/.test(k)).map(k => [k.split("　").pop(), widgets[k].checked]);
 const look = () => ({ wanted: v.wanted(0), boxes: boxes(), page: texts().filter(k => / \/ /.test(k)),
     turns: "上一页" in widgets ? [on("上一页"), on("下一页")] : null,
     taken: [...new Set((v.last().result.plans[0].proposal.changes || []).map(c => c.group))].sort(),
     same: snap(m) === before, accept: on("采纳方案 A"), text: v.last().result.plans[0].text });
-const click = (name, id) => { then("", () => press(id)); compared(); then(name, look); };
+const click = (name, id) => { then("", () => press(box(id))); compared(); then(name, look); };
 then("", () => { m = demo(); before = snap(m); compare(m, [groups]); });
 compared();
 then("first", look);
+settled("height_first", () => dialogs[0]);
 then("", () => press("下一页"));
 then("", () => {});
 then("second", look);
+settled("height_second", () => dialogs[0]);
 click("off5", "g5");
 then("", () => press("上一页"));
 then("", () => {});
@@ -231,7 +247,7 @@ then("", () => m.undo());
 then("put_back", () => ({ before: now() === before, modified: m.modified }));
 // Changed while it is checked again, in a place that the plan does not touch.
 then("", () => { v.adopt(0); });
-then("rechecking", () => ({ running: v.running(), box: on("delay"), again: on("重新比较"), accept: on("采纳方案 A") }));
+then("rechecking", () => ({ running: v.running(), box: on(box("delay")), again: on("重新比较"), accept: on("采纳方案 A") }));
 then("", () => { move(m, B, 420); after = now(); });
 compared();
 then("during_recheck", look);
@@ -328,21 +344,21 @@ then("original", () => ({ marks: marks(m), same: snap(m) === before,
 // A proposal for another map, with words that look like a tag.
 then("", () => v.open(m, selection(), [{ label: "A", proposal: proposal("sha256:0", [delay]) }]));
 compared();
-then("stale_proposal", () => ({ accept: on("采纳方案 A"), boxes: "delay" in widgets, said: said("提案之后改过"),
+then("stale_proposal", () => ({ accept: on("采纳方案 A"), boxes: box("delay") in widgets, said: said("提案之后改过"),
     same: snap(m) === before }));
 then("", () => {
     m = demo();
     m.macro("one less", () => z.layer(room(m), "objects").removeObject(obj(m, B)));
     before = snap(m);
-    compare(m, [[group("c", [adding(C, [196, 144])]), group("d", [adding(DD, [128, 144])])]], selection(A));
+    compare(m, [[group("c", [adding(C, [84, 144])]), group("d", [adding(DD, [126, 144])])]], selection(A));
 });
 compared();
 then("crowd", () => ({ ok: v.last().result.plans[0].ok, accept: on("采纳方案 A"), reds: reds(), drawn: drawn(reds()),
-    told: said("多出　不合规则"), same: snap(m) === before }));
+    told: said("多出　不合规则"), same: snap(m) === before, texts: texts() }));
 then("", () => v.adopt(0));
 compared();
 then("adopt_refused", () => ({ status: v.status(), same: snap(m) === before }));
-then("", () => press("d"));
+then("", () => press(box("d")));
 compared();
 then("one_less", () => ({ accept: on("采纳方案 A"), reds: reds().length, same: snap(m) === before }));
 then("", () => {
@@ -355,7 +371,7 @@ compared();
 then("", () => tiled.trigger("Zero5Review"));
 then("", () => {});
 then("reopened", () => ({ x: dialogs[dialogs.length - 1].geometry.x, visible: dialogs[dialogs.length - 1].visible,
-    boxes: [widgets.c.checked, widgets.d.checked], accept: on("采纳方案 A") }));
+    boxes: [widgets[box("c")].checked, widgets[box("d")].checked], accept: on("采纳方案 A") }));
 // Many lines, and words that a label would take for HTML or that have no place to break.
 then("", () => {
     m = demo();
@@ -369,6 +385,16 @@ then("", () => {
 compared();
 then("many", () => ({ reason: texts().filter(k => k.startsWith("理由：")),
     changes: texts().filter(k => k.startsWith("· ")).map(k => k.split("\n")), about: texts().filter(k => k.startsWith("改很多处")) }));
+// Two guards of one name in two groups, and a group that changes many.
+then("", () => {
+    m = demo();
+    m.macro("name", () => { obj(m, B).name = "守卫 A"; });
+    const named = (id, x, name) => Object.assign(adding(id, [x, 144]), { name: name });
+    compare(m, [[group("one", [setting(A, "cooldown", 75, 90)]), group("two", [setting(B, "cooldown", 90, 80)]),
+        group("long", [named(C, 84, "很长很长很长的守卫名字甲"), named(DD, 126, "很长很长很长的守卫名字乙")])]]);
+});
+compared();
+then("boxes", () => texts().filter(k => /　(one|two|long)$/.test(k)));
 """
 
 MAPS = r"""
@@ -380,10 +406,10 @@ compared();
 then("arrived", () => ({ stayed: tiled.activeAsset === other, shown: v.shown(), other: snap(other) === theirs,
     same: snap(m) === before }));
 then("elsewhere", () => ({ said: texts().filter(k => k.startsWith("以下是 " + FileInfo.fileName(m.fileName) + " 的方案")).length,
-    marks: z.marks(other, room(other)), box: on("delay"), accept: on("采纳方案 A") }));
+    marks: z.marks(other, room(other)), box: on(box("delay")), accept: on("采纳方案 A") }));
 then("", () => press("▶ 方案 A"));
 then("", () => {});
-then("back", () => ({ active: tiled.activeAsset === m, box: on("delay"), accept: on("采纳方案 A") }));
+then("back", () => ({ active: tiled.activeAsset === m, box: on(box("delay")), accept: on("采纳方案 A") }));
 then("", () => { v.adopt(0); tiled.activeAsset = other; });
 compared();
 then("adopted_elsewhere", () => [x(m, A), snap(other) === theirs, tiled.activeAsset === other]);
@@ -476,6 +502,24 @@ Dialog = function (title) {
     });
 };
 Dialog.ManualRows = Shared.ManualRows;
+// And the labels of the panel of the playtest.
+var playing = [];
+const Planning = Dialog;
+Dialog = function (title) {
+    const dialog = Planning(title);
+    if (title !== "Zero5 试玩") return dialog;
+    return new Proxy(dialog, {
+        set(target, key, value) { target[key] = value; return true; },
+        get(target, key) {
+            const value = target[key];
+            if (key === "clear") return () => { playing = []; value(); };
+            if (key !== "addLabel") return value;
+            return (...args) => { const widget = value(...args); playing.push(widget); return widget; };
+        }
+    });
+};
+Dialog.ManualRows = Planning.ManualRows;
+const tried = () => playing.map(widget => widget.text).filter(text => text.indexOf("试的是") === 0);
 const choose = name => plans[name].click();
 const button = () => REPLAY in plans ? plans[REPLAY].enabled : null;
 const wait = () => { let since; then("", () => { since = Date.now(); }); until("some time", () => Date.now() - since > 500); };
@@ -489,6 +533,7 @@ then("", () => { keys("walk"); p.start(m); });
 idle();
 wait();
 then("after_playing", () => [button()]);
+then("tried_original", () => [playing.length > 0, tried()]);
 then("", () => choose("方案 A"));
 then("", () => {});
 then("", () => { before = snap(m); choose("试玩方案 A"); });
@@ -500,6 +545,7 @@ then("played", () => {
     return { digest: result.digest === v.last().result.plans[0].proposal.digest, guard: Math.round(tick.guards[A][0]),
         same: snap(m) === before, map: p.last().map === m, active: tiled.activeAsset === m, hits: mine.length };
 });
+then("tried_plan", () => tried());
 then("", () => choose("原稿"));
 then("", () => {});
 then("", () => { before = snap(m); choose(REPLAY); });
@@ -545,6 +591,8 @@ def patrols(marks):
 
 class Look(Reviewing, unittest.TestCase):
     scenario = LOOK
+    # boxes are named after those they change, then the id of the group
+    DELAY, EXTRA, FEWER = "守卫 A　delay", "守卫　extra", "守卫 B　fewer"
     # plan A: guard A before and after, and the new guard C
     BODIES = sorted([box((168, 144), OLD), box((184, 144), PLAN_A), box((120, 144), PLAN_A)])
     PATROLS = sorted([bar((168, 144), 12, OLD), bar((184, 144), 8, PLAN_A), bar((120, 144), 12, PLAN_A)])
@@ -556,14 +604,23 @@ class Look(Reviewing, unittest.TestCase):
         self.assertEqual(self.record("ticking"), [True, True])
         self.assertEqual(self.record("history"), {"undone": [432, False], "redone": True}, "the undo stack was touched")
 
+    def test_words_take_the_whole_row(self):
+        # else a label is as high as it would be in a narrower window
+        widths = self.record("first")["widths"]
+        self.assertTrue(widths and min(widths) >= 420 - 24, widths)
+
+    def test_panel_shrinks_when_the_plans_are_gone(self):
+        height, needed = self.record("height_discarded")
+        self.assertEqual(height, needed)
+
     def test_first_plan_is_shown(self):
         record = self.record("first")
         self.assertEqual((record["shown"], record["state"], record["active"], record["dialogs"]), (0, "same", True, 1))
         self.assertEqual(record["ok"], [[True, 0, 0], [True, 0, 0]])
         self.assertEqual((record["wanted"], record["checked"], record["accept"]), (["delay", "extra"], [True, True], True))
-        for part in ("delay", "extra", "采纳方案 A"):
+        for part in (self.DELAY, self.EXTRA, "采纳方案 A"):
             self.assertIn(part, record["texts"])
-        self.assertNotIn("fewer", record["texts"])
+        self.assertNotIn(self.FEWER, record["texts"])
 
     def test_buttons_stay_above_the_words(self):
         for name, marked in ("first", "方案 A"), ("second", "方案 B"), ("original", "原稿"):
@@ -601,10 +658,10 @@ class Look(Reviewing, unittest.TestCase):
     def test_switching(self):
         first, second, original, back = (self.record(name) for name in ("first", "second", "original", "back"))
         self.assertEqual((second["shown"], original["shown"], back["shown"]), (1, -1, 0))
-        self.assertIn("fewer", second["texts"])
-        self.assertNotIn("delay", second["texts"])
+        self.assertIn(self.FEWER, second["texts"])
+        self.assertNotIn(self.DELAY, second["texts"])
         self.assertEqual(original["marks"], [])
-        self.assertFalse({"delay", "fewer", "采纳方案 A", "采纳方案 B"} & set(original["texts"]))
+        self.assertFalse({self.DELAY, self.FEWER, "采纳方案 A", "采纳方案 B"} & set(original["texts"]))
         for label in ("A", "B"):
             self.assertTrue(any(text.startswith("方案 %s　" % label) for text in original["texts"]))
         self.assertEqual(back["marks"], first["marks"])
@@ -627,7 +684,7 @@ class Look(Reviewing, unittest.TestCase):
 
     def test_group_with_a_problem_comes_first_and_cannot_be_ticked_again(self):
         record = self.record("with_problem")
-        self.assertEqual((record["boxes"], record["box"], record["accept"]), (["wrong", "delay"], True, False))
+        self.assertEqual((record["boxes"], record["box"], record["accept"]), (["wrong", self.DELAY], True, False))
         record = self.record("without_problem")
         self.assertEqual((record["box"], record["accept"]), (False, True))
 
@@ -643,6 +700,10 @@ class Plays(Reviewing, unittest.TestCase):
         record = self.record("played")
         self.assertGreater(record.pop("hits"), 0)
         self.assertEqual(record, {"digest": True, "guard": 184, "same": True, "map": True, "active": True})
+
+    def test_the_panel_of_the_playtest_says_that_a_plan_was_tried(self):
+        self.assertEqual(self.record("tried_original"), [True, []])
+        self.assertEqual(self.record("tried_plan"), ["试的是方案 A，定位到的是它现在在地图里的位置"])
 
     def test_the_keys_of_the_last_playtest_are_played_on_all(self):
         self.assertEqual(self.record("replaying"), {"button": False, "status": "正在用上次试玩的按键跑一遍……"})
@@ -672,6 +733,11 @@ class Pages(Reviewing, unittest.TestCase):
         for group, checked in record["boxes"]:
             self.assertEqual(checked, group in wanted, (name, group))
         return record
+
+    def test_panel_is_as_high_as_each_page(self):
+        (first, needs_first), (second, needs_second) = self.record("height_first"), self.record("height_second")
+        self.assertEqual((first, second), (needs_first, needs_second))
+        self.assertLess(second, first, "the sample is not what it should be")
 
     def test_four_groups_to_a_page(self):
         record = self.ticked("first", 1, 2, 3, 4, 5, 6)
@@ -831,7 +897,7 @@ class Findings(Reviewing, unittest.TestCase):
         self.assertEqual((record["ok"], record["accept"], record["told"], record["same"]), (False, False, True, True))
         # a red frame around each of the three, wherever on their patrols they met
         self.assertEqual(len(record["reds"]), 3, record["reds"])
-        for (x, y, w, h, *_), middle in zip(sorted(record["reds"]), (128, 168, 196)):
+        for (x, y, w, h, *_), middle in zip(sorted(record["reds"]), (84, 126, 168)):
             self.assertTrue(18 < w <= 26 and 30 < h <= 38, (w, h))
             self.assertAlmostEqual(x + w / 2, middle, delta=12.5)
             self.assertAlmostEqual(y + h / 2, 129, delta=1)
@@ -841,6 +907,19 @@ class Findings(Reviewing, unittest.TestCase):
         for part in ("没有采纳", "多出", "3 名守卫"):
             self.assertIn(part, record["status"])
         self.assertEqual(self.record("one_less"), {"accept": True, "reds": 0, "same": True})
+
+    def test_what_a_plan_adds_stands_above_the_buttons_and_the_groups(self):
+        texts = self.record("crowd")["texts"]
+        order = [next(i for i, text in enumerate(texts) if found(text)) for found in (
+            lambda t: t.startswith("多出　不合规则"), lambda t: t == "试玩方案 A", lambda t: t == "采纳方案 A",
+            lambda t: t.startswith("理由："))]
+        self.assertEqual(order, sorted(order), texts)
+
+    def test_boxes_name_whom_they_change(self):
+        one, two, long = self.record("boxes")
+        self.assertEqual((one, two), ("守卫 A guard-a　one", "守卫 A guard-b　two"))
+        who = "很长很长很长的守卫名字甲、很长很长很长的守卫名字乙"
+        self.assertEqual(long, who[:23] + "…　long")
 
     def test_panel_opens_again(self):
         self.assertEqual(self.record("reopened"), {"x": 33, "visible": True, "boxes": [True, True], "accept": False})

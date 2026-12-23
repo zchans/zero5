@@ -32,6 +32,13 @@ class ProjectFile(unittest.TestCase):
         for folder in [project["extensionsPath"], *project["folders"]]:
             self.assertTrue((ROOT / folder).is_dir(), folder)
 
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_every_file_of_the_extension_parses(self):
+        # Tiled leaves out a whole file for one mistake, and only the scenarios that miss it tell
+        for path in sorted((ROOT / "tools/tiled").glob("*.js")):
+            done = subprocess.run([shutil.which("node"), "--check", str(path)], capture_output=True, timeout=30)
+            self.assertEqual(done.returncode, 0, done.stderr.decode(errors="replace"))
+
 
 def environment(home):
     return dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), XDG_CACHE_HOME=str(home / ".cache"),
@@ -559,6 +566,7 @@ run("rebuild", () => {
     return { clean: clean, reopened: !m.modified, tiles: same };
 });
 run("registry", () => z.registry());
+run("installed", () => ["apply", "assistant", "author", "diagnostics", "play", "review"].filter(name => !z[name]));
 run("foreign_map", () => {
     const m = new TileMap();
     m.setTileSize(32, 32);
@@ -613,6 +621,77 @@ for (const action of ["Zero5NewLevel", "Zero5NewRoom", "Zero5NewLevel"])
     again(() => { tiled.trigger(action); opened.push("关卡编号" in widgets); });
 again(() => { a.show(last); opened.push(widgets["显示名"].text); });
 later("reopened", () => opened);
+// The line of the status bar tells where the object is now, not where it was when clicked.
+later("status", () => {
+    const m = demo(), room = z.rooms(m)[0], t = a.tool, out = {};
+    a.show(m);
+    const { x, y } = room.offset, g = obj(m, "intro.guard-a");
+    a.setMode("");
+    t.mousePressed(1, x + 168, y + 140, 0); t.mouseReleased();
+    out.clicked = [a.message(), t.statusInfo];
+    a.nudge(m, 1, 0);
+    out.nudged = [a.message(), t.statusInfo];
+    m.undo();
+    out.undone = a.message();
+    a.move(m, g, 100, 144);
+    out.moved = a.message();
+    m.macro("gone", () => z.layer(room, "objects").removeObject(g));
+    out.gone = a.message();
+    return out;
+});
+later("outside", () => {
+    const m = demo(), room = z.rooms(m)[0], out = {};
+    a.show(m);
+    a.setMode("");
+    const press = modifiers => a.press(m, 1, room.offset.x - 40, room.offset.y - 40, modifiers);
+    const chosen = () => m.selectedObjects.map(o => z.fullId(o));
+    select(m, "intro.guard-a", "intro.guard-b");
+    press(CTRL); out.ctrl = chosen();
+    press(0); out.plain = [chosen(), a.message().indexOf("点在房间里面")];
+    select(m, "intro.guard-a");
+    a.setMode("guard");
+    press(0); out.placing = [chosen(), a.message(), a.mode()];
+    a.setMode("");
+    return out;
+});
+later("spawns", () => {
+    const m = demo(), room = z.rooms(m)[0], about = () => a.problems(m).filter(t => t.indexOf("起点") >= 0), out = {};
+    out.fine = about();
+    m.macro("unset", () => m.removeProperty("start")); out.unchosen = about();
+    m.macro("wrong", () => m.setProperty("start", "intro.gone")); out.wrong = about();
+    m.macro("none", () => z.layer(room, "objects").removeObject(obj(m, "intro.start"))); out.none = about();
+    m.macro("unset", () => m.removeProperty("start")); out.neither = about();
+    return out;
+});
+// The panel is as low as what it shows, after much and after little.
+const turns = () => { for (let i = 0; i < 8; i++) later("", () => {}); };
+const size = () => { const d = dialogs[dialogs.length - 1]; return [d.geometry.height, d.minimumSizeHint.height]; };
+later("", () => { last = demo(); select(last, "intro.guard-b"); a.show(last); });
+turns();
+later("full", size);
+later("", () => { last.selectedObjects = []; a.show(last); });
+turns();
+later("empty", size);
+later("words", () => {
+    m = last;
+    m.macro("lost", () => obj(m, "intro.exit").setProperty("target", "intro.gone"));
+    a.show(m);
+    return [widgets["intro.exit 指向的 intro.gone 不存在"].minimumWidth];
+});
+var m;
+// A dialog that is laid out only after it was first asked to be low, and until then cannot be
+// lower than what was in it before. The real one does so on some screens, not without one.
+var slow, asked = 0;
+later("", () => {
+    let least = 500, rect = Qt.rect(0, 0, 360, 900);
+    slow = { get geometry() { return rect; }, set geometry(next) {
+        rect = Qt.rect(next.x, next.y, next.width, Math.max(next.height, least));
+        least = 120; asked++;
+    } };
+    z.shrink(() => slow);
+});
+turns();
+later("slow_layout", () => [slow.geometry.height, asked]);
 """
 
 
@@ -737,6 +816,36 @@ class Authoring(InTiled, unittest.TestCase):
             "patrol": [True, 20], "back": [True, True], "properties": {"id": "guard-a", "patrol": 8},
             "moved": [True, True, [100, 80]], "name": [True, "N"], "types": True, "style": [True, "shutter"], "exit": {"id": "exit"},
             "locked": [True, True]})
+
+    def test_status_follows_the_object(self):
+        record = self.record("status")
+        at = lambda x: "守卫 A　%d, 144" % x
+        self.assertEqual(record["clicked"], [at(168)] * 2)
+        self.assertEqual(record["nudged"], [at(169)] * 2)
+        self.assertEqual((record["undone"], record["moved"], record["gone"]), (at(168), at(100), ""))
+
+    def test_click_beside_the_rooms_drops_the_selection(self):
+        self.assertEqual(self.record("outside"), {
+            "ctrl": ["intro.guard-a", "intro.guard-b"], "plain": [[], -1],
+            "placing": [["intro.guard-a"], "点在房间里面", "guard"]})
+
+    def test_missing_spawn_or_start(self):
+        none = "还没有出生点，摆一个就会成为关卡起点"
+        self.assertEqual(self.record("spawns"), {
+            "fine": [], "unchosen": ["还没有选关卡起点"], "wrong": ["关卡起点 指向的 intro.gone 不存在"],
+            "none": [none], "neither": [none]})
+
+    def test_panel_shrinks_with_what_it_shows(self):
+        (full, needs_full), (empty, needs_empty) = self.record("full"), self.record("empty")
+        self.assertEqual((full, empty), (needs_full, needs_empty))
+        self.assertLess(empty, full)
+        self.assertGreaterEqual(self.record("words")[0], 360 - 24)  # else as high as a narrower label
+
+    def test_every_file_of_the_extension_is_installed(self):
+        self.assertEqual(self.record("installed"), [])
+
+    def test_shrinking_goes_on_until_the_dialog_is_laid_out(self):
+        self.assertEqual(self.record("slow_layout"), [120, 5])
 
     def test_delete_asks_first(self):
         self.assertEqual(self.record("delete"), {

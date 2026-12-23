@@ -51,12 +51,17 @@ def remove(data, *names):
     objects["objects"] = [item for item in objects["objects"] if item not in gone]
 
 
+# Apart from guard A at x 168 and from each other, so that none stands in another, and left
+# of the pad, which would stop shots at them.
+BESIDE = {"guard-c": 84, "guard-d": 126}
+
+
 def stacked(*more):
-    """The demo without guard B and with more guards where guard A stands."""
+    """The demo without guard B and with more guards on the screen of guard A."""
     data = game.demo()
     remove(data, "guard-b")
     for name in more:
-        add_guard(data, name)
+        add_guard(data, name, BESIDE[name])
     return data
 
 
@@ -105,9 +110,9 @@ def gap(end):
 
 def spread():
     """Three guards who only meet in one view at the ends of their long patrols."""
-    data = bare(40, 10, [(0, 9, 40)], (600, 144), keep=["guard-a", "guard-b"])
+    data = bare(44, 10, [(0, 9, 44)], (660, 144), keep=["guard-a", "guard-b"])
     add_guard(data, "guard-c")
-    for name, x in (("guard-a", 150), ("guard-c", 320), ("guard-b", 490)):
+    for name, x in (("guard-a", 150), ("guard-c", 348), ("guard-b", 546)):  # their patrols only touch
         guard = game.find(room_of(data), name)
         guard.update(x=x, y=144)
         game.setp(guard, "patrol", 90, "float")
@@ -128,7 +133,7 @@ def two_rooms():
     data["layers"].append(other)
     swapped = {"layers": [other], "nextobjectid": 40}
     for name in ("guard-c", "guard-d"):
-        add_guard(swapped, name)
+        add_guard(swapped, name, BESIDE[name])
     return data
 
 
@@ -236,7 +241,7 @@ class Samples(unittest.TestCase):
         self.assertEqual((code, finding["objects"], finding["at"]), (1, ["intro.guard-a"], [168, 144]))
         self.assertEqual({kind: value["why"] for kind, value in finding["failed"].items()},
                          {"idle": "blocked", "run": "blocked"})
-        self.assertIn("被地形挡住", finding["title"])
+        self.assertEqual(finding["title"], "守卫 A：子弹被挡住")
         self.assertIn(["bad", 128, 116, 16, 8], finding["marks"])  # the wall
         shots = [mark[1:] for mark in finding["marks"] if mark[0] == "shot"]
         self.assertTrue(shots, finding["marks"])
@@ -400,6 +405,193 @@ class Ways(unittest.TestCase):
         result = self.found(data)
         self.assertEqual({r["id"]: r["guards"] for r in result["rooms"]}, {"intro": 2, "side": 4}, result)
         self.assertEqual([(f["rule"], f["room"]) for f in result["findings"]], [("crowd", "side"), ("note", "side")])
+
+
+# --- one-way pads ----------------------------------------------------------------------
+
+def add_pad(data, x, y, width, name):
+    pad = copy.deepcopy(game.find(room_of(data), "pad-1"))
+    pad.update(id=data["nextobjectid"], x=x, y=y, width=width)
+    data["nextobjectid"] += 1
+    game.setp(pad, "id", name)
+    game.layer(room_of(data), "objects")["objects"].append(pad)
+
+
+def pad_between(y):
+    """A flat floor at y 128, the player left of a guard and a short pad between them."""
+    data = bare(30, 10, [(0, 8, 30)], (464, 128), keep=["guard-a", "pad-1"])
+    game.find(room_of(data), "start").update(x=270, y=128)
+    game.find(room_of(data), "guard-a").update(x=360, y=128)
+    game.find(room_of(data), "pad-1").update(x=304, y=y, width=32)
+    return data
+
+
+def standing_keys():
+    return game.keys(10, "move_right", press=True) + game.keys(72, "sub_attack", every=12)
+
+
+def running_keys():
+    """Four times: a few steps right, a shot while still running, the same steps back."""
+    out = game.keys(5)
+    for _ in range(4):
+        out += game.keys(5, "move_right", press=True)
+        out += [{"type": "tick", "held": {"move_right": 1, "sub_attack": 1}, "pressed": ["sub_attack"]}]
+        out += game.keys(6, "move_left", press=True) + game.keys(6)
+    return out
+
+
+# What layout_checks.gd tries from a ground of 64 px, with nothing about it, with a pad and
+# with solid ground across the body: [all tries, those that walk off an edge].
+TRIES = """extends SceneTree
+const Checks := preload("res://scripts/runtime/layout_checks.gd")
+func _init() -> void: _run()
+func _run() -> void:
+	var level := {"y": 144.0, "from": 0, "to": 64, "solid": [Vector2(0, 64)]}
+	var found := []
+	for group: String in ["", "one_way_platform", "solid"]:
+		var body := StaticBody2D.new()
+		var shape := CollisionShape2D.new()
+		shape.shape = RectangleShape2D.new()
+		shape.shape.size = Vector2(160, 6)
+		shape.position = Vector2(32, 132)
+		body.add_child(shape)
+		if group:
+			body.add_to_group(group)
+			root.add_child(body)
+		for _frame in 3: await physics_frame
+		var tries := Checks._tries(root.world_2d.direct_space_state, Vector2(15, 30), level)
+		found.append([tries.size(), tries.filter(func(one: Array) -> bool: return one[2].y == 0 and one[2].x != 0).size()])
+		if group: root.remove_child(body)
+		body.free()
+	print("TRIES ", JSON.stringify(found))
+	quit()
+"""
+
+
+@needs_game
+class Pads(unittest.TestCase):
+    """A one-way pad stops the shots of the player, and keeps no body out."""
+
+    def test_what_the_check_says_is_what_the_keys_do(self):
+        # above the muzzle, in the way of both shots, of the running one only, below the muzzle
+        for y, blocked in ((84, []), (104, ["idle", "run"]), (110, ["run"]), (116, [])):
+            with self.subTest(y=y):
+                path = game.save(pad_between(y))
+                found = check(path, "--json")[1]["findings"]
+                self.assertEqual([sorted(f["failed"]) for f in found], [blocked] if blocked else [], found)
+                if blocked:
+                    self.assertEqual(found[0]["title"], "守卫 A：子弹被挡住")
+                    self.assertIn("中间有地形或踏板", found[0]["text"])
+                for kind, keys in ("idle", standing_keys()), ("run", running_keys()):
+                    run = game.Run(path, keys)
+                    self.assertEqual(bool(run.lines("defeat")), kind not in blocked, (kind, run.result))
+
+    def test_one_stands_walks_and_shoots_under_a_pad(self):
+        # a pad across the body, below the muzzle: over the spawn, every place to shoot from and the patrol
+        data = game.demo()
+        remove(data, "guard-b")
+        for name, x in ("low-1", 8), ("low-2", 72), ("low-3", 136):
+            add_pad(data, x, 132, 64, name)
+        result = check(game.save(data), "--json")[1]
+        self.assertEqual([f for f in result["findings"] if f["rule"] in ("guard", "spawn")], [], result)
+
+    def test_ways_start_under_a_pad(self):
+        # the exit is on a ledge, and pads at the height of the body cover the floor below
+        data = bare(30, 10, [(0, 9, 30), (18, 5, 30)], (464, 80), keep=["pad-1"])
+        game.find(room_of(data), "pad-1").update(x=0, y=120, width=256)
+        game.find(room_of(data), "start").update(x=40, y=144)
+        result = check(game.save(data), "--json")[1]
+        self.assertEqual(result["findings"], [], result)
+
+    def test_the_search_for_ways_starts_under_a_pad(self):
+        # no sample of a map tells: there are nearly always other places to start from
+        path = game.folder("tries") / "tries.gd"
+        path.write_text(TRIES, encoding="utf-8")
+        done = game.finish([str(game.ENGINE), "--headless", "--fixed-fps", "60", "--path", str(game.ROOT / "prototype"),
+                            "--script", str(path)], game.environment(game.folder("home")))
+        line = next((line for line in done.stdout.decode().splitlines() if line.startswith("TRIES ")), None)
+        self.assertIsNotNone(line, done.stdout.decode() + done.stderr.decode())
+        clear, pad, solid = json.loads(line[6:])
+        self.assertEqual(pad, clear)
+        self.assertGreater(clear[1], 0)
+        self.assertEqual(solid, [0, 0])
+
+    def test_ground_is_not_hidden_by_pads(self):
+        data = walled(8)
+        game.find(room_of(data), "guard-a")["x"] = 160
+        for number in range(6):
+            add_pad(data, 130 + number, 116 + number * 3, 64, "more-%d" % number)
+        found = check(game.save(data), "--json")[1]["findings"]
+        self.assertIn("buried", [key for f in found if f["rule"] == "guard" for key in f["failed"]], found)
+
+
+# --- guards in each other, and far patrols -------------------------------------------
+
+def patrolling(*guards, patrol=12):
+    """Guards at these x on a flat floor, named a, b, c ... in this order."""
+    data = bare(60, 10, [(0, 9, 60)], (920, 144), keep=["guard-a"])
+    first, *others = guards
+    game.find(room_of(data), "guard-a")["x"] = first
+    for name, x in zip("bcdefg", others):
+        add_guard(data, "guard-" + name, x)
+    for name, _ in zip("abcdefg", guards):
+        game.setp(game.find(room_of(data), "guard-" + name), "patrol", patrol, "float")
+    return data
+
+
+@needs_game
+class Close(unittest.TestCase):
+    """A patrol of 12 px and a body of 18 px: centres less than 42 px apart can meet."""
+
+    def found(self, *guards):
+        result = check(game.save(patrolling(*guards)), "--json")[1]
+        return result, [f for f in result["findings"] if f["rule"] == "close"]
+
+    def test_two_that_meet_are_a_risk_that_does_not_block(self):
+        result, (finding,) = self.found(200, 228)
+        ids = ["intro.guard-a", "intro.guard-b"]
+        self.assertEqual((result["ok"], finding["level"], finding["objects"], finding["pairs"]),
+                         (True, "risk", ids, [ids + [14]]), result)
+        self.assertEqual(finding["title"], "起步场：守卫 A guard-a、守卫 A guard-b 会叠在一起")
+        self.assertIn("守卫 A guard-a 和 守卫 A guard-b 的巡逻范围连身体重叠 14 px", finding["text"])
+        self.assertIn("至少再拉开 14 px，或缩小巡逻半径", finding["text"])  # how far, for one pair
+        self.assertNotIn("每一对", finding["text"])
+        self.assertEqual(sorted(mark[0] for mark in finding["marks"]), ["bad", "patrol", "patrol"])
+        self.assertIn(["bad", 207, 114, 14, 30], [[m[0], *map(round, m[1:])] for m in finding["marks"]])
+
+    def test_one_px_counts_and_touching_does_not(self):
+        self.assertEqual([f["pairs"][0][2] for f in self.found(200, 241)[1]], [1])
+        self.assertEqual(self.found(200, 242)[1], [])
+
+    def test_those_joined_by_others_are_one_finding(self):
+        # a meets d, d meets c, c meets b: whatever the order, one finding
+        _, (finding,) = self.found(200, 308, 272, 236)
+        self.assertEqual(len(finding["objects"]), 4, finding)
+        self.assertEqual(sorted([pair[0][-1] + pair[1][-1], pair[2]] for pair in finding["pairs"]),
+                         [["ad", 6], ["bc", 6], ["cd", 6]])
+        self.assertIn("每一对都要再拉开这么多，或缩小巡逻半径", finding["text"])
+        self.assertNotIn("至少再拉开", finding["text"])
+
+    def test_groups_apart_are_told_apart(self):
+        _, found = self.found(200, 230, 500, 530)
+        self.assertEqual([[o[-1] for o in f["objects"]] for f in found], [["a", "b"], ["c", "d"]], found)
+
+
+@needs_game
+class FarPatrol(unittest.TestCase):
+    def test_no_place_to_shoot_tells_where_it_looked(self):
+        for radius, x, near, far in (12, 40, 56, 96), (80, 100, 124, 164):
+            with self.subTest(radius):
+                data = game.demo()
+                game.find(room_of(data), "start")["x"] = 12
+                guard = game.find(room_of(data), "guard-a")
+                guard["x"] = x
+                game.setp(guard, "patrol", radius, "float")
+                found = check(game.save(data), "--json")[1]["findings"]
+                finding, = [f for f in found if f["objects"] == ["intro.guard-a"]]
+                self.assertEqual((finding["failed"]["stand"]["near"], finding["failed"]["stand"]["far"]), (near, far))
+                self.assertIn("离守卫约 %d 到 %d px 的地方都站不稳，要有高度差不超过 30 px、宽 18 px 的平地" % (near, far),
+                              finding["text"])
 
 
 # --- what playtests showed -----------------------------------------------------------

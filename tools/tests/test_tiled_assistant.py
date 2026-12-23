@@ -83,7 +83,9 @@ Dialog = function (title) {
 Dialog.ManualRows = Recording.ManualRows;
 const opened = title => panels.filter(entry => entry.title === title && !entry.closed);
 const made = (title, name) => {
-    for (const entry of opened(title)) for (const one of entry.made) if (one.name === name) return one.widget;
+    // the box of a group is named after those it changes, then the id
+    for (const entry of opened(title)) for (const one of entry.made)
+        if (one.name === name || one.kind === "addCheckBox" && one.name.endsWith("　" + name)) return one.widget;
     return null;
 };
 const words = title => [].concat(...opened(title).map(entry => entry.made.map(one =>
@@ -222,14 +224,16 @@ then("written", () => {
         files: File.directoryEntries(z.path("build/ai/" + folder), File.Files, File.Name).sort(), started: starts() };
 });
 // The program that is named before the button is pressed.
-then("programs", () => {
-    const real = Process, out = [];
-    for (const value of ["my-ai -p --tools \"\"", "\"my tools/ai\" -p", "[\"a & b/<b>ai\", \"--json\"]", "  "]) {
+const named = values => {
+    const real = Process;
+    return values.map(value => {
         Process = function () { return { getEnv: () => value }; };
-        try { out.push(h.sharing()); } finally { Process = real; }
-    }
-    return out;
-});
+        try { return h.sharing(); } finally { Process = real; }
+    });
+};
+then("programs", () => named(["my-ai -p --tools \"\"", "\"my tools/ai\" -p", "[\"a & b/<b>ai\", \"--json\"]", "  "]));
+then("scripts", () => named(["python3 /opt/my/agent.py --fast", "bash -e \"/x y/ai.sh\"", "claude -p hello",
+    "env SOME_KEY=secret claude -p", "KEY=\"a b\" claude", "[\"/usr/bin/env\", \"TOKEN=secret\", \"/opt/claude\"]"]));
 then("", () => { for (const map of tiled.openAssets.slice()) tiled.close(map); });
 then("", () => {});
 then("", () => click("提出两案"));
@@ -292,8 +296,10 @@ then("history", () => {
 then("", () => { opened(PLANS)[0].dialog.geometry = Qt.rect(57, 71, 420, 500); });
 then("", () => click("extra", PLANS));
 reviewed();
+then("unticked_words", () => [partly(), words(PLANS).some(t => t.indexOf("预计　") >= 0)]);
 then("", () => click("AI 助手…", PLANS));
 then("", () => {});
+const partly = () => words(PLANS).some(t => t.indexOf("下面是按全部改动说的，你没有全选") >= 0);
 then("swapped", () => ({ assistant: opened(ASK).length, review: opened(PLANS).length, check: opened("Zero5 检查").length,
     play: opened("Zero5 试玩").length, at: [opened(ASK)[0].dialog.geometry.x, opened(ASK)[0].dialog.geometry.y],
     goal: wish().plainText, boxes: ["移动", "改属性", "新增", "删除"].map(n => made(ASK, n).checked),
@@ -768,6 +774,13 @@ class Describe(Playing, unittest.TestCase):
         self.assertTrue(listed.startswith("点按钮就会发给 <b>ai："), listed)
         self.assertTrue(blank.startswith("请求只写成文件"), blank)
 
+    def test_the_script_of_a_shell_is_named_and_no_variable(self):
+        wanted = ["python3 agent.py", "bash ai.sh", "claude", "env claude", "claude", "env claude"]
+        for text, name in zip(self.record("scripts"), wanted, strict=True):
+            self.assertTrue(text.startswith("点按钮就会发给 %s：" % name), text)
+            for hidden in ("secret", "KEY", "TOKEN", "a b"):
+                self.assertNotIn(hidden, text)
+
     def test_no_map(self):
         self.assertEqual(self.record("no_map"), {"text": "thrown: 先打开一张地图", "status": "先打开一张地图",
                                                  "panel": "先打开一张地图", "running": False})
@@ -780,7 +793,7 @@ class Ask(Fixed, Checking, unittest.TestCase):
     def test_retry_needs_a_playtest(self):
         self.assertFalse(self.record("no_playtest")["running"])
         sharing, = self.record("no_playtest")["sharing"]
-        self.assertTrue(sharing.startswith("点按钮就会发给 %s：" % Path(sys.executable).name), sharing)
+        self.assertTrue(sharing.startswith("点按钮就会发给 %s agent.py：" % Path(sys.executable).name), sharing)
         record = self.record("no_playtest_told")
         self.assertEqual((record["label"], record["started"], record["same"]), (True, 0, True))
         self.assertIn("先试玩一次", record["status"])
@@ -796,6 +809,8 @@ class Ask(Fixed, Checking, unittest.TestCase):
         self.assertEqual((record["ask"]["selection"]["operations"], record["ask"]["selection"]["goal"]),
                          (["move", "set", "add"], "别马上挨打"))
         words = "\n".join(record["texts"])
+        self.assertNotIn("下面是按全部改动说的", words)  # all are ticked
+        self.assertEqual(self.record("unticked_words"), [True, True])
         for part in ("退一步 ＜b>＆", "预计　晚一点碰到", "待试玩　手感", "理由：往右一点"):
             self.assertIn(part, words)
         self.assertEqual(self.record("history"), {"undone": [432, False], "redone": True}, "the undo stack was touched")

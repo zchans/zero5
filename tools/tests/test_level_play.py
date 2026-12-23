@@ -20,6 +20,9 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/level"))
+import play  # noqa: E402
+
 ENGINE = Path(os.environ.get("GODOT_BIN") or ROOT / "tools/godot-4.7/Godot_v4.7-stable_linux.x86_64")
 HAS_GAME = (sys.platform.startswith("linux") and ENGINE.is_file()
             and (ROOT / "prototype/.godot/global_script_class_cache.cfg").is_file())
@@ -404,6 +407,30 @@ class Recording(unittest.TestCase):
 
 
 @needs_game
+class Names(unittest.TestCase):
+    """How playtests and checks call the objects."""
+
+    def names(self, **objects):
+        rooms = {}
+        for key, name in objects.items():
+            room, item = key.split("__")
+            rooms.setdefault(room, []).append({"id": "%s.%s" % (room, item), "name": name})
+        return play.names_of({"rooms": [{"objects": found} for found in rooms.values()]})
+
+    def test_names_that_are_shared_get_the_id(self):
+        self.assertEqual(self.names(a__g1="守卫", a__g2="守卫", a__g3="哨兵", a__g4=""),
+                         {"a.g1": "守卫 g1", "a.g2": "守卫 g2", "a.g3": "哨兵", "a.g4": "a.g4"})
+
+    def test_and_the_room_if_the_id_is_shared_too(self):
+        self.assertEqual(self.names(a__g1="守卫", b__g1="守卫", b__g2="守卫"),
+                         {"a.g1": "守卫 a.g1", "b.g1": "守卫 b.g1", "b.g2": "守卫 g2"})
+
+    def test_a_cause_without_a_name_tells_the_id(self):
+        line = {"cause": "shot", "by": "a.g1"}
+        self.assertEqual(play.cause({**line, "name": ""}), "a.g1 的子弹")
+        self.assertEqual(play.cause({**line, "name": "守卫 g1"}), "守卫 g1 的子弹")
+
+
 class Shots(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -425,7 +452,9 @@ class Shots(unittest.TestCase):
         self.assertEqual(fired["guards"]["intro.guard-b"][2], "fire")
         self.assertNotIn("shots", run.ticks[100])
         self.assertEqual((run.ticks[hit["tick"] - 1]["hp"], run.ticks[hit["tick"]]["hp"]), (16, 14))
-        self.assertIn("intro.guard-b", hit["text"])
+        self.assertEqual(hit["name"], "守卫 B")  # as people call it; `by` stays the id
+        self.assertIn("守卫 B 的子弹", hit["text"])
+        self.assertNotIn("intro.guard-b", hit["text"])
 
     def test_later_shots_name_the_guard_and_the_tick_fired(self):
         # An idle player is hit again and again. The game once hung on a later hit,
@@ -451,6 +480,7 @@ class Shots(unittest.TestCase):
         death = run.result["deaths"][0]
         self.assertEqual((death["cause"], death["by"]), ("shot", "intro.guard-b"))
         self.assertEqual(death["tick"], run.result["hits"][7]["tick"])
+        self.assertEqual((death["name"], death["text"]), ("守卫 B", "第 %d 帧阵亡，守卫 B 的子弹" % death["tick"]))
         again = run.lines("room")[1]
         self.assertEqual(again["why"], "death")
         after = run.ticks[again["tick"]]
