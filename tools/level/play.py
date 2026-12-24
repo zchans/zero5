@@ -34,7 +34,7 @@ KEEP = 20
 TICKS = 60  # per second
 ENGINES = {"win32": "tools/godot-4.7-windows/Godot_v4.7-stable_win64_console.exe",
            "linux": "tools/godot-4.7/Godot_v4.7-stable_linux.x86_64"}
-CAUSES = {"shot": "%s 的子弹", "touch": "碰到 %s", "fall": "掉出房间", "hazard": "危险地形"}
+CAUSES = {"shot": "%s 的子弹", "touch": "碰到 %s", "fall": "掉出房间", "hazard": "危险地形", "spikes": "尖刺"}
 STOPPING = 3  # seconds a game gets to end by itself
 
 

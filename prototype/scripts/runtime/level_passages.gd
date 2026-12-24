@@ -93,7 +93,8 @@ static func lacks_ladder(way: Dictionary, zone: Zone) -> bool:
 	for y in ceili(float(LADDER_TOP) / Zone.CELL):
 		for x in zone.cells[y].length():
 			if zone.cells[y][x] == "H" and absf((x + 0.5) * Zone.CELL - way.at.x) < Passage.REACH: return false
-	return true
+	return not zone.props.any(func(prop: Dictionary) -> bool:
+		return prop.kind == "ladder" and prop.at.y < LADDER_TOP and absf(prop.at.x + prop.size.x / 2 - way.at.x) < Passage.REACH)
 
 # --- what does not fit together -----------------------------------------------------
 

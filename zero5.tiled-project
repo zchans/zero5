@@ -16,6 +16,16 @@
         {"id": 4, "name": "exit", "type": "class", "color": "#ffffd24a", "drawFill": true, "members": [], "useAs": ["object"]},
         {"id": 5, "name": "boss", "type": "class", "color": "#ffff8a3d", "drawFill": true, "members": [], "useAs": ["object"]},
         {"id": 6, "name": "encounter", "type": "class", "color": "#ffb78bff", "drawFill": true, "members": [], "useAs": ["object"]},
-        {"id": 7, "name": "event", "type": "class", "color": "#ffffffff", "drawFill": true, "members": [], "useAs": ["object"]}
+        {"id": 7, "name": "event", "type": "class", "color": "#ffffffff", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 8, "name": "ladder", "type": "class", "color": "#ff74c7b8", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 9, "name": "conveyor", "type": "class", "color": "#ffa494b4", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 10, "name": "moving_platform", "type": "class", "color": "#fff4ca7a", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 11, "name": "hazard_area", "type": "class", "color": "#ffe66452", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 12, "name": "pickup", "type": "class", "color": "#ff79efbf", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 13, "name": "breakable", "type": "class", "color": "#ffd6bd8a", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 14, "name": "polarity_switch", "type": "class", "color": "#fff53d33", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 15, "name": "polarity_anchor", "type": "class", "color": "#ff2694f5", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 16, "name": "terminal", "type": "class", "color": "#ff58c4dd", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 17, "name": "checkpoint", "type": "class", "color": "#ff40f5b3", "drawFill": true, "members": [], "useAs": ["object"]}
     ]
 }

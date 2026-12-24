@@ -7,6 +7,7 @@ const Passage := preload("res://scripts/runtime/factory_passage.gd")
 const UI := preload("res://scripts/ui_style.gd")
 const Hellbat := preload("res://scripts/factory_hellbat.gd")
 const Backdrop := preload("res://scripts/runtime/factory_backdrop.gd")
+const LevelProps := preload("res://scripts/runtime/level_props.gd")
 const SETTINGS_MENU := preload("res://scripts/settings_menu.gd")
 const TRACK := preload("res://assets/foundry/shift.ogg")
 const BOSS_TRACK := preload("res://assets/foundry/overload.ogg")
@@ -24,6 +25,7 @@ var backdrop := Backdrop.new()
 # One for each way out of the zone. `passage` is the first of them, which also has the
 # entry, until the player opens a door or ends the stage: then it is that one.
 var passages: Array[Passage] = []
+var props_runtime := LevelProps.new()
 var passage: Passage
 var came := {}  # the way into the zone, see stage_route.gd
 var door_art := Passage.Door.new()
@@ -115,6 +117,9 @@ func _enter(index: int, from_x := -1.0, keep_old := false, by := {}) -> void:
 	zone = index
 	came = by if by else route.way_in(zone)
 	var here := route.zone(zone)
+	var is_retry := _retrying
+	props_runtime.bind_session(get_node_or_null("/root/SessionService"), route.title)
+	props_runtime.begin_zone(here, is_retry)
 	# Zones that follow the player's height do not use the floor.
 	layer = _floor_at(came.arrives.y - 15) if here.floors else 2
 	gate_ticks = 0
@@ -173,8 +178,10 @@ func _enter(index: int, from_x := -1.0, keep_old := false, by := {}) -> void:
 		ladder.position = Vector2(spec[0],spec[1])
 		ladder.height = spec[2]
 		world.add_child(ladder)
+	props_runtime.build(world, here)
 	player = FeelPlayer.new()
 	player.position = came.arrives-Vector2(0,15)
+	props_runtime.apply_spawn(player)
 	world.add_child(player)
 	if passage.side > 0: player.facing = -1
 	_disarm()
@@ -546,6 +553,7 @@ func _present() -> void:
 	for belt in map.belts:
 		if belt.advance(belt_ticks, view):
 			machinery.queue_redraw()
+	props_runtime.advance(belt_ticks, view)
 	if backdrop.advance(belt_ticks, view):
 		backdrop.canvas.queue_redraw()
 	hud.queue_redraw()
@@ -653,4 +661,5 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _exit_tree() -> void:
+	props_runtime.cleanup_on_exit()
 	music.stop()

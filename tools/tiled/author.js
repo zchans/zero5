@@ -692,14 +692,14 @@ zero5.push(function (z5) {
         const count = wrong.rooms.length + wrong.objects.length;
         if (count) found.push(count + " 个房间或对象的编号重复或缺失");
         if (wrong.between.length) found.push(wrong.between.length + " 个对象的坐标不是整数");
-        const missing = (id, where) => {
+        const missing = (id, where, expectedKind) => {
             const target = id && z5.find(map, id);
             if (id && !(target && target.className === "player_start")) found.push(where + " " + id + " 不存在");
         };
         if (!z5.rooms(map).some(room => z5.objects(room).some(object => object.className === "player_start")))
             found.push("还没有出生点，摆一个就会成为关卡起点");
         else if (!map.property("start")) found.push("还没有选关卡起点");
-        else missing(map.property("start"), "关卡起点");
+        else missing(map.property("start"), "关卡起点", "player_start");
         for (const room of z5.rooms(map))
             for (const object of z5.objects(room)) {
                 const kind = z5.kind(object);
@@ -820,10 +820,10 @@ zero5.push(function (z5) {
         // The keys for these do nothing while the panel has the focus.
         buttons(["撤销", act(() => map.undo())], ["重做", act(() => map.redo())], ["保存", act(() => tiled.trigger("Save"))]);
         panel.addSeparator("摆放");
-        const placing = Object.keys(kinds()).map(key => [(mode === key ? "● " : "") + kinds()[key].label, () => setMode(mode === key ? "" : key)]);
-        for (let i = 0; i < placing.length; i += IN_ROW) buttons(...placing.slice(i, i + IN_ROW));
-        buttons(...[...Object.keys(z5.registry().terrain), ""].map(key => [(mode === PAINT + key ? "● " : "")
-            + (key ? "画" + z5.registry().terrain[key].label : "擦地形"), () => setMode(mode === PAINT + key ? "" : PAINT + key)]));
+        const inRows = all => { for (let i = 0; i < all.length; i += IN_ROW) buttons(...all.slice(i, i + IN_ROW)); };
+        inRows(Object.keys(kinds()).map(key => [(mode === key ? "● " : "") + kinds()[key].label, () => setMode(mode === key ? "" : key)]));
+        inRows([...Object.keys(z5.registry().terrain), ""].map(key => [(mode === PAINT + key ? "● " : key ? "画" : "")
+            + (key ? z5.registry().terrain[key].label : "擦地形"), () => setMode(mode === PAINT + key ? "" : PAINT + key)]));
         panel.newRowMode = Dialog.SameWidgetRows;
         choice("吸附", STEPS, settings.step, step => { settings.step = step; });
         const land = panel.addCheckBox("脚点自动落地", settings.ground);
@@ -884,13 +884,15 @@ zero5.push(function (z5) {
             };
             field("横坐标", "x", 0);
             field(kind.anchor === "feet" ? "脚底高度" : isArea(kind) ? "上边高度" : kind.shape === "point" ? "纵坐标" : "台面高度", "y", 0);
-            if (isArea(kind)) panel.addNewRow();
+            if (kind.shape !== "point") panel.addNewRow();
             if (kind.shape !== "point") field("宽", "width", kind.min_width || 1);
             if (isArea(kind)) field("高", "height", kind.min_height || 1);
-            let lists = 0;  // two in a row, else their texts are cut
+            let lists = 0, numbers = kind.shape === "point" || isArea(kind) ? 2 : 1;  // two in a row, else they are cut
             for (const key in kind.properties) {
                 const spec = kind.properties[key];
                 if ((spec.values || spec.ref) && lists++ && lists % 2) panel.addNewRow();
+                if (!["int", "float"].includes(spec.type)) numbers = 0;
+                else if (numbers++ && numbers % 2) panel.addNewRow();  // the third, the fifth
                 widgets.push(input(map, object, key, spec));
             }
             for (const widget of widgets) widget.enabled = !z5.locked(object.layer);

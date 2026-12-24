@@ -270,7 +270,7 @@ var zero5 = zero5 || [];
     };
     // The kinds that a property can name, and what follows a number for people to read.
     z5.refs = spec => [].concat(spec.ref || []);
-    z5.unit = spec => ({ px: " px", tick: " 帧", percent: " %" })[spec.unit] || "";
+    z5.unit = spec => ({ px: " px", tick: " 帧", percent: " %", px_s: " px/s", hp: " 点" })[spec.unit] || "";
     // Places in the map that name this object, for people to read.
     z5.references = function (map, id) {
         const found = map.property("start") === id ? [{ object: null, text: "关卡起点" }] : [];

@@ -19,8 +19,8 @@ const TERRAIN := {"kind": TYPE_STRING, "rect": TYPE_RECT2I}
 const OBJECT := {"id": TYPE_STRING, "kind": TYPE_STRING, "name": TYPE_STRING, "at": TYPE_VECTOR2I,
 	"properties": TYPE_DICTIONARY}
 const SIZED_OBJECT := {"size": TYPE_VECTOR2I}
-const TYPE_NAMES := {TYPE_STRING: "文本", TYPE_INT: "整数", TYPE_FLOAT: "数字", TYPE_DICTIONARY: "对象", TYPE_ARRAY: "列表",
-	TYPE_VECTOR2I: "两个整数", TYPE_RECT2I: "四个整数"}
+const TYPE_NAMES := {TYPE_STRING: "文本", TYPE_INT: "整数", TYPE_FLOAT: "数字", TYPE_BOOL: "真或假",
+	TYPE_DICTIONARY: "对象", TYPE_ARRAY: "列表", TYPE_VECTOR2I: "两个整数", TYPE_RECT2I: "四个整数"}
 
 var source: String
 var level := {}

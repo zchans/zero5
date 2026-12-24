@@ -103,7 +103,8 @@ zero5.push(function (z5) {
                 const tile = Math.abs((x + 0.5) * CELL - way.exit.x) < REACH && layer.tileAt(x, y);
                 if (tile && tile.className === "ladder") return false;
             }
-        return true;
+        return !z5.objects(way.here.room).some(object => object.className === "ladder" && object.y < LADDER_TOP
+            && Math.abs(object.x + object.width / 2 - way.exit.x) < REACH);
     }
 
     // What does not fit together, the same as `faults` in level_passages.gd. Only the game

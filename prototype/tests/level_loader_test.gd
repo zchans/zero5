@@ -295,6 +295,7 @@ func _registry(offsets: Dictionary) -> void:
 			var values: Variant = property.get("values", [])
 			if values is String: values = reg.templates.keys().filter(func(t): return reg.templates[t].kind == kind)
 			if property.has("min"): values = [property.min, property.max]
+			if property.type == "bool": values = [false, true]
 			if property.has("ref"):
 				values = ["", "b.start"]
 				if property.get("scope") == "room":

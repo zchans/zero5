@@ -24,7 +24,7 @@ for test in initial_menu_test input_prompts_test audio_release_test input_chords
 done
 
 # Physics order, shots, boss windows, boss regression, belt phases, animation lifetimes, room transitions, jump tolerances, the camera, added zones, exported levels, the ways between their rooms and the keys of a real playtest must be render-independent.
-for test in runtime_order_test factory_guard_fire_test factory_boss_window_test factory_boss_regression_test factory_machinery_test factory_animation_regression_test factory_passage_test factory_jump_tolerance_test factory_camera_test factory_new_zone_test level_play_test level_passages_test level_events_test editor_demo_test; do
+for test in runtime_order_test factory_guard_fire_test factory_boss_window_test factory_boss_regression_test factory_machinery_test factory_animation_regression_test factory_passage_test factory_jump_tolerance_test factory_camera_test factory_new_zone_test level_play_test level_passages_test level_events_test level_props_test editor_demo_test; do
     reference=""
     for fps in 30 60 120 144; do
         log="$temp/$test-$fps.log"
@@ -44,6 +44,7 @@ for test in runtime_order_test factory_guard_fire_test factory_boss_window_test 
             level_play_test) trace=$(grep '^LEVEL RESULT ' "$log") ;;
             level_passages_test) trace=$(grep '^PASSAGES RESULT ' "$log") ;;
             level_events_test) trace=$(grep '^EVENTS RESULT ' "$log") ;;
+            level_props_test) trace=$(grep '^ED13 PROPS RESULT ' "$log") ;;
             editor_demo_test) trace=$(grep '^EDITOR DEMO RESULT ' "$log") ;;
         esac
         echo "$fps FPS $trace"

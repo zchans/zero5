@@ -58,7 +58,7 @@
 | ED10 | P2 | 已完成 | Claude | 首版人机协作验收 | ../tools/tests/test_editor_flow.py、tests/editor_demo_test.gd [任务书](tasks/EDITOR.md#ed10) | ED09 | 人工搭两屏、AI 调怪、试玩、撤销、存盘重开一致，留实机步骤和自动回放 | 中 | 2026-12-23T19:22:26Z |
 | ED11 | P2 | 已完成 | Claude | 多房间布局与通道 | scripts/runtime/level_passages.gd、../tools/tiled/rooms.js [任务书](tasks/EDITOR.md#ed11) | ED10 | 三房间含分支、封锁和梯井，重排不改连接，孤口和不可达区可定位 | 中 | 2026-12-23T20:59:58Z |
 | ED12 | P2 | 已完成 | Claude | 遭遇组、波次与事件 | scripts/runtime/level_events.gd、../tools/tiled/events.js [任务书](tasks/EDITOR.md#ed12) | ED11 | 进区刷怪、清场开门、首领阶段和重试可回放，循环触发受限 | 大 | 2026-12-24T00:19:27Z |
-| ED13 | P2 | 进行中 | Gemini | 机关、危险区与道具 | scripts/runtime/level_props.gd、../tools/tiled/props.js [任务书](tasks/EDITOR.md#ed13) | ED10 | 配置梯子、双向传送带、移动台、尖刺、拾取与检查点，切区恢复正确 | 大 | — |
+| ED13 | P2 | 已完成 | Gemini | 机关、危险区与道具 | scripts/runtime/level_props.gd、../tools/tiled/props.js [任务书](tasks/EDITOR.md#ed13) | ED10 | 配置梯子、双向传送带、移动台、尖刺、拾取与检查点，切区恢复正确 | 大 | 2026-12-23T20:27:37Z |
 | ED14 | P2 | 待领取 | — | 镜头、分层动画与声音 | scripts/runtime/level_presentation.gd、../tools/tiled/presentation.js [任务书](tasks/EDITOR.md#ed14) | ED11、ED13 | 能配镜头边界、背景循环、提示、音乐及音效，暂停、过门和重试不残留 | 中 | — |
 | ED15 | P2 | 待领取 | — | 角色、武器与行为模板 | scripts/runtime/level_profiles.gd、../tools/tiled/profiles.js [任务书](tasks/EDITOR.md#ed15) | ED10 | 玩家初始装备、敌人尺寸、弹体和行为参数按模板生效，越界属性被拒，默认手感不变 | 中 | — |
 | ED16 | P2 | 待领取 | — | 复用组合与 AI 布局方案 | ../tools/level/prefabs.py、../tools/tiled/prefabs.js [任务书](tasks/EDITOR.md#ed16) | ED12、ED13、ED14、ED15 | 复制房间重映射内部引用，保留外部端口约束，AI 可在锁定的两端之间提两案 | 大 | — |

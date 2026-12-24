@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Backdrop := preload("res://scripts/runtime/factory_backdrop.gd")
+const Props := preload("res://scripts/runtime/level_props.gd")
 
 # Read-only definition of one zone. The stage, its map and its passages take
 # everything that differs between zones from here, so adding a zone means adding
@@ -28,6 +29,7 @@ const FIELDS := {
 	"exit_kind": NO_EXIT,     # only the last zone can do without; its exit or its boss ends the stage
 	"pads": [],               # added one-way steps: [centre x, top, width]
 	"ladders": [],            # added ladders: [centre x, top, height]
+	"props": [],              # ED13 interactive props, hazards, pickups, switches, terminals and checkpoints
 	"guards": [],             # foot points or entries like GUARD
 	"warp": [],               # floor vent and the place it leads to in the same zone
 	"boss": {},               # {"at": its origin}; the stage is clear when it falls
@@ -58,6 +60,8 @@ var pads: Array:
 	get: return _spec.pads
 var ladders: Array:
 	get: return _spec.ladders
+var props: Array:
+	get: return _spec.props
 var guards: Array:
 	get: return _spec.guards
 var warp: Array:
@@ -130,6 +134,9 @@ func _check() -> void:
 	for part in pads + ladders:
 		if not part is Array or part.size() != 3 or not part.all(_is_number) or part[2] <= 0 or not area.has_point(Vector2(part[0], part[1])):
 			_problems.append("part %s" % [part])
+	for prop in props:
+		var prop_err := Props.validate_prop(prop, area)
+		if prop_err: _problems.append(prop_err)
 	if exit_kind != NO_EXIT and not Exit.values().has(exit_kind): _problems.append("exit_kind %d" % exit_kind)
 	if boss and (exit_kind != NO_EXIT or warp): _problems.append("a boss zone has no exit or warp")
 	if not Backdrop.Kind.values().has(loop): _problems.append("loop %d" % loop)

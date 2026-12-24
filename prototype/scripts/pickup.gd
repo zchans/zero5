@@ -1,6 +1,8 @@
 class_name SupplyPickup
 extends Area2D
 
+signal picked(player: FeelPlayer)
+
 enum Kind { HEALTH, CRYSTAL }
 @export var kind := Kind.HEALTH
 @export var amount := 4
@@ -39,6 +41,7 @@ func collect(body: Node2D) -> void:
 			body.heal(amount)
 	elif session != null:
 		session.crystals = mini(9999, session.crystals + amount)
+	picked.emit(body)
 	get_node("/root/SoundService").play("pickup")
 	queue_free()
 

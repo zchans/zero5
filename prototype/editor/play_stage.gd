@@ -118,6 +118,7 @@ func _before() -> void:
 			elapsed = 0
 			retries = 0
 			kept.clear()
+			props_runtime.forget()
 			_cleared = false
 			_enter(0)).call_deferred()
 
