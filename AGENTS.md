@@ -18,7 +18,7 @@
 
 从新克隆的工作区开始开发时，在仓库根目录先运行 `python3 tools/restore_project.py`。运行素材、参考图和引擎已保存在 `private_snapshot/`，脚本会按平台恢复，保留已有文件。不要根据刚克隆时缺少 `assets_local/` 判断资源丢失。
 
-在 Linux x86-64 上运行 `bash tools/cloud_smoke.sh` 可以自动恢复、导入并执行三十项快速测试。完整测试、Windows 启动方式和已知问题见 [CLOUD_START.md](CLOUD_START.md)。
+在 Linux x86-64 上运行 `bash tools/cloud_smoke.sh` 可以自动恢复、导入并执行三十四项快速测试。完整测试、Windows 启动方式和已知问题见 [CLOUD_START.md](CLOUD_START.md)。
 
 改动打包脚本、素材导入或工厂入口后，运行 `bash tools/build_playtest.sh check` 验证两种 PCK 与三种误打包反例。详见 [QA04 操作说明](CLOUD_START.md)。
 

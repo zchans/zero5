@@ -34,6 +34,7 @@
 | REV03 | P1 | 已完成 | Codex | 审核 AN03 与 ART02，隔离首领动作缓存并修正采样退出码 | scripts/runtime/hellbat_frames.gd、tests/factory_sprite_edge_test.gd、tests/profile_factory_animation.gd、../tools/tests/test_animation_profile.py | AN03、ART02 | 修改命令或轨道不污染其他实例，错误参数和报告写入失败可检测，四档回放和双包检查通过 | 中 | 2026-12-21T20:57:28Z |
 | LV01 | P1 | 已完成 | Gemini | 低顶和尖刺容错 | scripts/repair_lab.gd 中 PADS、tests/factory_jump_tolerance_test.gd [实测](prototype/FACTORY_JUMP_AUDIT.md#lv01-低顶尖刺与坑道起跳容错实测) | QA02 | 每处高风险跳跃至少验证早、中、晚三个起跳点 | 中 | 2026-12-21T21:02:46Z |
 | LV02 | P1 | 已完成 | Claude | 装配线和回收井镜头 | scripts/repair_lab.gd 中 _follow、tests/factory_camera_test.gd [实测](prototype/FACTORY_JUMP_AUDIT.md#lv02-上下梯与长下落镜头) | QA02 | 上下梯不突跳，下落可见下一落点 | 中 | 2026-12-22T09:56:15Z |
+| LV07 | P1 | 已完成 | Claude | 废料峡谷主线关卡，含 AM01、AE01 的首版素材 | scripts/scrap_canyon.gd、scripts/canyon/、assets/stages/ferric/ [说明](prototype/SCRAP_CANYON.md) | DEV03 | 从标题只按按键打到结算，四档帧率一致，重试复原，来源齐全，素材检查通过 | 大 | 2026-12-24T04:05:22Z |
 | ART01 | P1 | 已完成 | Gemini | 工厂图块和调色板抽查 | scripts/runtime/factory_bank.gd、tests/factory_tileset_test.gd [核对表](prototype/FACTORY_TILESET_AUDIT.md) | DEV03 | 按编号检查 51 屏并列出错色或接缝坐标 | 中 | 2026-12-20T22:52:10Z |
 | ART02 | P1 | 已完成 | Gemini | 角色透明边缘检查 | scripts/factory_guard.gd、scripts/runtime/hellbat_frames.gd、tests/factory_sprite_edge_test.gd [核对表](prototype/FACTORY_SPRITE_EDGE_AUDIT.md) | DEV03 | 明暗背景对照，黑底消失且有效轮廓保留 | 小 | 2026-12-20T23:54:00Z |
 | UX01 | P1 | 已完成 | Claude | 提示适配按键重映射 | scripts/runtime/input_prompts.gd | DEV03 | 键盘和手柄提示符合绑定，240 像素内无遮挡 | 中 | 2026-12-21T21:25:20Z |

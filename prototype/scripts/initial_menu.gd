@@ -9,6 +9,7 @@ const MENU_ART := preload("res://scripts/runtime/rmz_menu_art.gd")
 const SKY := preload("res://assets/foundry/sky.png")
 const UI := preload("res://scripts/ui_style.gd")
 
+const CANYON := "res://scenes/scrap_canyon.tscn"
 const VISIBLE_ROWS := 7
 const LIST_TOP := 35.0
 const ROW_H := 12.0
@@ -67,6 +68,9 @@ func _ready() -> void:
 		MENU_ITEMS.insert(6, "修理工厂 · 突入")
 		MENU_DESCRIPTIONS.insert(6, "穿越十五个区域，挑战地狱蝙蝠")
 		MENU_SCENES.append("res://scenes/repair_lab.tscn")
+	MENU_ITEMS.insert(MENU_SCENES.size(), "废料峡谷 · 主线")
+	MENU_DESCRIPTIONS.insert(MENU_SCENES.size(), "切换磁极穿过九个房间，挑战铁极恒河鳄")
+	MENU_SCENES.append(CANYON)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().paused = false
 	_save_data = get_node("/root/SessionService").read_save()
@@ -432,6 +436,13 @@ func _dossier_for(index: int) -> Dictionary:
 			"title": "退出游戏",
 			"line1": "释放音频资源",
 			"line2": "关闭当前窗口",
+		}
+	if MENU_SCENES[index] == CANYON:
+		return {
+			"code": "04",
+			"title": "废料峡谷",
+			"line1": "九个房间 · 磁极机关",
+			"line2": "首领 · 铁极恒河鳄",
 		}
 	match index:
 		1:

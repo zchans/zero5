@@ -596,3 +596,14 @@
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　按 list 核对队列，ED15、ED17 可以领取。
 - 整合　claude/ed12-events-179806601218729 的 aace386 按用户授权直接压缩合入 main，基线 c57ce9c，未经 Codex 审核。
+
+## 2026-12-24T04:05:22Z | LV07 | Claude | 已完成
+- 开始时间　2026-12-24T03:38:30Z
+- 基线　main 84fae96。
+- 改动　按用户指定做出主线第一关废料峡谷，九个房间，含小头目废铁巨兽和首领铁极恒河鳄。标题菜单末尾新增入口。地图、三种敌人和小头目由三个子代理画，首领素材和招式取自未合并的分支 claude/enemy-pixel-animation-1z3rrb。
+- 与登记任务的关系　这一关提供了 AM01、AE01 的首版素材。两项仍是待领取，没有改动。AS01 由 Codex 进行，公共骨架没有用到，合并后要不要换成公共骨架由 Codex 定。
+- 文件　新增 scenes/scrap_canyon.tscn，scripts/scrap_canyon.gd，scripts/canyon/，assets/stages/ferric/，art/stages/ferric/，tests/scrap_canyon_test.gd，prototype/SCRAP_CANYON.md。共用文件的改动：initial_menu.gd 加入口，cloud_smoke.sh 和 run_foundation_tests.sh 加新测试，build_playtest_pack.gd 把 gdshader 打进包。
+- 验证　新测试从标题只按按键打到结算，途中故意阵亡两次，30、60、120、144 帧下都是 8661 帧通关。云端冒烟、基础测试 60 项、双包检查通过。tools/tests 运行 373 项通过，其中 35 项因没装 Tiled 跳过。冒烟和基础测试之后只改过 sheet.gd 和 scrap_canyon.gd 的资源释放，改后重跑了本关四档、菜单、工厂通关和双包检查。地图和敌人素材通过 AS01 分支上的 check.py，首领和弹体目录的格式不同，没有用它检查。
+- 遗留　没有真人试玩，难度未定。没有在 Windows 和实体显卡上看过。通关奖励、存档和任务评价没有做，音乐借用磁轨熔炉。画面弱点写在 SCRAP_CANYON.md。没有用 Tiled 编辑，因为 ED13 的吊台和开关还没有。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　请 Codex 审核分支 claude/main-level-generation-sonnet-23e0oj，并由人试玩确认画风和难度。

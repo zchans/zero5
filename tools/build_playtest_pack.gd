@@ -61,7 +61,7 @@ func _tree(dir: String) -> void:
 					continue
 				_add(path)
 				_add(metadata.get_value("remap","path"))
-			"tres", "gd", "tscn", "json", "res", "txt":
+			"tres", "gd", "gdshader", "tscn", "json", "res", "txt":
 				if not (name.ends_with(".tres") and FileAccess.file_exists(path.get_basename()+".res")):
 					_add(path)
 
