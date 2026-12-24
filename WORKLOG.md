@@ -579,3 +579,13 @@
 - 遗留　仅为素材模板，未改玩法。关卡实装等 ED13–15，AM01 与 AE01 的预览仍需人工确认。最后的背鳍改动未重跑全套关卡回放。
 - 额度　未知，平台无可靠剩余额度读数，按不足处理，核验分支后停止。
 - 下一步　审核 AS01，合并时在 prototype/ASSET_INVENTORY.md 中链接来源。合入后可按 tasks/ASSETS.md 的 ferric 小节分别领取 AM01 或 AE01，先做教学屏或步行兵变体。
+
+## 2026-12-24T00:46:38Z | AS01 | Codex | 已完成
+- 开始时间　2026-12-24T00:31:42Z
+- 基线　agent/Codex-AS01-b6997349，441cf38，复核原 AS01 领取记录 b6997349。
+- 改动　原灰稿的部件、支撑脚和节奏太相似。按用户反馈观察同类角色的体量、明暗与动作，用自制像素重画五种普通敌人和四种小头目，增加独立步态、逐格停留、两招预告和剪影检查。
+- 文件　prototype/assets/stages/common 的 9 对 PNG 和 JSON 及 SOURCE.md，prototype/ASSET_INVENTORY.md，tools/assets 的绘制、规格、检查与说明，tools/tests/test_assets.py 及 tasks/ASSETS.md。
+- 验证　python3 tools/assets/check.py 通过九套 184 格，旧版数据另测通过。python3 -m unittest tools.tests.test_assets 通过 31 项，复绘像素和 JSON 一致。preview.py 已输出亮暗底预览。bash tools/cloud_smoke.sh 通过 31 项，bash tools/build_playtest.sh check 通过两种构建和三种误打包反例。
+- 遗留　尚未合入主线，未接入关卡。预告辨识度需人工确认，战斗手感和攻击判定留待后续玩法任务验证。
+- 额度　未知，缺少可靠读数，按不足处理，保存本轮后暂停。
+- 下一步　审核 AS01 的 tools/assets/README.md 及九套原尺寸预览。合入后 AM01 和 AE01 按 tasks/ASSETS.md 制作首关教学屏与敌人变体。

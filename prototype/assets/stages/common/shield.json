@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rig": "S",
   "frame": [
     64,
@@ -21,7 +21,10 @@
         0,
         1
       ],
-      "ticks": 18,
+      "ticks": [
+        23,
+        19
+      ],
       "loop": true
     },
     "move": {
@@ -31,7 +34,12 @@
         4,
         5
       ],
-      "ticks": 6,
+      "ticks": [
+        12,
+        10,
+        12,
+        10
+      ],
       "loop": true
     },
     "tell": {
@@ -39,7 +47,10 @@
         6,
         7
       ],
-      "ticks": 12,
+      "ticks": [
+        10,
+        16
+      ],
       "loop": false
     },
     "attack": {
@@ -48,14 +59,20 @@
         9,
         10
       ],
-      "ticks": 5,
+      "ticks": [
+        4,
+        7,
+        12
+      ],
       "loop": false
     },
     "hurt": {
       "frames": [
         11
       ],
-      "ticks": 9,
+      "ticks": [
+        9
+      ],
       "loop": false
     },
     "death": {
@@ -65,7 +82,12 @@
         14,
         15
       ],
-      "ticks": 5,
+      "ticks": [
+        4,
+        5,
+        6,
+        8
+      ],
       "loop": false
     }
   }

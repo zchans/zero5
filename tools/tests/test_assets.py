@@ -147,6 +147,62 @@ class Assets(unittest.TestCase):
         self.replace(file, im)
         self.invalid("预告轮廓")
 
+    def test_one_pixel_tell(self):
+        im = Image.open(self.png)
+        tile = im.crop((6 * 56, 0, 7 * 56, 48))
+        tile.putpixel(
+            (10, 10),
+            (
+                next(c for n, c in im.getcolors() if c[3])
+                if not tile.getpixel((10, 10))[3]
+                else (0, 0, 0, 0)
+            ),
+        )
+        im.paste(tile, (7 * 56, 0))
+        self.replace(self.png, im)
+        self.invalid("预告轮廓")
+
+    def test_tell_matches_idle(self):
+        im = Image.open(self.png)
+        im.paste(im.crop((0, 0, 56, 48)), (6 * 56, 0))
+        self.replace(self.png, im)
+        self.invalid("预告轮廓")
+
+    def test_pose_durations(self):
+        for times in [[4, 12], [0, 20], [10], [True, 22], [13, 19]]:
+            with self.subTest(times=times):
+                data = json.loads(self.meta.read_text())
+                data["anims"]["tell"]["ticks"] = times
+                self.replace(self.meta, data)
+                self.invalid("预告时长")
+
+    def test_legacy_timing(self):
+        data = json.loads(self.meta.read_text())
+        data["version"] = 1
+        for key, track in data["anims"].items():
+            track["ticks"] = 12 if key == "tell" else 6
+        self.replace(self.meta, data)
+        self.call("check.py")
+
+    def test_clipped(self):
+        im = Image.open(self.png)
+        im.putpixel((0, 20), next(c for n, c in im.getcolors() if c[3]))
+        self.replace(self.png, im)
+        self.invalid("触边")
+
+    def test_stride(self):
+        for name in ("walker", "shield", "biped"):
+            data = json.loads((self.root / (name + ".json")).read_text())
+            im = Image.open(self.root / (name + ".png"))
+            w, h = data["frame"]
+            fx, fy = data["foot"]
+            soles = []
+            for i in data["anims"]["move"]["frames"]:
+                l, _, r, _ = im.crop((i * w, fy, (i + 1) * w, fy + 1)).getbbox()
+                soles.append((l + r - 1) / 2 - fx)
+            self.assertGreater(min(soles[::2]), 0)
+            self.assertLess(max(soles[1::2]), 0)
+
     def test_license(self):
         self.source.write_text(self.source.read_text().replace("| 自制 |", "| 未知 |"))
         self.invalid("许可")

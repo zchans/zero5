@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import re
 import sys
-from PIL import Image
+from PIL import Image, ImageChops
 from spec import COMMON, RIGS, ORDINARY, MINI, motions, skeleton
 
 
@@ -66,7 +66,7 @@ def actor(meta, im, name, common):
     require(
         isinstance(data, dict)
         and type(data.get("version")) is int
-        and data["version"] == 1,
+        and data["version"] in (1, 2),
         "未知角色格式",
     )
     rig = data.get("rig")
@@ -109,7 +109,8 @@ def actor(meta, im, name, common):
     if common:
         require(anims.keys() == expected.keys(), "公共骨架动作数量错误")
     seen = []
-    tells = set()
+    tells = []
+    idle = []
     for action, record in anims.items():
         require(isinstance(record, dict), f"{action} 动作格式错误")
         ids = record.get("frames")
@@ -120,41 +121,65 @@ def actor(meta, im, name, common):
             f"{action} 帧数或帧号错误",
         )
         ticks = record.get("ticks")
+        timing_error = "预告时长" if action.startswith("tell") else "时长"
+        if data["version"] == 1:
+            require(type(ticks) is int, f"{action} {timing_error}应为整数")
+            ticks = [ticks] * len(ids)
         require(
-            type(ticks) is int and ticks > 0 and type(record.get("loop")) is bool,
-            f"{action} 时长或循环字段错误",
+            vector(ticks, len(ids)) and min(ticks) > 0,
+            f"{action} {timing_error}应为每格正整数",
         )
+        require(type(record.get("loop")) is bool, f"{action} 循环字段错误")
         if action in expected:
             require(
                 record["loop"] == (action in ("idle", "move")), f"{action} 循环设置错误"
             )
         if action.startswith("tell"):
-            require(18 <= len(ids) * ticks <= 30, f"{action} 预告时长必须为 18–30 帧")
-        silhouettes = []
+            require(18 <= sum(ticks) <= 30, f"{action} 预告时长必须为 18–30 帧")
         for i in ids:
             require(0 <= i < im.width // w, f"{action} 帧号 {i} 越界")
             tile = im.crop((i * w, 0, (i + 1) * w, h))
             alpha = tile.getchannel("A")
             require(alpha.getbbox(), f"{action} 第 {i} 帧为空")
-            if action != "death":
-                row = alpha.getbbox()[3] - 1
-                left, _, right, _ = alpha.crop((0, row, w, row + 1)).getbbox()
+            l, t, r, b = alpha.getbbox()
+            if common and data["version"] == 2:
                 require(
-                    row == fy - lift and abs(left + right - 1 - 2 * fx) <= 1,
+                    l > 0 and t > 0 and r < w and b < h, f"{action} 第 {i} 帧轮廓触边"
+                )
+            if action != "death":
+                row = b - 1
+                left, _, right, _ = alpha.crop((0, row, w, row + 1)).getbbox()
+                offset = abs(left + right - 1 - 2 * fx) / 2
+                if rig in ("F", "wing"):
+                    supported = row < fy
+                elif rig == "J" and action == "attack":
+                    supported = 0 <= fy - row <= 8 and offset <= bw / 2
+                elif action == "idle" or rig in ("T", "vents"):
+                    supported = row == fy and offset <= 1.5
+                else:
+                    supported = row == fy and offset <= bw / 2 + 2
+                require(
+                    supported,
                     f"{action} 第 {i} 帧脚底偏移，实测 x={(left+right-1)/2} y={row}",
                 )
                 require(
                     alpha.crop((x, y, x + bw, y + bh)).getbbox(),
                     f"{action} 第 {i} 帧与身体框分离",
                 )
-            silhouettes.append(alpha.tobytes())
-        if action.startswith("tell"):
-            require(
-                len(set(silhouettes)) > 1 and tuple(silhouettes) not in tells,
-                f"{action} 预告轮廓无变化或与另一招相同",
-            )
-            tells.add(tuple(silhouettes))
+            if action.startswith("tell"):
+                tells.append((action, alpha))
+            elif action == "idle":
+                idle.append(alpha)
         seen.extend(ids)
+    # Compare masks after resolving all tracks, independent of JSON key order.
+    for index, (action, mask) in enumerate(tells):
+        area = mask.histogram()[255]
+        for other in idle + [m for _, m in tells[:index]]:
+            changed = ImageChops.difference(mask, other).histogram()[255]
+            require(
+                changed >= max(8, 0.03 * min(area, other.histogram()[255])),
+                f"{action} 预告轮廓与待机或其他预告过于接近",
+            )
     require(sorted(seen) == list(range(im.width // w)), "帧数不符或帧号重复、遗漏")
     return data
 

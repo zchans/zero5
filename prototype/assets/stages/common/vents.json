@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rig": "vents",
   "frame": [
     96,
@@ -21,7 +21,10 @@
         0,
         1
       ],
-      "ticks": 18,
+      "ticks": [
+        17,
+        13
+      ],
       "loop": true
     },
     "move": {
@@ -31,7 +34,12 @@
         4,
         5
       ],
-      "ticks": 6,
+      "ticks": [
+        6,
+        5,
+        11,
+        7
+      ],
       "loop": true
     },
     "tell1": {
@@ -40,7 +48,11 @@
         7,
         8
       ],
-      "ticks": 8,
+      "ticks": [
+        7,
+        8,
+        9
+      ],
       "loop": false
     },
     "attack1": {
@@ -49,7 +61,11 @@
         10,
         11
       ],
-      "ticks": 5,
+      "ticks": [
+        4,
+        9,
+        8
+      ],
       "loop": false
     },
     "tell2": {
@@ -58,7 +74,11 @@
         13,
         14
       ],
-      "ticks": 8,
+      "ticks": [
+        6,
+        9,
+        14
+      ],
       "loop": false
     },
     "attack2": {
@@ -67,7 +87,11 @@
         16,
         17
       ],
-      "ticks": 5,
+      "ticks": [
+        5,
+        10,
+        7
+      ],
       "loop": false
     },
     "stagger": {
@@ -76,14 +100,20 @@
         19,
         20
       ],
-      "ticks": 10,
+      "ticks": [
+        6,
+        16,
+        8
+      ],
       "loop": false
     },
     "hurt": {
       "frames": [
         21
       ],
-      "ticks": 9,
+      "ticks": [
+        9
+      ],
       "loop": false
     },
     "death": {
@@ -93,7 +123,12 @@
         24,
         25
       ],
-      "ticks": 5,
+      "ticks": [
+        4,
+        5,
+        6,
+        8
+      ],
       "loop": false
     }
   }
