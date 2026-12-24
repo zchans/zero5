@@ -59,7 +59,7 @@ python3 tools/level/play.py levels/demo.tmj --replay build/play/<目录>/record.
 | `defeat` | 击破守卫或首领 | `id` |
 | `group` | 遭遇组有变化 | `id`，`does` 是 `start` 开始、`wave` 来了一波或 `clear` 清空，`wave` 第几波，`in_room`。`kept` 表示以前清空过，这次没有出现 |
 | `arrive` | 守卫或首领出现 | `id`、`in_room` |
-| `event` | 事件发生 | `id`、`does`、`target`、`in_room` |
+| `event` | 事件发生 | `id`，`do` 做了什么，`target`，`count` 这次进来第几次，`in_room`。`idle` 表示没有变化，例如那一组正在打 |
 | `menu`、`restart` | 关闭暂停菜单、按 F5 | 供回放使用 |
 | `clear` | 过关 | `by` 出口或通关的事件，`in_room`，`elapsed`、`retries` |
 | `end` | 最后一行 | `why` 是 `left` 返回编辑器、`closed` 关窗口、`replayed` 回放完毕或 `stopped` 从编辑器结束。没有这一行说明游戏崩溃或被强行结束 |

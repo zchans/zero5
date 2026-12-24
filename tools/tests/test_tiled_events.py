@@ -426,6 +426,51 @@ run("delete_group", () => {
     return out;
 });
 
+// What the exporter refuses can still be on the screen.
+run("copied_room_before_repair", () => {
+    const m = ambush(), out = {};
+    m.currentLayer = room(m, "yard");
+    tiled.trigger("DuplicateLayers");
+    const twins = z.rooms(m).filter(r => r.property("id") === "yard"), t = e.read(m);
+    out.own = twins.map(r => t.of(r).room.id === r.id);
+    out.doubled = t.faults.filter(f => f.why === "double").map(f => f.text);
+    // The recipe works on the room of the object, though the other one has such an event.
+    const group = z.objects(twins[1]).find(o => o.className === "encounter"), exit = z.objects(twins[1]).find(o => o.className === "exit");
+    const opening = z.objects(twins[1]).find(o => o.className === "event");
+    m.removeObjects([opening]);
+    out.added = step(m, () => e.recipes.opens(m, group, exit));
+    out.events = twins.map(r => z.objects(r).filter(o => o.className === "event").length);
+    return out;
+});
+run("group_gone", () => {
+    const m = ambush();
+    m.removeObjects([obj(m, "yard.ambush")]);
+    return e.read(m).faults.map(f => [f.why, f.ids, f.text]);
+});
+run("odd_waves", () => {
+    const m = ambush(), out = [];
+    for (const wave of ["二", -1, 1.5, 0, 100]) {
+        obj(m, "yard.first").setProperty("wave", wave);
+        go(m, C(m, "yard.first"), P(m, "yard", 300, 20));
+        out.push(e.status());
+    }
+    return out;
+});
+run("leftover_target", () => {
+    const m = ambush(), out = {};
+    set(m, "yard.gate-opens", "do", "finish");
+    out.same = still(m, () => e.recipes.ends(m, obj(m, "yard.ambush")));
+    out.status = e.status();
+    return out;
+});
+run("two_open_one_exit", () => {
+    const m = ambush(), out = {};
+    put(m, "yard", "events", "encounter", "second", 300, 48, {}, [32, 96]);
+    e.recipes.opens(m, obj(m, "yard.second"), obj(m, "yard.gate"));
+    out.status = e.status();
+    return out;
+});
+
 // --- 8. the panel of the events, and the lists of the panel of the levels ---------------------
 const board = () => boards["%(panel)s"];
 const turns = () => { for (let i = 0; i < 4; i++) later("", () => {}); };
@@ -882,6 +927,36 @@ class Recipes(Base):
                 self.assertTrue(result, errors)
                 self.assertEqual(result.get("errors", []), [])
                 self.assertEqual([f for f in result["findings"] if f["level"] == "fail"], [])
+
+
+class NotYetExported(Base):
+    """Maps in the middle of the work, that the game never sees."""
+
+    def test_two_rooms_with_one_id(self):
+        record = self.record("copied_room_before_repair")
+        self.assertEqual(record["own"], [True, True])
+        self.assertEqual(len(record["doubled"]), 1)
+        self.assertIn("修复编号和坐标", record["doubled"][0])
+        self.assertTrue(record["added"])
+        self.assertEqual(record["events"], [1, 1])
+
+    def test_enemies_and_events_of_a_group_that_was_deleted(self):
+        found = self.record("group_gone")
+        self.assertEqual(sorted((why, *ids) for why, ids, _text in found),
+                         [("gone", "yard.first"), ("gone", "yard.left"), ("gone", "yard.right"), ("unfit", "yard.gate-opens")])
+        for _why, _ids, text in found:
+            self.assertIn("yard.ambush 不在这个房间里", text)
+
+    def test_waves_that_are_no_numbers(self):
+        self.assertEqual(len(self.record("odd_waves")), 5)
+
+    def test_event_with_a_target_that_it_does_not_need(self):
+        record = self.record("leftover_target")
+        self.assertTrue(record["same"], record)
+        self.assertIn("已经有了", record["status"])
+
+    def test_two_events_for_one_exit(self):
+        self.assertIn("先发生的就会打开它", self.record("two_open_one_exit")["status"])
 
 
 class Author(Base):

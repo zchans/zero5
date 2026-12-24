@@ -161,6 +161,9 @@ class Validation(unittest.TestCase):
         data = ambush()
         find(data, "yard.ambush")["width"] = 15
         self.one(data, "wrong-size", object="yard.ambush", property="width")
+        data = ambush()
+        find(data, "yard.ambush")["height"] = 7
+        self.one(data, "wrong-size", object="yard.ambush", property="height")
 
     def test_wrong_layer(self):
         for full, layer in (("yard.ambush", "objects"), ("yard.gate-opens", "links")):
@@ -471,6 +474,9 @@ class Crowds(Checked):
         self.assertEqual(self.rooms("crowd"), {"three", "arrive", "both"}, self.findings("crowds", "crowd"))
         counts = {f["room"]: (f["count"], len(f["objects"])) for f in self.findings("crowds", "crowd")}
         self.assertEqual(counts, {"three": (3, 3), "arrive": (3, 3), "both": (4, 4)})
+        # Three of one wave are seen together, two groups only may be.
+        levels = {f["room"]: (f["level"], "tick" in f) for f in self.findings("crowds", "crowd")}
+        self.assertEqual(levels, {"three": ("fail", True), "arrive": ("fail", True), "both": ("risk", False)})
 
     def test_close_only_in_the_same_wave(self):
         self.assertEqual(self.rooms("close"), {"together"}, self.findings("crowds", "close"))

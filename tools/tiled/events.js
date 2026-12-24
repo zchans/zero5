@@ -38,11 +38,13 @@ zero5.push(function (z5) {
     // --- the table ------------------------------------------------------------------
 
     // What happens in each room, as the game reads it. Returns { rooms: { id: { room, groups,
-    // events, bosses } }, faults: [{ why, text, ids, room }], openers(exit id), finishers(room id) }.
+    // events, enemies, exits } }, of(room), faults: [{ why, text, ids, room }], openers(exit id),
+    // finishers(room id) }. Two rooms can have one id until it is repaired: `rooms` has the first.
     function read(map) {
         const table = {
-            rooms: {}, faults: [],
-            openers: exit => [].concat(...Object.values(table.rooms).map(here => here.events))
+            rooms: {}, all: [], faults: [],
+            of: room => table.all.find(here => here.room.id === room.id),
+            openers: exit => [].concat(...table.all.map(here => here.events))
                 .filter(event => event.can && event.do === "open" && event.target === exit),
             finishers: room => table.rooms[room] ? table.rooms[room].events.filter(event => event.can && event.do === "finish") : []
         };
@@ -55,7 +57,8 @@ zero5.push(function (z5) {
                 group.members = here.enemies.filter(enemy => enemy.group === group.id);
                 group.numbers = group.members.map(enemy => enemy.wave).filter((wave, i, all) => all.indexOf(wave) === i).sort((a, b) => a - b);
             }
-            table.rooms[here.id] = here;
+            table.rooms[here.id] = table.rooms[here.id] || here;
+            table.all.push(here);
             look(here, (why, text, item) => table.faults.push({ why, text: placed(item.object) + " " + text, ids: [item.id], room: here.id }), table);
         }
         return table;
@@ -64,13 +67,18 @@ zero5.push(function (z5) {
     // What does not fit together, the same as `faults` in level_events.gd.
     function look(here, fault, table) {
         const things = here.groups.concat(here.enemies, here.exits);
+        // These two cannot be exported, so the game never sees them.
+        if (table.rooms[here.id] !== here) table.faults.push({ why: "double", ids: [], room: here.id, text: "有两个房间的编号都是 " + here.id + "，先在关卡面板（F8）点「修复编号和坐标」" });
+        for (const enemy of here.enemies)
+            if (enemy.group && !here.groups.some(group => group.id === enemy.group)) fault("gone", "归的遭遇组 " + enemy.group + " 不在这个房间里，重新选一个", enemy);
         const get = id => things.find(thing => thing.id === id);
         const isA = (id, kind) => !!get(id) && get(id).object.className === kind;
         for (const event of here.events) {
             const wrong = [];
             const check = (id, kind, part) => {
                 if (!id) wrong.push("没有选" + part + "的" + LABELS[kind]);
-                else if (!isA(id, kind)) wrong.push(part + "要的是" + LABELS[kind] + "，" + (get(id) ? named(get(id).object) : id) + " 不是");
+                else if (!get(id)) wrong.push(part + "里的 " + id + " 不在这个房间里");
+                else if (!isA(id, kind)) wrong.push(part + "要的是" + LABELS[kind] + "，" + named(get(id).object) + " 不是");
             };
             check(event.source, WHEN[event.when], "条件");
             if (DO[event.do]) check(event.target, DO[event.do], "动作");
@@ -193,7 +201,7 @@ zero5.push(function (z5) {
         const key = JSON.stringify([part, room.id, chosen, seen, drag && [drag.x, drag.y, drag.moved, drag.to && drag.to.id, drag.at], placing && mouse]);
         if (key === shown) return;
         shown = key;
-        const here = read(map).rooms[room.property("id")];
+        const here = read(map).of(room);
         const picture = z5.picture(part[0][0], part[1][0], part[0][1], part[1][1]);
         const strong = color => (0xff000000 + color) >>> 0, light = (color, alpha) => (alpha * 0x1000000 + color) >>> 0;
         picture.frames(0, 0, all[0], all[1], light(0xffffff, 176), 1);
@@ -225,6 +233,7 @@ zero5.push(function (z5) {
             show(enemy.object, color, 2, 90);
             if (!colors[enemy.group]) continue;
             // Beside the body: the name that Tiled writes is above it.
+            if (!/^\d+$/.test(enemy.wave)) continue;  // added by hand
             const wide = 8 * String(enemy.wave).length + 2;
             picture.fill(x - wide - 3, y + 10, wide, 14, 0xc0000000);
             picture.digits(String(enemy.wave), x - wide - 1, y + 12, 2, strong(color));
@@ -296,9 +305,9 @@ zero5.push(function (z5) {
     function add(map, title, events, changes = []) {
         const source = events[0].source, room = z5.roomOf(source.layer);
         const values = event => ({ when: event.when, source: z5.fullId(event.source), hp: event.hp === undefined ? 50 : event.hp, do: event.do, target: event.target ? z5.fullId(event.target) : "" });
-        const same = event => read(map).rooms[room.property("id")].events.find(other => {
+        const same = event => read(map).of(room).events.find(other => {
             const own = values(event);
-            return Object.keys(own).every(key => own[key] === other[key] || key === "hp" && event.when !== "hp");
+            return Object.keys(own).every(key => own[key] === other[key] || key === "hp" && event.when !== "hp" || key === "target" && !DO[event.do]);
         });
         const missing = events.filter(event => !same(event));
         changes = changes.filter(([object, key, value]) => z5.value(object, key) !== value);
@@ -320,8 +329,10 @@ zero5.push(function (z5) {
             }
         });
         z5.author.select(map, room, made.length ? made.slice(0, 1) : [source]);
-        const table = read(map).rooms[room.property("id")];
-        return say(made.length ? "已加上：" + made.map(object => sentence(map, table.events.find(event => event.object.id === object.id))).join("；") : title + "：已改好") || true;
+        const table = read(map), told = made.map(object => sentence(map, table.of(room).events.find(event => event.object.id === object.id)));
+        // Each of them opens it. Who wants all of them to be beaten has to put them in a row.
+        const several = events.some(event => event.do === "open" && table.openers(z5.fullId(event.target)).length > 1);
+        return say((made.length ? "已加上：" + told.join("；") : title + "：已改好") + (several ? "。这个出口有几条开门的事件，先发生的就会打开它" : "")) || true;
     }
 
     // What the buttons do. `other` is the exit or group that is chosen beside them.
@@ -372,7 +383,7 @@ zero5.push(function (z5) {
 
     // The area with these edges at the mouse, in steps like those of the panel of the levels.
     function resized(room, object, edges, x, y, fine) {
-        const step = fine ? 1 : z5.author.settings.step, least = z5.kind(object).min_width, low = 8, all = size(room);
+        const step = fine ? 1 : z5.author.settings.step, least = z5.kind(object).min_width, low = z5.kind(object).min_height, all = size(room);
         const to = [x, y].map((value, i) => clamp(Math.round(value / step) * step, 0, all[i]));
         const sides = [object.x, object.y, object.x + object.width, object.y + object.height];
         if (edges[0]) sides[0] = Math.min(to[0], sides[2] - least);
@@ -554,7 +565,7 @@ zero5.push(function (z5) {
             if (chosenRoom !== room.id) page = 0;
             chosenRoom = room.id;
             seen = content(map);
-            const table = read(map), here = table.rooms[room.property("id")];
+            const table = read(map), here = table.of(room);
             for (const text of z5.stray(map)) label(text);
             selection(ui, map, here);
             faults(ui, map, table.faults);

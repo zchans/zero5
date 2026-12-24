@@ -33,7 +33,7 @@ python3 -B -m unittest discover -s tools/tests -p 'test_level_*.py'
 | `label` | 显示给人看的名称 |
 | `layer`、`shape`、`anchor` | 放在哪类图层、点还是矩形、坐标指哪里 |
 | `edit` | 谁能改。`any` 人和 AI，`human` 只有人，`fixed` 创建后不改。写在类型上管新增、移动和删除，写在属性上只管这个值 |
-| `height`、`min_width` | 矩形的固定高度和最小宽度。不写 `height` 的矩形是区域，宽高都能改 |
+| `height`、`min_width`、`min_height` | 矩形的固定高度、最小宽度和最小高度。不写 `height` 的矩形是区域，宽高都能改 |
 | `type`、`unit`、`min`、`max`、`step`、`values` | 属性的类型、单位和范围。`values` 写 `templates` 时，取该类型的全部模板 |
 | `labels` | `values` 里每个值显示给人看的名称 |
 | `format` | `id` 表示值要符合编号规则 |

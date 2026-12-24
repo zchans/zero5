@@ -337,8 +337,9 @@ class _Reader:
                 if width < least:
                     self.error("wrong-size", "%s的宽至少 %d px，现在是 %s。" % (spec["label"], least, width), pointer,
                                **where, property="width", value=width)
-                if height != spec.get("height", height) or height <= 0:
-                    fixed = "固定为 %d px" % spec["height"] if "height" in spec else "要大于 0"
+                low = max(spec.get("min_height", 1), 1)
+                if height != spec.get("height", height) or height < low:
+                    fixed = "固定为 %d px" % spec["height"] if "height" in spec else "至少 %d px" % low
                     self.error("wrong-size", "%s的高%s，现在是 %s。" % (spec["label"], fixed, height), pointer,
                                **where, property="height", value=height)
             # A point needs a pixel of the room to its right and below it.

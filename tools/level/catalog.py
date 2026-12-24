@@ -31,7 +31,7 @@ TABLES = {
     "terrain": ({"label": str, "edit": str, "runtime": str}, {"cell": str, "tileset": str}),
     "templates": ({"label": str, "kind": str, "runtime": str}, {"assets": str}),
     "kinds": ({"label": str, "layer": str, "shape": str, "anchor": str, "edit": str, "preview": dict,
-               "runtime": dict, "properties": dict}, {"height": int, "min_width": int}),
+               "runtime": dict, "properties": dict}, {"height": int, "min_width": int, "min_height": int}),
 }
 PROPERTY = ({"label": str, "type": str, "edit": str},
             {"format": str, "unit": str, "min": NUMBER, "max": NUMBER, "step": int, "values": (list, str), "labels": dict,

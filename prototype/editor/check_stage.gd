@@ -228,27 +228,37 @@ func _guards(here: Zone, index: int) -> void:
 			"played": _defeats(ids[i])})
 	_close(ids, patrols, here.id)
 	var width := _guard_body(guards[0]).size.x
-	for item: Dictionary in later:
-		there[item.id].free()
-		there[item.id] = null
-	var crowd := Checks.Crowd.new(Rect2i(Vector2i.ZERO, map.size))
+	# Those who are sure to be there together are watched as one set.
+	var sets := [ids.filter(func(id: String) -> bool: return not later.any(func(item: Dictionary) -> bool: return item.id == id))]
+	for group: Dictionary in events.rooms[here.id].groups:
+		if not group.begins: continue
+		for wave: Array in group.waves: sets.append(wave.slice(0, group.limit).map(func(enemy: Dictionary) -> String: return enemy.id))
+	var crowds := sets.map(func(_who: Array) -> Checks.Crowd: return Checks.Crowd.new(Rect2i(Vector2i.ZERO, map.size)))
+	var crowd := Checks.Crowd.new(Rect2i(Vector2i.ZERO, map.size))  # all of them, for where they get to
 	for tick in WATCH:
-		if not ids.all(func(id: String) -> bool: return there[id] == null or is_instance_valid(there[id])): break
+		if not guards.all(func(guard: Variant) -> bool: return is_instance_valid(guard)): break
 		var boxes: Array[Rect2] = []
-		for id: String in ids: boxes.append(_guard_body(there[id]) if there[id] else Rect2())
+		for guard in guards: boxes.append(_guard_body(guard))
 		crowd.watch(boxes)
+		for i in sets.size():
+			var some: Array[Rect2] = []
+			for k in ids.size(): some.append(boxes[k] if ids[k] in sets[i] else Rect2())
+			crowds[i].watch(some)
 		await get_tree().physics_frame
+	for item: Dictionary in later: if is_instance_valid(there[item.id]): there[item.id].free()
+	var full: Array[Dictionary] = []
+	for one: Checks.Crowd in crowds: for screen in one.full: Checks.Crowd._keep(full, screen)
 	var potential := crowd.potential(patrols)
 	var most := func(screen: Dictionary) -> int: return events.most(here.id, screen.who.map(func(i: int) -> String: return ids[i]))
 	var screens := Checks.Crowd.screens(crowd.bounds, potential.boxes)
 	if screens: potential.count = maxi(screens.map(most).max(), mini(potential.count, Rules.MAX_VISIBLE))
-	summary.merge({"most": crowd.most.count, "potential": potential.count, "ticks": crowd.ticks})
+	summary.merge({"most": crowds.map(func(one: Checks.Crowd) -> int: return one.most.count).max(), "potential": potential.count, "ticks": crowd.ticks})
 	# What was seen says more than what is possible with the same guards.
 	var possible := screens.filter(func(screen: Dictionary) -> bool:
-		return most.call(screen) > Rules.MAX_VISIBLE and not crowd.full.any(func(other: Dictionary) -> bool:
+		return most.call(screen) > Rules.MAX_VISIBLE and not full.any(func(other: Dictionary) -> bool:
 			var common: int = screen.who.filter(func(i: int) -> bool: return i in other.who).size()
 			return common == mini(screen.who.size(), other.who.size())))
-	for screen: Dictionary in crowd.full + possible:
+	for screen: Dictionary in full + possible:
 		var who: Array = screen.who.map(func(i: int) -> String: return ids[i])
 		var boxes: Array = screen.get("boxes", potential.boxes)
 		var played := _crowds(here.id, who, patrols[0].size.y, width)

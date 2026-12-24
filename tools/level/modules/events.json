@@ -33,6 +33,7 @@
       "shape": "rectangle",
       "anchor": "top-left",
       "min_width": 16,
+      "min_height": 8,
       "edit": "human",
       "preview": {"color": "#b78bff", "box": [48, 96]},
       "runtime": {"source": "prototype/scripts/runtime/level_events.gd", "offset": [0, 0]},

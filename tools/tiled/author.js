@@ -80,7 +80,7 @@ zero5.push(function (z5) {
     function newSize(kind) {
         if (kind.shape === "point") return [0, 0];
         const [width, height] = kind.preview.box || NEW_SIZE;
-        return [Math.max(kind.min_width || 0, width), kind.height || height];
+        return [Math.max(kind.min_width || 0, width), kind.height || Math.max(kind.min_height || 0, height)];
     }
 
     // Where an object of this kind goes for a wanted place. `fine` is per pixel, off the ground.
@@ -884,7 +884,7 @@ zero5.push(function (z5) {
             field("横坐标", "x", 0);
             field(kind.anchor === "feet" ? "脚底高度" : isArea(kind) ? "上边高度" : kind.shape === "point" ? "纵坐标" : "台面高度", "y", 0);
             if (kind.shape !== "point") field("宽", "width", kind.min_width || 1);
-            if (isArea(kind)) field("高", "height", 1);
+            if (isArea(kind)) field("高", "height", kind.min_height || 1);
             let lists = 0;  // two in a row, else their texts are cut
             for (const key in kind.properties) {
                 const spec = kind.properties[key];
