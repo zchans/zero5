@@ -305,7 +305,7 @@
                          "visible":true,
                          "width":0,
                          "x":208,
-                         "y":24
+                         "y":16
                         }],
                  "opacity":1,
                  "type":"objectgroup",
@@ -512,7 +512,7 @@
                          "type":"event",
                          "visible":true,
                          "width":0,
-                         "x":136,
+                         "x":232,
                          "y":24
                         }, 
                         {

@@ -141,7 +141,7 @@ def summary(lines):
 def story(lines, names):
     """What happened with encounters, for the panel of the editor: each with its object."""
     return [{"tick": row["tick"], "object": row["object"], "text": "第 %d 帧，%s" % (row["tick"], row["text"])}
-            for row in happened(lines, names) if row["type"] in ("group", "arrive", "event")]
+            for row in happened(lines, names) if row["type"] in ("group", "arrive", "defeat", "event")]
 
 
 GROUP = {"start": "%s 开始", "wave": "%s 第 %d 波", "clear": "%s 清空"}

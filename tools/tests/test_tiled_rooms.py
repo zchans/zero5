@@ -610,7 +610,7 @@ class Deleting(Base):
     def test_asks_and_names_the_exit(self):
         same, there, asked, text = self.record("delete")["kept"]
         self.assertEqual((same, there, asked), (True, True, 1))
-        self.assertIn("vault.west", text)
+        self.assertIn("西门 用在", text)
         self.assertIn("hub.east", text)
 
     def test_broken_until_connected_anew(self):

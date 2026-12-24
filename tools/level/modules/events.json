@@ -58,7 +58,7 @@
         "when": {"label": "当", "type": "string", "values": ["clear", "start", "hp"],
           "labels": {"clear": "遭遇组清空", "start": "遭遇组开始", "hp": "首领生命降到"}, "default": "clear", "edit": "human"},
         "source": {"label": "哪一个", "type": "string", "ref": ["encounter", "boss"], "scope": "room", "default": "", "edit": "human"},
-        "hp": {"label": "生命百分比", "type": "int", "unit": "percent", "min": 0, "max": 99, "default": 50, "edit": "human"},
+        "hp": {"label": "首领生命", "type": "int", "unit": "percent", "min": 0, "max": 99, "default": 50, "edit": "human"},
         "do": {"label": "就", "type": "string", "values": ["open", "shut", "start", "phase", "finish"],
           "labels": {"open": "打开出口", "shut": "关闭出口", "start": "开始遭遇组", "phase": "首领进第二阶段", "finish": "通关"}, "default": "open", "edit": "human"},
         "target": {"label": "对象", "type": "string", "ref": ["exit", "encounter", "boss"], "scope": "room", "default": "", "edit": "human"},

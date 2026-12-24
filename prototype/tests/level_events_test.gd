@@ -360,6 +360,7 @@ func _nest(whole: bool, label: String) -> void:
 	await _wait(func(): return stage.door_phase == Door2D.NONE and stage.player.is_on_floor(), label + ": no control")
 	_check(_here() == "nest" and stage.run.tick <= 1 and stage.run.boss_up() == null and _arrivals().is_empty(),
 			"%s: nest %s %d %s" % [label, _here(), stage.run.tick, _arrivals()])
+	_check(stage._tips() == ["打倒首领就通关"], "%s: hint %s" % [label, stage._tips()])
 	await _hold("move_right", func(): return not _when("nest.fight", "start").is_empty(), label + ": the nest")
 	var start: int = stage.run.tick
 	await _wait(func(): return stage.boss != null, label + ": no boss")

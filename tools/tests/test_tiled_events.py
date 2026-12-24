@@ -463,6 +463,18 @@ run("leftover_target", () => {
     out.status = e.status();
     return out;
 });
+run("middle_button", () => {
+    const m = ambush(), from = C(m, "yard.first"), out = {};
+    e.hover(m, from[0], from[1]); e.press(m, 1, from[0], from[1]);
+    e.hover(m, from[0] - 60, from[1]); e.press(m, 4, from[0] - 60, from[1]);
+    const to = C(m, "yard.gate");
+    e.release(m);
+    out.after = e.status();
+    set(m, "yard.first", "group", "");
+    half(m, from, C(m, "yard.ambush")); e.press(m, 4, to[0], to[1]); e.release(m);
+    out.joined = value(m, "yard.first", "group");
+    return out;
+});
 run("two_open_one_exit", () => {
     const m = ambush(), out = {};
     put(m, "yard", "events", "encounter", "second", 300, 48, {}, [32, 96]);
@@ -552,7 +564,7 @@ const chosen = (name, wanted) => {
     later("", () => { select(lm, wanted); a.show(lm); });
     turns();
     later(name, () => ({ items: Object.assign({}, levels().items),
-        suffix: levels().w["生命百分比"] ? levels().w["生命百分比"].suffix : null }));
+        suffix: levels().w["首领生命"] ? levels().w["首领生命"].suffix : null }));
 };
 later("", () => { lm = extended(); });
 chosen("lists_guard", "yard.first");
@@ -955,6 +967,9 @@ class NotYetExported(Base):
         self.assertTrue(record["same"], record)
         self.assertIn("已经有了", record["status"])
 
+    def test_middle_button_only_moves_the_view(self):
+        self.assertEqual(self.record("middle_button")["joined"], "yard.ambush")
+
     def test_two_events_for_one_exit(self):
         self.assertIn("先发生的就会打开它", self.record("two_open_one_exit")["status"])
 
@@ -1035,13 +1050,13 @@ class Panel(Base):
                  "panel_encounter": ("选中 遭遇组", ["何时开始", "重来时", "同时在场上限", "波次间隔", "清空开门", "开始时关门",
                                                    "清空后再来一组", "清空就通关"]),
                  "panel_event": ("选中 事件", ["当", "哪一个", "就", "对象", "延迟", "最多几次", "删除这条"]),
-                 "panel_hp_event": ("选中 事件", ["当", "哪一个", "生命百分比", "就", "对象", "延迟", "最多几次"]),
+                 "panel_hp_event": ("选中 事件", ["当", "哪一个", "首领生命", "就", "对象", "延迟", "最多几次"]),
                  "panel_exit": ("选中 出口", []),
                  "panel_mixed": ("选中 2 个对象", ["只能一起改敌人的组和波次"])}
         for name, (title, widgets) in usual.items():
             with self.subTest(name):
                 record = self.record(name)
-                self.assertTrue(record["parts"][0].startswith(title), record["parts"])
+                self.assertTrue(record["parts"][1].startswith(title), record["parts"])  # after the list, which stays in its place
                 for widget in widgets:
                     self.assertIn(widget, record["widgets"])
                 self.assertIn("画关系", " ".join(record["widgets"]))

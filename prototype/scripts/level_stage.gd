@@ -130,6 +130,11 @@ func _tips() -> Array[String]:
 		if out.way and (out.near_exit or passages.size() == 1) and Builder.Passages.lacks_ladder(out.way, route.zone(zone)): return ["出口缺少梯子"]
 	var fight := run.fight() if run and not passages.any(func(out: Passage) -> bool: return out.near_exit) else {}
 	if fight.get("of", 0) > 1: return ["敌人 第 %d 波，共 %d 波" % [fight.wave, fight.of], "第 %d/%d 波" % [fight.wave, fight.of]]
+	# A room that is left by an event and has no exit.
+	if passages.all(func(out: Passage) -> bool: return out.way.is_empty()):
+		for event: Dictionary in loaded.events.finishers(route.zone(zone).id):
+			if event.when == "clear": return ["击破这批敌人就通关", "击破敌人通关"]
+			if event.when == "hp": return ["打倒首领就通关" if event.hp == 0 else "首领受伤后通关"]
 	return super()
 
 func _draw_hud() -> void:

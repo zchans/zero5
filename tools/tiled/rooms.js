@@ -355,6 +355,7 @@ zero5.push(function (z5) {
     }
 
     function press(map, button, x, y) {
+        if (button === 4) return;  // moves the view
         if (button !== 1) {
             if (!drag) return z5.author.setMode("");
             drag = null;

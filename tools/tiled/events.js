@@ -136,7 +136,7 @@ zero5.push(function (z5) {
 
     // What table and picture are made of, to notice when it changes.
     const content = map => JSON.stringify([map.fileName, z5.rooms(map).map(room =>
-        [room.id, room.name, room.property("id"), room.offset.x, room.offset.y, size(room), z5.locked(room),
+        [room.id, room.name, room.property("id"), room.offset.x, room.offset.y, size(room), room.layers.map(layer => z5.locked(layer)),
             z5.objects(room).filter(object => KINDS.includes(object.className))
                 .map(object => [object.id, object.name, object.className, object.x, object.y, object.width, object.height, object.properties()])])]);
 
@@ -227,16 +227,16 @@ zero5.push(function (z5) {
             }
         }
         for (const enemy of here.enemies) {
-            const color = colors[enemy.group] || 0xd0d0d0, [x, y] = outline(enemy.object);
+            const color = colors[enemy.group] || 0xd0d0d0, [x, y, , tall] = outline(enemy.object);
             if (enemy.object.className === "boss")
-                for (const [left, top, w, h] of flight(enemy.object, all[0])) picture.fill(left, top, w, h, light(color, chosen.includes(enemy.object.id) ? 45 : 25));
+                for (const [left, top, w, h] of flight(enemy.object, all[0])) picture.fill(left, top, w, h, light(color, chosen.includes(enemy.object.id) ? 80 : 45));
             show(enemy.object, color, 2, 90);
             if (!colors[enemy.group]) continue;
-            // Beside the body: the name that Tiled writes is above it.
+            // Beside the feet: the name that Tiled writes covers the head.
             if (!/^\d+$/.test(enemy.wave)) continue;  // added by hand
             const wide = 8 * String(enemy.wave).length + 2;
-            picture.fill(x - wide - 3, y + 10, wide, 14, 0xc0000000);
-            picture.digits(String(enemy.wave), x - wide - 1, y + 12, 2, strong(color));
+            picture.fill(x - wide - 3, y + tall - 15, wide, 14, 0xc0000000);
+            picture.digits(String(enemy.wave), x - wide - 1, y + tall - 13, 2, strong(color));
         }
         for (const event of here.events) {
             const from = event.source && z5.find(map, event.source), to = DO[event.do] && event.target && z5.find(map, event.target);
@@ -288,15 +288,17 @@ zero5.push(function (z5) {
         return say(names + (group ? " 归 " + named(group) : " 不归任何组，进房间时就在")) || true;
     }
 
-    // A place for the marker of an event: above what it is about, beside the markers there.
+    // A place for the marker of an event: above what it is about, and so far from the other
+    // markers that the names above them can be read, if there is room for that.
     function spot(room, source) {
-        const [x, y, w] = outline(source), taken = z5.objects(room).filter(object => object.className === "event");
-        const top = clamp(Math.round((y - 24) / 8) * 8, 16, size(room)[1] - 16);
-        for (let i = 0; i < 64; i++) {
-            const at = [clamp(Math.round((x + w / 2) / 8) * 8 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 24, 8, size(room)[0] - 8), top];
-            if (!taken.some(other => Math.hypot(other.x - at[0], other.y - at[1]) < 20)) return at;
-        }
-        return [clamp(x, 8, size(room)[0] - 8), top];
+        const [x, y, w] = outline(source), taken = z5.objects(room).filter(object => object.className === "event"), most = size(room)[0] - 8;
+        const top = clamp(Math.round((y - 32) / 8) * 8, 16, size(room)[1] - 16), start = clamp(Math.round((x + w / 2) / 8) * 8, 8, most);
+        for (const gap of [72, 48, 24])
+            for (let i = 0; i * gap <= 2 * most; i++) {
+                const at = start + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * gap;
+                if (at >= 8 && at <= most && !taken.some(other => Math.abs(other.x - at) < gap && Math.abs(other.y - top) < 32)) return [at, top];
+            }
+        return [start, top];
     }
 
     // The events of a recipe that are not there yet, with other `changes` as [object, key,
@@ -340,7 +342,7 @@ zero5.push(function (z5) {
     const recipes = {
         opens: (map, object, exit) => add(map, "打完" + named(object) + "才开门",
             [Object.assign({ name: object.className === "boss" ? "打倒开门" : "清空开门", do: "open", target: exit }, beaten(object))], [[exit, "gate", "shut"]]),
-        shuts: (map, group, exit) => add(map, named(group) + "开打就关门", [{ name: "开打关门", when: "start", source: group, do: "shut", target: exit },
+        shuts: (map, group, exit) => add(map, named(group) + "开始时关门", [{ name: "开始时关门", when: "start", source: group, do: "shut", target: exit },
             { name: "清空开门", when: "clear", source: group, do: "open", target: exit }]),
         next: (map, object, group) => add(map, "打完" + named(object) + "再来一组", [Object.assign({ name: "再来一组", do: "start", target: group }, beaten(object))], [[group, "trigger", "event"]]),
         rage: (map, boss) => add(map, named(boss) + "半血换阶段", [{ name: "半血换阶段", when: "hp", source: boss, hp: 50, do: "phase", target: boss }]),
@@ -431,6 +433,7 @@ zero5.push(function (z5) {
     }
 
     function press(map, button, x, y, fine) {
+        if (button === 4) return;  // moves the view
         if (button !== 1) {
             if (!drag && !placing) return z5.author.setMode("");
             drag = null;
@@ -475,7 +478,7 @@ zero5.push(function (z5) {
                 area.size = Qt.size(w, h);
             });
             say(named(area) + "　" + w + " × " + h);
-        } else if (done && done.moved) say("没有改动");
+        } else if (done && done.moved) say("没有改动。只能拖到同一个房间的框、首领或出口上");
         draw(map);
         refresh();
     }
@@ -567,9 +570,10 @@ zero5.push(function (z5) {
             seen = content(map);
             const table = read(map), here = table.of(room);
             for (const text of z5.stray(map)) label(text);
+            // The list comes first, so that its rows stay where they are when one is chosen.
+            list(ui, map, here);
             selection(ui, map, here);
             faults(ui, map, table.faults);
-            list(ui, map, here);
         } else label(map ? "这张地图里还没有房间" : "没有打开地图");
         // At the end, so that nothing moves away under the mouse.
         dialog.addSeparator();
@@ -640,7 +644,7 @@ zero5.push(function (z5) {
             const options = [["", empty]].concat(fits.map(thing => [thing.id, named(thing.object)]));
             const mixed = objects.some(object => z5.value(object, key) !== value);
             if (mixed) options.unshift([null, "（不一样）"]);
-            else if (!options.some(option => option[0] === value)) options.push([value, called(map, value) + "（选错了）"]);
+            else if (!options.some(option => option[0] === value)) options.push([value, called(map, value) + (z5.find(map, value) ? "（选错了）" : "（不存在）")]);
             ui.choice(z5.kind(objects[0]).properties[key].label, options, mixed ? null : value, next => { if (next !== null) change(map, objects, key, next); draw(map); renew(); }, !locked);
         };
         if (enemies.length) {

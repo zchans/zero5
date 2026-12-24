@@ -273,13 +273,13 @@ var zero5 = zero5 || [];
     z5.unit = spec => ({ px: " px", tick: " 帧", percent: " %" })[spec.unit] || "";
     // Places in the map that name this object, for people to read.
     z5.references = function (map, id) {
-        const found = map.property("start") === id ? ["关卡起点"] : [];
+        const found = map.property("start") === id ? [{ object: null, text: "关卡起点" }] : [];
         for (const room of z5.rooms(map))
             for (const object of z5.objects(room)) {
                 const kind = z5.kind(object);
                 for (const key in kind ? kind.properties : {})
                     if (kind.properties[key].ref && z5.value(object, key) === id)
-                        found.push(z5.fullId(object) + " 的" + kind.properties[key].label);
+                        found.push({ object, text: (object.name ? object.name + "（" + z5.fullId(object) + "）" : z5.fullId(object)) + "的“" + kind.properties[key].label + "”" });
             }
         return found;
     };

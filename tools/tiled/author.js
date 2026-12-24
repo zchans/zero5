@@ -14,7 +14,7 @@ zero5.push(function (z5) {
     const SURFACES = ["solid"];  // terrain to stand on; pads and the top of ladders are the other surfaces
     const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
     const KEYS = { left: 16777234, up: 16777235, right: 16777236, down: 16777237, escape: 16777216 };
-    const SHIFT = 33554432, CTRL = 67108864;
+    const SHIFT = 33554432, CTRL = 67108864, MIDDLE = 4;
 
     const settings = { step: STEPS[0][0], ground: true };
     let mode = "";            // the kind to place next, or empty to select and move
@@ -245,9 +245,9 @@ zero5.push(function (z5) {
         if (!objects.length) return false;
         const gone = objects.map(z5.fullId);
         const named = [];
-        for (const id of gone)
-            for (const place of z5.references(map, id))
-                if (!gone.some(other => place.startsWith(other + " "))) named.push(id + " 用在 " + place);
+        for (const object of objects)
+            for (const place of z5.references(map, z5.fullId(object)))
+                if (!place.object || !gone.includes(z5.fullId(place.object))) named.push(name(object) + " 用在 " + place.text);
         if (named.length && !z5.ask(named.join("\n") + "\n\n删除后要重新指定，否则不能导出。仍要删除吗？")) return false;
         map.macro("删除 " + objects.length + " 个对象", () => map.removeObjects(objects));
         say("已删除 " + gone.join("、"));
@@ -567,6 +567,7 @@ zero5.push(function (z5) {
 
     function press(map, button, x, y, modifiers) {
         const room = roomAt(map, x, y);
+        if (button === MIDDLE) return;  // moves the view
         if (button !== 1) return setMode("");
         if (!room) {
             if (mode) return say("点在房间里面");
@@ -883,6 +884,7 @@ zero5.push(function (z5) {
             };
             field("横坐标", "x", 0);
             field(kind.anchor === "feet" ? "脚底高度" : isArea(kind) ? "上边高度" : kind.shape === "point" ? "纵坐标" : "台面高度", "y", 0);
+            if (isArea(kind)) panel.addNewRow();
             if (kind.shape !== "point") field("宽", "width", kind.min_width || 1);
             if (isArea(kind)) field("高", "height", kind.min_height || 1);
             let lists = 0;  // two in a row, else their texts are cut
