@@ -49,7 +49,7 @@ func _check(ok: bool, what: String) -> void:
 # --- names --------------------------------------------------------------------
 
 func _labels() -> void:
-	_check(InputPrompts.label([&"move_up"]) == "W" and InputPrompts.label([&"pause"]) == "Esc", "default key names")
+	_check(InputPrompts.label([&"move_up"]) == "↑" and InputPrompts.label([&"pause"]) == "Esc", "default key names")
 	_check(InputPrompts.key_name(KEY_BRACKETLEFT) == "[" and InputPrompts.key_name(KEY_KP_5) == "Num5", "punctuation and keypad names")
 	_check(InputPrompts.key_name(KEY_VOLUMEDOWN).length() <= InputPrompts.MAX_NAME, "long key names are cut")
 	settings.rebind_keyboard(&"move_up", KEY_T)
@@ -86,7 +86,7 @@ func _devices() -> void:
 func _menus() -> void:
 	await _open(TITLE)
 	var menu: SettingsMenu = current_scene.settings_menu
-	_check(current_scene._controls_hint() == "↑ / ↓ 选择    空格 确认", "title hint: " + current_scene._controls_hint())
+	_check(current_scene._controls_hint() == "↑ / ↓ 选择    Z 确认", "title hint: " + current_scene._controls_hint())
 	settings.rebind_keyboard(&"jump", KEY_T)
 	_check(current_scene._controls_hint().ends_with("T 确认"), "title hint follows jump")
 	settings.reset_defaults()
@@ -114,9 +114,9 @@ func _terminal() -> void:
 	for child in current_scene.get_children():
 		if child is InteractionTerminal and child.teleport: terminal = child
 	# By default Enter also pauses, and here that means close.
-	_check(terminal._buttons().confirm == "空格" and terminal._buttons().cancel == "Esc", "terminal keys")
+	_check(terminal._buttons().confirm == "Z" and terminal._buttons().cancel == "Esc", "terminal keys")
 	var text := terminal.message.format(terminal._buttons())
-	_check(text.contains("按 空格 返回训练入口；Esc 取消") and not text.contains("{"), "terminal message names the keys")
+	_check(text.contains("按 Z 返回训练入口；Esc 取消") and not text.contains("{"), "terminal message names the keys")
 	await _button(JOY_BUTTON_DPAD_LEFT)
 	_check(terminal._buttons().confirm == "A" and terminal._buttons().cancel == "B", "terminal pad buttons")
 	current_scene.player.position = terminal.position
@@ -206,7 +206,7 @@ func _widths() -> void:
 	print("PROMPT KEYS %d, drop tip shortened for %d" % [keys.size(), shortened])
 	settings.reset_defaults()
 	var room: float = 236.0 - ceilf(UI.width_of("Esc 返回", 9)) - stage.TIP_X - 4
-	_check(UI.fit(stage._tips(), room, 9) == "S＋空格 穿过传送带", "default drop tip")
+	_check(UI.fit(stage._tips(), room, 9) == "↓＋Z 穿过传送带", "default drop tip")
 	await _button(JOY_BUTTON_DPAD_LEFT)
 	_check(UI.fit(stage._tips(), room, 9) == "↓＋A 穿过传送带", "pad drop tip")
 	await _key(KEY_F5)

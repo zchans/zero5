@@ -607,3 +607,14 @@
 - 遗留　没有真人试玩，难度未定。没有在 Windows 和实体显卡上看过。通关奖励、存档和任务评价没有做，音乐借用磁轨熔炉。画面弱点写在 SCRAP_CANYON.md。没有用 Tiled 编辑，因为 ED13 的吊台和开关还没有。
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　请 Codex 审核分支 claude/main-level-generation-sonnet-23e0oj，并由人试玩确认画风和难度。
+
+## 2026-12-24T07:16:22Z | UX02 | Claude | 已完成
+- 开始时间　2026-12-24T07:09:35Z
+- 基线　分支 claude/main-level-generation-sonnet-23e0oj 的 626717f，main 84fae96。
+- 改动　按用户指定更换默认键位：方向键移动，Z 跳，C 冲刺，X 主武器（刀），S 副武器（枪）。原来的 A/D/W/S、空格、K、J、I、Shift、L 不再是默认键。菜单里空格和 Enter 仍能确认。Q 换装、R 重试、Esc 和 Enter 暂停、手柄都没变。
+- 旧设置　配置版本升到 4。旧文件若仍是旧默认键位就换成新默认，改过任何一个键的整套保留。
+- 文件　scripts/game_settings.gd，测试 game_settings_test、input_chords_test、input_prompts_test、rmz3_menu_contract_test、tools/tests/play_keys.gd，基线 fixtures/factory_zone_baseline.json，文档 prototype/README.md、BASE_SYSTEMS.md、INPUT_PROMPTS.md。
+- 验证　基础测试 60 项、tools/tests 373 项（35 项因没装 Tiled 跳过）、双包检查通过，15 个多帧率测试在四档下轨迹一致。工厂基线重录后，除按键名外与旧文件完全相同。
+- 遗留　真实键盘上方向键加 Z、X、C、S 同按是否漏键没有测。没有在 Windows 上启动过。
+- 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
+- 下一步　由用户试玩新键位和废料峡谷，再请 Codex 审核本分支的 LV07 和 UX02。

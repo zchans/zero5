@@ -34,9 +34,9 @@ func _tap(key: Key) -> void:
 	await _ticks(3)
 
 func _walk(count: int) -> void:
-	_event(KEY_D, true)
+	_event(KEY_RIGHT, true)
 	await _ticks(count)
-	_event(KEY_D, false)
+	_event(KEY_RIGHT, false)
 	await _ticks(2)
 
 # Opens the menu and turns to its system page.

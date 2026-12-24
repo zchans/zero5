@@ -46,8 +46,11 @@ func _test_default_state(settings) -> void:
 	for action: StringName in SETTINGS_STORE.ACTION_NAMES:
 		_check(InputMap.has_action(action), "%s action is registered" % action)
 		_check(_action_keyboard_count(action) > 0, "%s has a keyboard binding" % action)
-	_check(_action_has_key(&"move_up", KEY_W) and _action_has_key(&"move_up", KEY_UP), "menu up supports W and Up")
-	_check(_action_has_key(&"move_down", KEY_S) and _action_has_key(&"move_down", KEY_DOWN), "menu down supports S and Down")
+	# Arrows move, Z jumps, C dashes, X swings the main weapon, S fires the other.
+	var wanted := {&"move_left": [KEY_LEFT], &"move_right": [KEY_RIGHT], &"move_up": [KEY_UP], &"move_down": [KEY_DOWN],
+		&"jump": [KEY_Z], &"dash": [KEY_C], &"main_attack": [KEY_X], &"sub_attack": [KEY_S]}
+	for action: StringName in wanted:
+		_check(settings.get_keyboard_bindings(action) == wanted[action] and _action_keyboard_count(action) == 1 and _action_has_key(action, wanted[action][0]), "%s has its default key" % action)
 	_check(_action_has_joy_axis(&"move_up", JOY_AXIS_LEFT_Y, -1.0), "menu up supports the left stick")
 	_check(_action_has_joy_button(&"move_down", JOY_BUTTON_DPAD_DOWN), "menu down supports the d-pad")
 	_check(_action_has_key(&"switch_loadout", KEY_Q), "loadout switch defaults to Q")
@@ -94,12 +97,12 @@ func _test_audio(settings) -> void:
 
 func _test_input_rebinding(settings) -> void:
 	var main_attack_joy_before := _joypad_event_count(&"main_attack")
-	_check(settings.rebind_keyboard(&"sub_attack", KEY_J), "keyboard controls can be rebound")
-	_check(settings.get_keyboard_bindings(&"sub_attack") == [KEY_J], "rebind replaces only the selected keyboard binding")
-	_check(settings.get_keyboard_binding(&"main_attack") == KEY_I, "a conflicting keyboard binding swaps actions")
+	_check(settings.rebind_keyboard(&"sub_attack", KEY_X), "keyboard controls can be rebound")
+	_check(settings.get_keyboard_bindings(&"sub_attack") == [KEY_X], "rebind replaces only the selected keyboard binding")
+	_check(settings.get_keyboard_binding(&"main_attack") == KEY_S, "a conflicting keyboard binding swaps actions")
 	_check(_action_has_joy_button(&"main_attack", JOY_BUTTON_X), "main-attack controller binding survives keyboard rebind")
 	_check(_joypad_event_count(&"main_attack") == main_attack_joy_before, "keyboard rebind does not duplicate controller events")
-	_check(settings.binding_text(&"sub_attack") == OS.get_keycode_string(KEY_J), "binding text describes the current keyboard input")
+	_check(settings.binding_text(&"sub_attack") == OS.get_keycode_string(KEY_X), "binding text describes the current keyboard input")
 	_check(not settings.rebind_keyboard(&"unknown_action", KEY_T), "unknown actions cannot be rebound")
 
 
@@ -127,7 +130,7 @@ func _test_legacy_input_migration() -> void:
 	for action: StringName in SETTINGS_STORE.ACTION_NAMES:
 		if action == &"main_attack" or action == &"sub_attack":
 			continue
-		legacy_config.set_value("input", String(action), SETTINGS_STORE.DEFAULT_KEYBOARD_BINDINGS[action].duplicate())
+		legacy_config.set_value("input", String(action), SETTINGS_STORE.OLD_KEYBOARD_BINDINGS[action].duplicate())
 	legacy_config.set_value("input", "saber", [KEY_Z])
 	legacy_config.set_value("input", "buster", [KEY_X])
 	_check(legacy_config.save(LEGACY_CONFIG_PATH) == OK, "a version-one configuration fixture can be saved")
@@ -149,6 +152,34 @@ func _test_legacy_input_migration() -> void:
 	_check(saved_config.has_section_key("input", "main_attack") and saved_config.has_section_key("input", "sub_attack"), "current attack action IDs are persisted")
 	_check(not saved_config.has_section_key("input", "saber") and not saved_config.has_section_key("input", "buster"), "legacy attack action IDs are not written back")
 	migrated.free()
+	_test_old_defaults()
+
+
+# Files written while WASD was the default. Untouched keys move on, chosen keys stay.
+func _test_old_defaults() -> void:
+	for chosen: int in [KEY_NONE, KEY_CTRL]:
+		for complete: bool in [true, false]:
+			var old_config := ConfigFile.new()
+			old_config.set_value("general", "version", 3)
+			old_config.set_value("audio", "Music", 0.25)
+			for action: StringName in SETTINGS_STORE.ACTION_NAMES:
+				if complete or action != &"move_down":
+					old_config.set_value("input", String(action), SETTINGS_STORE.OLD_KEYBOARD_BINDINGS[action].duplicate())
+			if chosen: old_config.set_value("input", "dash", [chosen])
+			old_config.save(LEGACY_CONFIG_PATH)
+			var store = SETTINGS_STORE.new()
+			store.initialize(LEGACY_CONFIG_PATH)
+			var from: Dictionary = SETTINGS_STORE.OLD_KEYBOARD_BINDINGS if chosen else SETTINGS_STORE.DEFAULT_KEYBOARD_BINDINGS
+			for action: StringName in SETTINGS_STORE.ACTION_NAMES:
+				var expected: Array = [chosen] if chosen and action == &"dash" else from[action]
+				_check(store.get_keyboard_bindings(action) == expected, "old file, chosen %d: %s" % [chosen, action])
+			_check(is_equal_approx(store.get_volume("Music"), 0.25), "the other settings of an old file stay")
+			# Someone who sets the old keys by hand in the new version keeps them.
+			store.keyboard_bindings = SETTINGS_STORE.OLD_KEYBOARD_BINDINGS.duplicate(true)
+			store.save()
+			store.initialize(LEGACY_CONFIG_PATH)
+			_check(store.get_keyboard_bindings(&"move_left") == [KEY_A, KEY_LEFT], "keys chosen in the new version stay")
+			store.free()
 
 
 func _test_corrupt_configuration(settings) -> void:
@@ -162,9 +193,9 @@ func _test_corrupt_configuration(settings) -> void:
 	_check(settings.get_active_loadout() == "A", "malformed configuration restores the active loadout default")
 	_check(settings.get_loadout_weapon("A", "main") == "saber", "malformed configuration restores equipment defaults")
 	_check(settings.get_volume("Master") == 1.0, "malformed configuration restores audio defaults")
-	_check(settings.get_keyboard_binding(&"dash") == KEY_SHIFT, "malformed configuration restores input defaults")
+	_check(settings.get_keyboard_binding(&"dash") == KEY_C, "malformed configuration restores input defaults")
 	settings.reset_defaults()
-	_check(settings.get_keyboard_bindings(&"move_left") == [KEY_A, KEY_LEFT], "reset_defaults reapplies all default keys")
+	_check(settings.get_keyboard_bindings(&"move_left") == [KEY_LEFT], "reset_defaults reapplies all default keys")
 
 
 func _action_keyboard_count(action: StringName) -> int:

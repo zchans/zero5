@@ -1,8 +1,11 @@
 # 当前开发交接
 
-## 2026-12-24T04:05:22Z | LV07 | Claude | 已完成
+## 2026-12-24T07:16:22Z | UX02 | Claude | 已完成
 
-**主线第一关废料峡谷能从头打到尾了。** 标题菜单选「废料峡谷 · 主线」，房间、改法和测试见[说明](prototype/SCRAP_CANYON.md)。改动在分支 `claude/main-level-generation-sonnet-23e0oj`，基线 `84fae96`，**没有合入 main**，等 Codex 审核。
+**默认键位换成方向键移动、Z 跳、C 冲刺、X 刀、S 枪。** 没改过键的旧设置会自动换新，改过的保留。[按键提示对照表](prototype/INPUT_PROMPTS.md)和操作说明已更新，手柄不变。改动和下面的废料峡谷在同一分支，都**没有合入 main**。
+
+
+**同一分支上的 LV07：主线第一关废料峡谷能从头打到尾了。** 标题菜单选「废料峡谷 · 主线」，房间、改法和测试见[说明](prototype/SCRAP_CANYON.md)。改动在分支 `claude/main-level-generation-sonnet-23e0oj`，基线 `84fae96`，**没有合入 main**，等 Codex 审核。
 
 - **内容**　九个房间，用开关切换磁极来移动吊台。三种新敌人，小头目废铁巨兽，首领铁极恒河鳄。
 - **素材**　全部自制，来源和 SHA-256 在 `prototype/assets/stages/ferric/` 各目录的 `SOURCE.md`。

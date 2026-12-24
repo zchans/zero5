@@ -161,13 +161,13 @@ func _test_keyboard_capture_and_conflict(menu: SettingsMenu) -> void:
 	_send_action(menu, &"ui_accept")
 	_send_key(menu, KEY_T)
 	_check(settings.get_keyboard_bindings(&"dash") == [KEY_T], "captured conflicting key moves to Dash")
-	_check(settings.get_keyboard_binding(&"jump") == KEY_SHIFT, "the displaced Jump action receives Dash's previous key")
+	_check(settings.get_keyboard_binding(&"jump") == KEY_C, "the displaced Jump action receives Dash's previous key")
 
 	menu.select_row(jump_row)
 	_send_action(menu, &"ui_accept")
 	_send_key(menu, KEY_ESCAPE)
 	_check(not menu.is_capturing_binding() and menu.is_menu_open(), "Escape cancels key capture without closing the menu")
-	_check(settings.get_keyboard_binding(&"jump") == KEY_SHIFT, "cancelled capture preserves the existing binding")
+	_check(settings.get_keyboard_binding(&"jump") == KEY_C, "cancelled capture preserves the existing binding")
 
 
 func _test_audio_extension(menu: SettingsMenu) -> void:

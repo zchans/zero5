@@ -10,7 +10,7 @@ signal armor_changed(slot: String, chip_id: String)
 
 const ArmorCatalog := preload("res://scripts/runtime/armor_chips.gd")
 const DEFAULT_CONFIG_PATH := "user://settings.cfg"
-const CONFIG_VERSION := 3
+const CONFIG_VERSION := 4
 
 const LOADOUT_NAMES := [&"A", &"B"]
 const SLOT_NAMES := [&"main", &"sub"]
@@ -37,6 +37,24 @@ const ACTION_NAMES := [
 ]
 
 const DEFAULT_KEYBOARD_BINDINGS := {
+	&"move_left": [KEY_LEFT],
+	&"move_right": [KEY_RIGHT],
+	&"move_up": [KEY_UP],
+	&"move_down": [KEY_DOWN],
+	&"jump": [KEY_Z],
+	&"main_attack": [KEY_X],
+	&"sub_attack": [KEY_S],
+	&"dash": [KEY_C],
+	&"pause": [KEY_ESCAPE, KEY_ENTER],
+	&"reset_lab": [KEY_R],
+	&"toggle_debug": [KEY_F1],
+	&"toggle_hitboxes": [KEY_F2],
+	&"switch_loadout": [KEY_Q],
+}
+
+# Defaults up to config version 3. A file that still holds exactly these was never
+# rebound by the player, so it moves on to the new ones.
+const OLD_KEYBOARD_BINDINGS := {
 	&"move_left": [KEY_A, KEY_LEFT],
 	&"move_right": [KEY_D, KEY_RIGHT],
 	&"move_up": [KEY_W, KEY_UP],
@@ -135,8 +153,11 @@ func load() -> bool:
 	var loaded_bindings: Dictionary = {}
 	var bindings_are_valid := true
 	var claimed_keys: Dictionary = {}
+	var stored_version: Variant = config.get_value("general", "version", 0)
+	var old_file: bool = not stored_version is int or stored_version < 4
+	var fallback := OLD_KEYBOARD_BINDINGS if old_file else DEFAULT_KEYBOARD_BINDINGS
 	for action: StringName in ACTION_NAMES:
-		var stored_keys: Variant = _read_stored_binding(config, action)
+		var stored_keys: Variant = _read_stored_binding(config, action, fallback)
 		var keys := _sanitize_key_list(stored_keys)
 		if keys.is_empty():
 			bindings_are_valid = false
@@ -149,7 +170,7 @@ func load() -> bool:
 		if not bindings_are_valid:
 			break
 		loaded_bindings[action] = keys
-	if bindings_are_valid:
+	if bindings_are_valid and not (old_file and loaded_bindings == OLD_KEYBOARD_BINDINGS):
 		keyboard_bindings = loaded_bindings
 
 	return true
@@ -457,14 +478,14 @@ func _sanitize_key_list(value: Variant) -> Array[int]:
 	return result
 
 
-func _read_stored_binding(config: ConfigFile, action: StringName) -> Variant:
+func _read_stored_binding(config: ConfigFile, action: StringName, fallback: Dictionary) -> Variant:
 	var action_key := String(action)
 	if config.has_section_key("input", action_key):
 		return config.get_value("input", action_key)
 	var legacy_action: StringName = LEGACY_ACTION_NAMES.get(action, &"")
 	if not legacy_action.is_empty() and config.has_section_key("input", String(legacy_action)):
 		return config.get_value("input", String(legacy_action))
-	return keyboard_bindings[action]
+	return fallback[action]
 
 
 func _remove_legacy_input_actions() -> void:
