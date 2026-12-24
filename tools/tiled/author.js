@@ -7,14 +7,14 @@ zero5.push(function (z5) {
     const STEPS = [[8, "半格 8 px"], [16, "整格 16 px"], [1, "像素 1 px"]];
     const REACH = 8;          // feet this far below a surface still land on it
     const ROOM_GAP = 32;      // between rooms on the canvas
-    const PAD_WIDTH = 48;     // of a new rectangle
+    const NEW_SIZE = [48, 96];  // of a rectangle, if its kind says nothing else
+    const IN_ROW = 4;         // buttons for what can be placed
     const COPY_BY = 32;
-    const LAYER_COLORS = { objects: "#ffd23f", links: "#4dffb8" };
+    const LAYER_COLORS = { objects: "#ffd23f", links: "#4dffb8", events: "#b78bff" };
     const SURFACES = ["solid"];  // terrain to stand on; pads and the top of ladders are the other surfaces
-    const UNITS = { px: " px", tick: " 帧" };
     const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
     const KEYS = { left: 16777234, up: 16777235, right: 16777236, down: 16777237, escape: 16777216 };
-    const SHIFT = 33554432, CTRL = 67108864;
+    const SHIFT = 33554432, CTRL = 67108864, MIDDLE = 4;
 
     const settings = { step: STEPS[0][0], ground: true };
     let mode = "";            // the kind to place next, or empty to select and move
@@ -75,23 +75,32 @@ zero5.push(function (z5) {
         return below.length ? Math.min(...below) : tops.length ? Math.max(...tops) : null;
     }
 
+    // A rectangle whose height is free marks an area.
+    const isArea = kind => kind.shape !== "point" && !kind.height;
+    function newSize(kind) {
+        if (kind.shape === "point") return [0, 0];
+        const [width, height] = kind.preview.box || NEW_SIZE;
+        return [Math.max(kind.min_width || 0, width), kind.height || Math.max(kind.min_height || 0, height)];
+    }
+
     // Where an object of this kind goes for a wanted place. `fine` is per pixel, off the ground.
-    function snap(room, kind, x, y, width, skip, fine) {
+    // Feet go to the ground, and so does the lower edge of an area.
+    function snap(room, kind, x, y, width, skip, fine, height = 0) {
         const step = fine ? 1 : settings.step;
-        const point = kind.shape === "point";
+        const point = kind.shape === "point", low = isArea(kind) ? height : 0;
         const last = (size, own) => Math.floor((size - (point ? 1 : own)) / step) * step;
         const at = { x: clamp(Math.round(x / step) * step, 0, last(room.property("width"), width)), grounded: false };
-        const top = point && kind.anchor === "feet" && settings.ground && !fine ? ground(room, at.x, y, skip) : null;
-        at.grounded = top !== null;
-        at.y = at.grounded ? top : clamp(Math.round(y / step) * step, 0, last(room.property("height"), kind.height));
+        const top = (low || kind.anchor === "feet") && settings.ground && !fine ? ground(room, at.x + width / 2, y + low, skip) : null;
+        at.grounded = top !== null && top >= low;
+        at.y = at.grounded ? top - low : clamp(Math.round(y / step) * step, 0, last(room.property("height"), kind.height || height));
         return at;
     }
 
     // Outline of an object at a place, relative to the room.
-    function box(kind, at, width) {
-        if (kind.shape !== "point") return [at.x, at.y, width, kind.height || CELL];
+    function box(kind, at, width, height) {
+        if (kind.shape !== "point") return [at.x, at.y, width, kind.height || height];
         const [w, h] = kind.preview.box || [CELL, 2 * CELL];
-        return [Math.round(at.x - w / 2), at.y - h, w, h];
+        return [Math.round(at.x - w / 2), kind.anchor === "center" ? Math.round(at.y - h / 2) : at.y - h, w, h];
     }
 
     function objectAt(room, x, y) {
@@ -99,8 +108,9 @@ zero5.push(function (z5) {
         for (const object of z5.objects(room)) {
             const kind = z5.kind(object);
             if (!kind) continue;
-            const [left, top, w, h] = box(kind, object, object.width);
-            const far = Math.hypot(x - left - w / 2, y - top - h / 2);
+            const [left, top, w, h] = box(kind, object, object.width, object.height);
+            // What stands in an area comes before it.
+            const far = Math.hypot(x - left - w / 2, y - top - h / 2) + (isArea(kind) ? 1e6 : 0);
             if (x < left - 3 || x > left + w + 3 || y < top - 3 || y > top + h + 3 || far >= nearest) continue;
             best = object;
             nearest = far;
@@ -128,6 +138,15 @@ zero5.push(function (z5) {
         return { id: stem + "-" + number, name: object.name ? object.name.replace(/ \d+$/, "") + " " + number : "" };
     }
 
+    // What an object names in its own room becomes what `next(id)` gives, if anything.
+    function follow(object, next) {
+        const properties = kinds()[object.className].properties;
+        for (const key in properties) {
+            const id = properties[key].scope === "room" && object.property(key);
+            if (id && next(id)) object.setProperty(key, next(id));
+        }
+    }
+
     function newLayer(key) {
         const spec = z5.registry().layers[key];
         const layer = spec.type === "tilelayer" ? new TileLayer(spec.label) : new ObjectGroup(spec.label);
@@ -140,14 +159,14 @@ zero5.push(function (z5) {
         const kind = kinds()[kindName];
         let layer = z5.layer(room, kind.layer);
         if (!open(layer || room)) return null;
-        const width = kind.shape === "point" ? 0 : Math.max(kind.min_width || 0, PAD_WIDTH);
-        const at = snap(room, kind, x - width / 2, y, width, null, fine);
+        const [width, height] = newSize(kind);
+        const at = snap(room, kind, x - width / 2, isArea(kind) ? y - height / 2 : y, width, null, fine, height);
         const stem = kindName.replace(/_/g, "-");
         const number = freeNumber(idsIn(room), stem, 1);
         const object = new MapObject(kind.shape === "point" ? MapObject.Point : MapObject.Rectangle, kind.label + " " + number);
         object.className = kindName;
         object.pos = Qt.point(at.x, at.y);
-        object.size = Qt.size(width, kind.shape === "point" ? 0 : kind.height || CELL);
+        object.size = Qt.size(width, height);
         object.setProperty("id", stem + "-" + number);
         map.macro("摆放" + kind.label, () => {
             if (!layer) room.addLayer(layer = newLayer(kind.layer));
@@ -206,11 +225,15 @@ zero5.push(function (z5) {
             copy.setProperty("id", fresh.id);
             copy.name = fresh.name;
             const fits = object.x + COPY_BY + object.width < room.property("width");
-            const at = snap(room, kind, object.x + (fits ? COPY_BY : -COPY_BY), object.y, object.width, null, false);
+            const at = snap(room, kind, object.x + (fits ? COPY_BY : -COPY_BY), object.y, object.width, null, false, object.height);
             copy.pos = Qt.point(at.x, at.y);
             return copy;
         });
         if (!copies.length) return [];
+        // A group that is copied with its guards gets the copies.
+        const fresh = {};
+        objects.forEach((object, i) => { fresh[z5.fullId(object)] = z5.roomOf(object.layer).property("id") + "." + copies[i].property("id"); });
+        for (const copy of copies) follow(copy, id => fresh[id]);
         map.macro("复制 " + copies.length + " 个对象", () => copies.forEach((copy, i) => objects[i].layer.addObject(copy)));
         select(map, z5.roomOf(objects[0].layer), copies);
         say("已复制为 " + copies.map(z5.fullId).join("、"));
@@ -222,9 +245,9 @@ zero5.push(function (z5) {
         if (!objects.length) return false;
         const gone = objects.map(z5.fullId);
         const named = [];
-        for (const id of gone)
-            for (const place of z5.references(map, id))
-                if (!gone.some(other => place.startsWith(other + " "))) named.push(id + " 用在 " + place);
+        for (const object of objects)
+            for (const place of z5.references(map, z5.fullId(object)))
+                if (!place.object || !gone.includes(z5.fullId(place.object))) named.push(name(object) + " 用在 " + place.text);
         if (named.length && !z5.ask(named.join("\n") + "\n\n删除后要重新指定，否则不能导出。仍要删除吗？")) return false;
         map.macro("删除 " + objects.length + " 个对象", () => map.removeObjects(objects));
         say("已删除 " + gone.join("、"));
@@ -271,8 +294,10 @@ zero5.push(function (z5) {
         if (found.count) map.macro("修复编号和坐标", () => {
             const used = new Set(z5.rooms(map).map(room => room.property("id")));
             for (const room of found.rooms) {
-                const fresh = renumbered(room, used);
+                const fresh = renumbered(room, used), before = room.property("id") + ".";
                 room.setProperty("id", fresh.id);
+                for (const object of z5.objects(room).filter(z5.kind))
+                    follow(object, id => id.startsWith(before) ? fresh.id + "." + id.slice(before.length) : "");
                 room.name = fresh.name;
                 room.offset = Qt.point(rightEdge(map), room.offset.y);
             }
@@ -440,22 +465,22 @@ zero5.push(function (z5) {
         if (picture === view.shown) return;
         view.shown = picture;
         const overlay = z5.picture(left, top, W, H), { fill, frame } = overlay;
-        const mark = (kind, at, w, range, strong) => {
+        const mark = (kind, at, w, tall, range, strong) => {
             const rgb = parseInt(kind.preview.color.slice(1), 16);
             const alpha = a => (a * 0x1000000 + rgb) >>> 0;
-            const [x, y, bw, bh] = box(kind, at, w);
+            const [x, y, bw, bh] = box(kind, at, w, tall);
             if (range) {
                 fill(at.x - range, at.y - 2, 2 * range, 2, alpha(strong ? 255 : 210));
                 for (const side of [-1, 1]) fill(at.x + side * range - 1, at.y - 8, 2, 8, alpha(strong ? 255 : 210));
             }
-            fill(x, y, bw, bh, alpha(strong ? 120 : 60));
+            fill(x, y, bw, bh, alpha(isArea(kind) ? strong ? 50 : 25 : strong ? 120 : 60));
             frame(x, y, bw, bh, alpha(strong ? 255 : 210));
         };
         frame(0, 0, width, height, 0xb0ffffff);
         const chosen = map.selectedObjects.map(object => object.id);
         for (const object of z5.objects(room)) {
             const kind = z5.kind(object);
-            if (kind) mark(kind, object, object.width, kind.preview.range ? z5.value(object, kind.preview.range) : 0, chosen.includes(object.id));
+            if (kind) mark(kind, object, object.width, object.height, kind.preview.range ? z5.value(object, kind.preview.range) : 0, chosen.includes(object.id));
         }
         for (const [x, y, w, h, color, strength] of marks) {
             fill(x, y, w, h, (strength * 0x1000000 + color) >>> 0);
@@ -466,7 +491,7 @@ zero5.push(function (z5) {
             const area = ghost.cells.map(cell => cell * CELL);
             fill(...area, ghost.erase ? 0x80ff5a4f : 0x80a8c4e8);
             frame(...area, 0xffffffff);
-        } else if (ghost) mark(kinds()[ghost.kind], ghost, ghost.width, ghost.range, true);
+        } else if (ghost) mark(kinds()[ghost.kind], ghost, ghost.width, ghost.height, ghost.range, true);
         z5.overlay(tool, [overlay]);
     }
 
@@ -526,14 +551,14 @@ zero5.push(function (z5) {
             // The first pixels of a drag do nothing, so a click does not move an object.
             if (!drag.moved && Math.hypot(view.x - drag.x, view.y - drag.y) < 3) return;
             drag.moved = true;
-            drag.at = snap(room, kind, drag.object.x + view.x - drag.x, drag.object.y + view.y - drag.y, drag.object.width, drag.object, fine);
-            ghost = { kind: drag.object.className, width: drag.object.width, range: kind.preview.range ? z5.value(drag.object, kind.preview.range) : 0 };
+            drag.at = snap(room, kind, drag.object.x + view.x - drag.x, drag.object.y + view.y - drag.y, drag.object.width, drag.object, fine, drag.object.height);
+            ghost = { kind: drag.object.className, width: drag.object.width, height: drag.object.height, range: kind.preview.range ? z5.value(drag.object, kind.preview.range) : 0 };
             Object.assign(ghost, drag.at);
         } else if (mode && roomAt(map, x, y) && open(z5.layer(room, kinds()[mode].layer) || room)) {
             const kind = kinds()[mode];
-            const width = kind.shape === "point" ? 0 : Math.max(kind.min_width || 0, PAD_WIDTH);
-            ghost = { kind: mode, width, range: kind.preview.range ? kind.properties[kind.preview.range].default : 0 };
-            Object.assign(ghost, snap(room, kind, view.x - width / 2, view.y, width, null, fine));
+            const [width, height] = newSize(kind);
+            ghost = { kind: mode, width, height, range: kind.preview.range ? kind.properties[kind.preview.range].default : 0 };
+            Object.assign(ghost, snap(room, kind, view.x - width / 2, isArea(kind) ? view.y - height / 2 : view.y, width, null, fine, height));
         }
         if (ghost && ghost.kind) say(kinds()[ghost.kind].label + "　" + ghost.x + ", " + ghost.y + (ghost.grounded ? "　落地" : ""));
         draw(map, room, ghost);
@@ -542,6 +567,7 @@ zero5.push(function (z5) {
 
     function press(map, button, x, y, modifiers) {
         const room = roomAt(map, x, y);
+        if (button === MIDDLE) return;  // moves the view
         if (button !== 1) return setMode("");
         if (!room) {
             if (mode) return say("点在房间里面");
@@ -652,7 +678,7 @@ zero5.push(function (z5) {
         const chosen = map.selectedObjects.map(object => object.id);
         return JSON.stringify([map.fileName, map.properties(), chosen, room && [room.id, room.name, room.properties(), room.locked],
             room && room.layers.map(layer => layer.locked),
-            room && z5.objects(room).map(o => [o.id, o.name, o.className, o.x, o.y, o.width, o.properties()])]);
+            room && z5.objects(room).map(o => [o.id, o.name, o.className, o.x, o.y, o.width, o.height, o.properties()])]);
     }
 
     function problems(map) {
@@ -680,8 +706,14 @@ zero5.push(function (z5) {
                 if (kind && (object.x < 0 || object.y < 0 || object.x > room.property("width") - Math.max(1, object.width)
                     || object.y > room.property("height") - Math.max(1, object.height))) found.push(z5.fullId(object) + " 在房间外");
                 if (!kind) found.push(room.name + " 里有没登记的对象 " + (object.name || object.className || "（无名）"));
-                for (const key in kind ? kind.properties : {})
-                    if (kind.properties[key].ref) missing(z5.value(object, key), z5.fullId(object) + " 通往的");
+                for (const key in kind ? kind.properties : {}) {
+                    const spec = kind.properties[key], id = spec.ref && z5.value(object, key), target = id && z5.find(map, id);
+                    if (!id) continue;
+                    const where = z5.fullId(object) + (object.className === "exit" ? " 通往的 " : " 的“" + spec.label + "” ") + id;
+                    if (!target) found.push(where + " 不存在");
+                    else if (!z5.refs(spec).includes(target.className)) found.push(where + " 不是" + z5.refs(spec).map(kind => kinds()[kind].label).join("或"));
+                    else if (spec.scope === "room" && z5.roomOf(target.layer) !== room) found.push(where + " 在别的房间里");
+                }
             }
         return found;
     }
@@ -692,9 +724,11 @@ zero5.push(function (z5) {
         let options = spec.values && spec.values.map(v => [v, (spec.labels || {})[v] || String(v)]);
         if (spec.ref) {
             options = [["", "（没有）"]];
-            for (const room of z5.rooms(map))
+            const own = z5.roomOf(object.layer), several = z5.refs(spec).length > 1;
+            for (const room of spec.scope === "room" ? [own] : z5.rooms(map))
                 for (const other of z5.objects(room))
-                    if (other.className === spec.ref) options.push([z5.fullId(other), room.name + " · " + name(other)]);
+                    if (z5.refs(spec).includes(other.className))
+                        options.push([z5.fullId(other), (several ? z5.kind(other).label : room.name) + " · " + name(other)]);
             if (!options.some(option => option[0] === value)) options.push([value, value + "（不存在）"]);
         }
         let widget;
@@ -703,7 +737,7 @@ zero5.push(function (z5) {
             widget = panel.addCheckBox(spec.label, value);
             widget.toggled.connect(save);
         } else if (spec.type === "string") widget = text(spec.label, () => z5.value(object, key), save);
-        else widget = number(spec.label, value, spec.min, spec.max, UNITS[spec.unit] || "", spec.type === "float" ? 1 : 0, spec.step || 1, save);
+        else widget = number(spec.label, value, spec.min, spec.max, z5.unit(spec), spec.type === "float" ? 1 : 0, spec.step || 1, save);
         return widget;
     }
 
@@ -786,7 +820,8 @@ zero5.push(function (z5) {
         // The keys for these do nothing while the panel has the focus.
         buttons(["撤销", act(() => map.undo())], ["重做", act(() => map.redo())], ["保存", act(() => tiled.trigger("Save"))]);
         panel.addSeparator("摆放");
-        buttons(...Object.keys(kinds()).map(key => [(mode === key ? "● " : "") + kinds()[key].label, () => setMode(mode === key ? "" : key)]));
+        const placing = Object.keys(kinds()).map(key => [(mode === key ? "● " : "") + kinds()[key].label, () => setMode(mode === key ? "" : key)]);
+        for (let i = 0; i < placing.length; i += IN_ROW) buttons(...placing.slice(i, i + IN_ROW));
         buttons(...[...Object.keys(z5.registry().terrain), ""].map(key => [(mode === PAINT + key ? "● " : "")
             + (key ? "画" + z5.registry().terrain[key].label : "擦地形"), () => setMode(mode === PAINT + key ? "" : PAINT + key)]));
         panel.newRowMode = Dialog.SameWidgetRows;
@@ -835,7 +870,8 @@ zero5.push(function (z5) {
             const most = {
                 x: () => room.property("width") - Math.max(1, object.width),
                 y: () => room.property("height") - Math.max(1, object.height),
-                width: () => room.property("width") - object.x
+                width: () => room.property("width") - object.x,
+                height: () => room.property("height") - object.y
             };
             const fields = {};
             const field = (label, key, low) => {
@@ -847,8 +883,10 @@ zero5.push(function (z5) {
                 widgets.push(fields[key]);
             };
             field("横坐标", "x", 0);
-            field(kind.anchor === "feet" ? "脚底高度" : "台面高度", "y", 0);
+            field(kind.anchor === "feet" ? "脚底高度" : isArea(kind) ? "上边高度" : kind.shape === "point" ? "纵坐标" : "台面高度", "y", 0);
+            if (isArea(kind)) panel.addNewRow();
             if (kind.shape !== "point") field("宽", "width", kind.min_width || 1);
+            if (isArea(kind)) field("高", "height", kind.min_height || 1);
             let lists = 0;  // two in a row, else their texts are cut
             for (const key in kind.properties) {
                 const spec = kind.properties[key];

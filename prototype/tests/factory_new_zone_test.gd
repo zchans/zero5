@@ -400,7 +400,7 @@ func _definition_errors() -> void:
 		found = Route.new([good.merged({"guards": [guard]}, true), last]).problems
 		_check(found.size() == 1 and found[0].contains(str(500 if guard is Dictionary and guard.has("at") else "guard")), "guard %s: %s" % [guard, found])
 	var guards: Array = Zone.new(good.merged({"guards": [Vector2(360, 144), {"at": Vector2(300, 144), "patrol": 7.5, "cooldown": 0}]}, true)).guards
-	_check(guards == [{"at": Vector2(360, 144), "patrol": 12, "cooldown": 75}, {"at": Vector2(300, 144), "patrol": 7.5, "cooldown": 0}],
+	_check(guards == [{"at": Vector2(360, 144), "patrol": 12, "cooldown": 75, "id": ""}, {"at": Vector2(300, 144), "patrol": 7.5, "cooldown": 0, "id": ""}],
 			"guards %s" % [guards])
 
 # --- 5. read-only -------------------------------------------------------------

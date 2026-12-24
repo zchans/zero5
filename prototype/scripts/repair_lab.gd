@@ -8,6 +8,8 @@ const UI := preload("res://scripts/ui_style.gd")
 const Hellbat := preload("res://scripts/factory_hellbat.gd")
 const Backdrop := preload("res://scripts/runtime/factory_backdrop.gd")
 const SETTINGS_MENU := preload("res://scripts/settings_menu.gd")
+const TRACK := preload("res://assets/foundry/shift.ogg")
+const BOSS_TRACK := preload("res://assets/foundry/overload.ogg")
 # Former layout of the zone data, for tests that still index it.
 static var PADS := Factory.old_parts("pads")
 static var PATROLS := Factory.old_parts("guards")
@@ -183,30 +185,41 @@ func _enter(index: int, from_x := -1.0, keep_old := false, by := {}) -> void:
 	if from_x >= 0 and Passage.is_door(passage.incoming):
 		# _scroll places the player in the seam and walks it in.
 		passage.entry_open = true
-	for spec in here.guards:
-		var guard := preload("res://scripts/factory_guard.gd").new()
-		guard.position = spec.at
-		guard.patrol_distance = spec.patrol
-		world.add_child(guard)
-		guard.set_player_target(player)
-		guard.cooldown_ticks = spec.cooldown
-	if here.boss:
-		boss = Hellbat.new()
-		if not boss.art.read():
-			boss.free()
-			_invalid_data()
-			return
-		boss.player = player
-		boss.position = here.boss.at
-		boss.start_x = boss.position.x
-		world.add_child(boss)
-	if boss or not music.playing:
-		music.stream = preload("res://assets/foundry/overload.ogg") if boss else preload("res://assets/foundry/shift.ogg")
-		music.stream.loop = true
-		if DisplayServer.get_name() != "headless": music.play()
+	for spec in here.guards: _add_guard(spec)
+	if here.boss and not _add_boss(here.boss.at): return _invalid_data()
+	if boss or not music.playing: _play(BOSS_TRACK if boss else TRACK)
 	_room_limits()
 	_present()
 	queue_redraw()
+
+# `spec` is like GUARD of stage_zone.gd.
+func _add_guard(spec: Dictionary) -> RmzClassicEnemy:
+	var guard := preload("res://scripts/factory_guard.gd").new()
+	guard.position = spec.at
+	guard.patrol_distance = spec.patrol
+	guard.set_meta(&"id", spec.id)
+	world.add_child(guard)
+	guard.set_player_target(player)
+	guard.cooldown_ticks = spec.cooldown
+	return guard
+
+# Whether its material is there. `at` is its origin, `id` its name in a level.
+func _add_boss(at: Vector2, id := "") -> bool:
+	boss = Hellbat.new()
+	if not boss.art.read():
+		boss.free()
+		return false
+	boss.player = player
+	boss.position = at
+	boss.start_x = at.x
+	boss.set_meta(&"id", id)
+	world.add_child(boss)
+	return true
+
+func _play(track: AudioStream) -> void:
+	music.stream = track
+	music.stream.loop = true
+	if DisplayServer.get_name() != "headless": music.play()
 
 # Where the player ends up after the stage.
 func _leave() -> void:
@@ -227,7 +240,15 @@ func _retry() -> void:
 func _locked(out := passage) -> bool:
 	var gate: String = out.way.get("gate", "style")
 	if gate != "style": return gate == "shut"
-	return out.outgoing == Passage.Kind.LOCK and get_tree().get_first_node_in_group("enemy") != null
+	return out.outgoing == Passage.Kind.LOCK and _guarded()
+
+# Whether there is somebody left to beat in the room.
+func _guarded() -> bool:
+	return get_tree().get_first_node_in_group("enemy") != null
+
+# What goes on in a room besides, once a tick before the exits are looked at. The rooms of
+# the factory have nothing of that kind.
+func _events() -> void: pass
 
 # Who arrives in front of an exit does not leave through it at once.
 func _disarm() -> void:
@@ -241,6 +262,8 @@ func _physics_process(_delta: float) -> void:
 		_door_step()
 		return
 	belt_ticks += 1
+	if not player.death_ticks and not _retrying: _events()
+	if clear: return
 	var feet := player.position+Vector2(0,15)
 	var panning := passage.arrival > 0 and passage.pan_distance > 0
 	for out in passages: out.update_gate(feet, _locked(out))
@@ -255,7 +278,7 @@ func _physics_process(_delta: float) -> void:
 		if rect.has_point(feet):
 			player.kill()
 			return
-	if boss:
+	if route.zone(zone).boss:
 		if not _retrying and boss.hp == 0:
 			_finish_stage()
 		return

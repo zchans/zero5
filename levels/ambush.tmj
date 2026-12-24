@@ -1,0 +1,624 @@
+{ "compressionlevel":-1,
+ "height":10,
+ "infinite":true,
+ "layers":[
+        {
+         "class":"room",
+         "id":1,
+         "layers":[
+                {
+                 "chunks":[
+                        {
+                         "data":[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                         "height":16,
+                         "width":16,
+                         "x":0,
+                         "y":0
+                        }, 
+                        {
+                         "data":[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                         "height":16,
+                         "width":16,
+                         "x":16,
+                         "y":0
+                        }, 
+                        {
+                         "data":[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                         "height":16,
+                         "width":16,
+                         "x":32,
+                         "y":0
+                        }],
+                 "class":"terrain",
+                 "height":16,
+                 "id":2,
+                 "name":"\u5730\u5f62",
+                 "opacity":1,
+                 "startx":0,
+                 "starty":0,
+                 "type":"tilelayer",
+                 "visible":true,
+                 "width":48,
+                 "x":0,
+                 "y":0
+                }, 
+                {
+                 "class":"objects",
+                 "color":"#ffd23f",
+                 "draworder":"topdown",
+                 "id":3,
+                 "name":"\u5bf9\u8c61",
+                 "objects":[
+                        {
+                         "height":0,
+                         "id":1,
+                         "name":"\u8d77\u70b9",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"start"
+                                }],
+                         "rotation":0,
+                         "type":"player_start",
+                         "visible":true,
+                         "width":0,
+                         "x":40,
+                         "y":144
+                        }, 
+                        {
+                         "height":0,
+                         "id":2,
+                         "name":"\u5b88\u536b 1",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"group",
+                                 "type":"string",
+                                 "value":"yard.ambush"
+                                }, 
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"first"
+                                }, 
+                                {
+                                 "name":"patrol",
+                                 "type":"int",
+                                 "value":24
+                                }],
+                         "rotation":0,
+                         "type":"guard",
+                         "visible":true,
+                         "width":0,
+                         "x":336,
+                         "y":144
+                        }, 
+                        {
+                         "height":0,
+                         "id":3,
+                         "name":"\u5b88\u536b 2",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"group",
+                                 "type":"string",
+                                 "value":"yard.ambush"
+                                }, 
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"left"
+                                }, 
+                                {
+                                 "name":"wave",
+                                 "type":"int",
+                                 "value":2
+                                }],
+                         "rotation":0,
+                         "type":"guard",
+                         "visible":true,
+                         "width":0,
+                         "x":256,
+                         "y":144
+                        }, 
+                        {
+                         "height":0,
+                         "id":4,
+                         "name":"\u5b88\u536b 3",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"group",
+                                 "type":"string",
+                                 "value":"yard.ambush"
+                                }, 
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"right"
+                                }, 
+                                {
+                                 "name":"wave",
+                                 "type":"int",
+                                 "value":2
+                                }],
+                         "rotation":0,
+                         "type":"guard",
+                         "visible":true,
+                         "width":0,
+                         "x":416,
+                         "y":144
+                        }],
+                 "opacity":1,
+                 "type":"objectgroup",
+                 "visible":true,
+                 "x":0,
+                 "y":0
+                }, 
+                {
+                 "class":"links",
+                 "color":"#4dffb8",
+                 "draworder":"topdown",
+                 "id":4,
+                 "name":"\u8fde\u63a5",
+                 "objects":[
+                        {
+                         "height":0,
+                         "id":5,
+                         "name":"\u4e1c\u95e8",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"gate",
+                                 "type":"string",
+                                 "value":"shut"
+                                }, 
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"gate"
+                                }, 
+                                {
+                                 "name":"style",
+                                 "type":"string",
+                                 "value":"shutter"
+                                }, 
+                                {
+                                 "name":"target",
+                                 "type":"string",
+                                 "value":"nest.west"
+                                }],
+                         "rotation":0,
+                         "type":"exit",
+                         "visible":true,
+                         "width":0,
+                         "x":536,
+                         "y":144
+                        }],
+                 "opacity":1,
+                 "type":"objectgroup",
+                 "visible":true,
+                 "x":0,
+                 "y":0
+                }, 
+                {
+                 "class":"events",
+                 "color":"#b78bff",
+                 "draworder":"topdown",
+                 "id":5,
+                 "name":"\u4e8b\u4ef6",
+                 "objects":[
+                        {
+                         "height":96,
+                         "id":6,
+                         "name":"\u4f0f\u5175",
+                         "opacity":1,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"ambush"
+                                }],
+                         "rotation":0,
+                         "type":"encounter",
+                         "visible":true,
+                         "width":32,
+                         "x":192,
+                         "y":48
+                        }, 
+                        {
+                         "height":0,
+                         "id":7,
+                         "name":"\u6e05\u7a7a\u5f00\u95e8",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"gate-opens"
+                                }, 
+                                {
+                                 "name":"source",
+                                 "type":"string",
+                                 "value":"yard.ambush"
+                                }, 
+                                {
+                                 "name":"target",
+                                 "type":"string",
+                                 "value":"yard.gate"
+                                }],
+                         "rotation":0,
+                         "type":"event",
+                         "visible":true,
+                         "width":0,
+                         "x":208,
+                         "y":16
+                        }],
+                 "opacity":1,
+                 "type":"objectgroup",
+                 "visible":true,
+                 "x":0,
+                 "y":0
+                }],
+         "name":"\u8d27\u573a",
+         "opacity":1,
+         "properties":[
+                {
+                 "name":"height",
+                 "type":"int",
+                 "value":160
+                }, 
+                {
+                 "name":"id",
+                 "type":"string",
+                 "value":"yard"
+                }, 
+                {
+                 "name":"width",
+                 "type":"int",
+                 "value":560
+                }],
+         "type":"group",
+         "visible":true,
+         "x":0,
+         "y":0
+        }, 
+        {
+         "class":"room",
+         "id":6,
+         "layers":[
+                {
+                 "chunks":[
+                        {
+                         "data":[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                         "height":16,
+                         "width":16,
+                         "x":0,
+                         "y":0
+                        }],
+                 "class":"terrain",
+                 "height":16,
+                 "id":7,
+                 "name":"\u5730\u5f62",
+                 "opacity":1,
+                 "startx":0,
+                 "starty":0,
+                 "type":"tilelayer",
+                 "visible":true,
+                 "width":16,
+                 "x":0,
+                 "y":0
+                }, 
+                {
+                 "class":"objects",
+                 "color":"#ffd23f",
+                 "draworder":"topdown",
+                 "id":8,
+                 "name":"\u5bf9\u8c61",
+                 "objects":[
+                        {
+                         "height":0,
+                         "id":8,
+                         "name":"\u95e8\u53e3",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"west"
+                                }],
+                         "rotation":0,
+                         "type":"player_start",
+                         "visible":true,
+                         "width":0,
+                         "x":40,
+                         "y":144
+                        }, 
+                        {
+                         "height":0,
+                         "id":9,
+                         "name":"\u5730\u72f1\u8759\u8760",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"group",
+                                 "type":"string",
+                                 "value":"nest.fight"
+                                }, 
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"bat"
+                                }],
+                         "rotation":0,
+                         "type":"boss",
+                         "visible":true,
+                         "width":0,
+                         "x":216,
+                         "y":144
+                        }],
+                 "opacity":1,
+                 "type":"objectgroup",
+                 "visible":true,
+                 "x":0,
+                 "y":0
+                }, 
+                {
+                 "class":"links",
+                 "color":"#4dffb8",
+                 "draworder":"topdown",
+                 "id":9,
+                 "name":"\u8fde\u63a5",
+                 "objects":[],
+                 "opacity":1,
+                 "type":"objectgroup",
+                 "visible":true,
+                 "x":0,
+                 "y":0
+                }, 
+                {
+                 "class":"events",
+                 "color":"#b78bff",
+                 "draworder":"topdown",
+                 "id":10,
+                 "name":"\u4e8b\u4ef6",
+                 "objects":[
+                        {
+                         "height":96,
+                         "id":10,
+                         "name":"\u9996\u9886\u6218",
+                         "opacity":1,
+                         "properties":[
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"fight"
+                                }],
+                         "rotation":0,
+                         "type":"encounter",
+                         "visible":true,
+                         "width":32,
+                         "x":88,
+                         "y":48
+                        }, 
+                        {
+                         "height":0,
+                         "id":11,
+                         "name":"\u534a\u8840\u6362\u9636\u6bb5",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"do",
+                                 "type":"string",
+                                 "value":"phase"
+                                }, 
+                                {
+                                 "name":"hp",
+                                 "type":"int",
+                                 "value":50
+                                }, 
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"rage"
+                                }, 
+                                {
+                                 "name":"source",
+                                 "type":"string",
+                                 "value":"nest.bat"
+                                }, 
+                                {
+                                 "name":"target",
+                                 "type":"string",
+                                 "value":"nest.bat"
+                                }, 
+                                {
+                                 "name":"when",
+                                 "type":"string",
+                                 "value":"hp"
+                                }],
+                         "rotation":0,
+                         "type":"event",
+                         "visible":true,
+                         "width":0,
+                         "x":232,
+                         "y":24
+                        }, 
+                        {
+                         "height":0,
+                         "id":12,
+                         "name":"\u6253\u5012\u5c31\u901a\u5173",
+                         "opacity":1,
+                         "point":true,
+                         "properties":[
+                                {
+                                 "name":"do",
+                                 "type":"string",
+                                 "value":"finish"
+                                }, 
+                                {
+                                 "name":"hp",
+                                 "type":"int",
+                                 "value":0
+                                }, 
+                                {
+                                 "name":"id",
+                                 "type":"string",
+                                 "value":"end"
+                                }, 
+                                {
+                                 "name":"source",
+                                 "type":"string",
+                                 "value":"nest.bat"
+                                }, 
+                                {
+                                 "name":"when",
+                                 "type":"string",
+                                 "value":"hp"
+                                }],
+                         "rotation":0,
+                         "type":"event",
+                         "visible":true,
+                         "width":0,
+                         "x":160,
+                         "y":24
+                        }],
+                 "opacity":1,
+                 "type":"objectgroup",
+                 "visible":true,
+                 "x":0,
+                 "y":0
+                }],
+         "name":"\u8759\u8760\u5de2",
+         "offsetx":592,
+         "offsety":0,
+         "opacity":1,
+         "properties":[
+                {
+                 "name":"height",
+                 "type":"int",
+                 "value":160
+                }, 
+                {
+                 "name":"id",
+                 "type":"string",
+                 "value":"nest"
+                }, 
+                {
+                 "name":"width",
+                 "type":"int",
+                 "value":256
+                }],
+         "type":"group",
+         "visible":true,
+         "x":0,
+         "y":0
+        }],
+ "nextlayerid":11,
+ "nextobjectid":13,
+ "orientation":"orthogonal",
+ "properties":[
+        {
+         "name":"level_id",
+         "type":"string",
+         "value":"ambush"
+        }, 
+        {
+         "name":"name",
+         "type":"string",
+         "value":"\u4f0f\u51fb"
+        }, 
+        {
+         "name":"schema_version",
+         "type":"int",
+         "value":1
+        }, 
+        {
+         "name":"start",
+         "type":"string",
+         "value":"yard.start"
+        }],
+ "renderorder":"right-down",
+ "tiledversion":"1.12.2",
+ "tileheight":16,
+ "tilesets":[
+        {
+         "firstgid":1,
+         "source":"greybox.tsj"
+        }],
+ "tilewidth":16,
+ "type":"map",
+ "version":"1.10",
+ "width":35
+}

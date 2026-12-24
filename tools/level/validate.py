@@ -337,8 +337,9 @@ class _Reader:
                 if width < least:
                     self.error("wrong-size", "%s的宽至少 %d px，现在是 %s。" % (spec["label"], least, width), pointer,
                                **where, property="width", value=width)
-                if height != spec.get("height", height) or height <= 0:
-                    fixed = "固定为 %d px" % spec["height"] if "height" in spec else "要大于 0"
+                low = max(spec.get("min_height", 1), 1)
+                if height != spec.get("height", height) or height < low:
+                    fixed = "固定为 %d px" % spec["height"] if "height" in spec else "至少 %d px" % low
                     self.error("wrong-size", "%s的高%s，现在是 %s。" % (spec["label"], fixed, height), pointer,
                                **where, property="height", value=height)
             # A point needs a pixel of the room to its right and below it.
@@ -462,10 +463,13 @@ class _Reader:
             if target is None:  # not found, but it may be in a part that was not read
                 fine = "." in value and (room_id in self.unread or None in self.unread and room_id not in layer_ids)
             else:
-                fine = spec["ref"] in target or None in target
-            if not fine:
-                kind = self.registry["kinds"][spec["ref"]]["label"]
-                none = not any(spec["ref"] in kinds for kinds in self.known.values())
+                fine = None in target or any(kind in target for kind in catalog.refs(spec))
+            if fine and spec.get("scope") and where.get("room") and room_id != where["room"]:
+                self.error("bad-reference", "%s %s 只能填同一个房间里的对象，“%s”在别的房间。" % (spec["label"], name, value),
+                           here, **where, property=name, value=value)
+            elif not fine:
+                kind = "或".join(self.registry["kinds"][kind]["label"] for kind in catalog.refs(spec))
+                none = not any(one in kinds for one in catalog.refs(spec) for kinds in self.known.values())
                 self.error("bad-reference", "%s %s 指向的“%s”不能用，地图里还没有%s，先摆一个。" % (spec["label"], name, value, kind) if none else
                            "%s %s 要填某个%s的完整编号，写成“房间.对象”，现在的“%s”不存在或不是%s。" % (spec["label"], name, kind, value, kind),
                            here, **where, property=name, value=value)

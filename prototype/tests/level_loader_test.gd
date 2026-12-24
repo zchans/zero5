@@ -279,6 +279,12 @@ func _registry(offsets: Dictionary) -> void:
 		level.rooms[0].terrain.append({"kind": terrain, "rect": [32, 144, 16, 16]})
 		var built: Builder = _load(JSON.stringify(level)).built
 		if _usable(built, "terrain " + terrain): _check(built.route.zone(0).cells[9][2] == reg.terrain[terrain].cell, "terrain %s cell" % terrain)
+	# What an object can name in its own room: one of each kind.
+	var others := []
+	for kind: String in reg.kinds:
+		var other_spec: Dictionary = reg.kinds[kind]
+		others.append({"id": "a.other-" + kind.replace("_", "-"), "kind": kind, "name": "物", "at": [160, 144], "properties": _defaults(other_spec.properties)})
+		if other_spec.shape == "rectangle": others[-1].size = _ints([other_spec.get("min_width", 16), other_spec.get("height", 16)])
 	for kind: String in reg.kinds:
 		var spec: Dictionary = reg.kinds[kind]
 		var object := {"id": "a.thing", "kind": kind, "name": "物", "at": [96, 144], "properties": _defaults(spec.properties)}
@@ -289,13 +295,18 @@ func _registry(offsets: Dictionary) -> void:
 			var values: Variant = property.get("values", [])
 			if values is String: values = reg.templates.keys().filter(func(t): return reg.templates[t].kind == kind)
 			if property.has("min"): values = [property.min, property.max]
-			if property.has("ref"): values = ["", "b.start"]
+			if property.has("ref"):
+				values = ["", "b.start"]
+				if property.get("scope") == "room":
+					values = [""] + others.filter(func(other: Dictionary) -> bool: return other.kind in ([property.ref] if property.ref is String else property.ref)).map(func(other: Dictionary) -> String: return other.id)
 			for value in values: variants["%s=%s" % [key, value]] = object.properties.merged({key: _ints(value)}, true)
 		for label: String in variants:
 			var level: Dictionary = base.duplicate(true)
 			level.rooms.append(other.duplicate(true))
 			object.properties = variants[label]
 			level.rooms[0].objects.append(object.duplicate(true))
+			for other_object: Dictionary in others:
+				if other_object.id in object.properties.values(): level.rooms[0].objects.append(other_object.duplicate(true))
 			_usable(_load(JSON.stringify(level)).built, "%s %s" % [kind, label])
 	for kind: String in offsets:
 		var offset: Array = reg.kinds[kind].runtime.offset

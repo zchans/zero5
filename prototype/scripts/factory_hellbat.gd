@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+signal defeated(boss: Node)
+
 const Frames := preload("res://scripts/runtime/hellbat_frames.gd")
 const MAX_HP := 36
 const FIRST_LOCK := 66
@@ -20,6 +22,13 @@ var hp := MAX_HP
 var tick := 0
 var flash := 0
 var start_x := 216.0
+# The highest point of its flight is 26 px above this, the start of a dash at it.
+var ground_y := 141.0
+var dash := 160.0
+# The second phase adds a volley. The boss of the factory enters it by itself at half of
+# its health, one of a level when an event says so.
+var phase := 1
+var own_phases := true
 var facing := -1
 var track := 4
 var frame := 0
@@ -50,6 +59,9 @@ func _ready() -> void:
 	touch.add_child(_contact_shape)
 	add_child(touch)
 
+var dead: bool:
+	get: return hp == 0
+
 func recovering() -> bool:
 	return tick >= RECOVERY and tick < CONTACT_RESUMES
 
@@ -67,6 +79,7 @@ func take_damage(amount: int, _source: Vector2, _kind: String) -> void:
 		if is_instance_valid(_contact_shape):
 			_contact_shape.set_deferred("disabled", true)
 		clear_room_projectiles(get_parent())
+		defeated.emit(self)
 	queue_redraw()
 
 # The boss and its shots share the room created by RepairLab. An isolated
@@ -94,12 +107,12 @@ func _physics_process(_delta: float) -> void:
 	track = 4
 	frame = tick % 50
 	if tick < FIRST_LOCK:
-		position.y = 141 - 26*sin(tick*PI/FIRST_LOCK)
+		position.y = ground_y - 26*sin(tick*PI/FIRST_LOCK)
 	elif tick < DASH_WARNING:
 		track = 8
 		frame = tick - FIRST_LOCK
 		# Crossing half health late cannot introduce an unannounced volley.
-		if tick == FIRST_LOCK or (tick == SECOND_LOCK and hp <= MAX_HP / 2):
+		if tick == FIRST_LOCK or (tick == SECOND_LOCK and (phase == 2 or own_phases and hp <= MAX_HP / 2)):
 			shot_tick = FIRST_SHOT if tick == FIRST_LOCK else SECOND_SHOT
 			aim = (position + _muzzle()).direction_to(player.position)
 		if tick == shot_tick:
@@ -114,7 +127,7 @@ func _physics_process(_delta: float) -> void:
 			_contact_shape.position.y = -17
 		track = 19
 		frame = tick - DASH_START
-		position.x = lerpf(start_x, 272 - start_x, frame / float(RECOVERY - DASH_START - 1))
+		position.x = lerpf(start_x, start_x + facing * dash, frame / float(RECOVERY - DASH_START - 1))
 	elif tick == RECOVERY:
 		_contact_shape.shape.size = Vector2(30, 56)
 		_contact_shape.position.y = -30
@@ -133,6 +146,7 @@ func _volley() -> void:
 		shot.position = position + _muzzle()
 		shot.velocity = aim.rotated(angle) * 104
 		shot.projectile_gravity = 0
+		shot.set_meta(&"shooter", self)
 		get_parent().add_child(shot)
 		shot.collision_mask = 1
 

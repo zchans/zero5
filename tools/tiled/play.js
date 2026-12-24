@@ -67,9 +67,11 @@ zero5.push(function (z5) {
     function finish(run, result) {
         tiled.log("Zero5 " + result.text + (result.digest ? "，" + result.digest : "") + (result.session ? "，" + result.session : ""));
         if (run !== newest) return;  // a newer one took its place
-        const found = (result.errors || []).concat(result.hits || [], result.deaths || []);
-        const moments = found.concat((result.notes || []).map(text => ({ text })));
-        last = { map: run.map, name: run.name, result, moments, index: 0 };
+        const errors = result.errors || [], hurt = (result.hits || []).concat(result.deaths || []), found = errors.concat(hurt);
+        const told = hurt.concat(result.events || []).map((moment, i) => ({ moment, i }))
+            .sort((a, b) => a.moment.tick - b.moment.tick || a.i - b.i).map(entry => entry.moment);
+        const moments = errors.concat(told, (result.notes || []).map(text => ({ text })));
+        last = { map: run.map, name: run.name, result, moments, index: Math.max(0, moments.indexOf(found[0])) };
         if (tiled.openAssets.includes(run.map) && tiled.activeAsset !== run.map) tiled.activeAsset = run.map;
         say((run.name ? run.name + "　" : "") + result.text);
         if (found.length && !panel.visible()) panel.show();

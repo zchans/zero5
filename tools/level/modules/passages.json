@@ -9,7 +9,7 @@
   "extend": {
     "exit": {
       "gate": {"label": "通行条件", "type": "string", "values": ["style", "open", "shut"],
-        "labels": {"style": "按样式", "open": "一直开着", "shut": "一直封闭"}, "default": "style", "edit": "human"}
+        "labels": {"style": "按样式", "open": "开着", "shut": "封闭"}, "default": "style", "edit": "human"}
     }
   }
 }

@@ -13,6 +13,9 @@
         {"id": 1, "name": "player_start", "type": "class", "color": "#ff38b6ff", "drawFill": true, "members": [], "useAs": ["object"]},
         {"id": 2, "name": "guard", "type": "class", "color": "#ffff5a4f", "drawFill": true, "members": [], "useAs": ["object"]},
         {"id": 3, "name": "pad", "type": "class", "color": "#ff8be6cb", "drawFill": true, "members": [], "useAs": ["object"]},
-        {"id": 4, "name": "exit", "type": "class", "color": "#ffffd24a", "drawFill": true, "members": [], "useAs": ["object"]}
+        {"id": 4, "name": "exit", "type": "class", "color": "#ffffd24a", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 5, "name": "boss", "type": "class", "color": "#ffff8a3d", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 6, "name": "encounter", "type": "class", "color": "#ffb78bff", "drawFill": true, "members": [], "useAs": ["object"]},
+        {"id": 7, "name": "event", "type": "class", "color": "#ffffffff", "drawFill": true, "members": [], "useAs": ["object"]}
     ]
 }

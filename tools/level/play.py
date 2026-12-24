@@ -138,11 +138,53 @@ def summary(lines):
             "hits": moments(lines, "hit"), "deaths": moments(lines, "death")}
 
 
+def story(lines, names):
+    """What happened with encounters, for the panel of the editor: each with its object."""
+    return [{"tick": row["tick"], "object": row["object"], "text": "第 %d 帧，%s" % (row["tick"], row["text"])}
+            for row in happened(lines, names) if row["type"] in ("group", "arrive", "defeat", "event")]
+
+
+GROUP = {"start": "%s 开始", "wave": "%s 第 %d 波", "clear": "%s 清空"}
+ACTIONS = {"open": "打开 %s", "shut": "关上 %s", "start": "开始 %s", "phase": "%s 进第二阶段", "finish": "通关%s"}
+WHY = {"start": "从入口开始", "exit": "从 %s 进来", "death": "阵亡后重来", "key": "按键重来", "menu": "从菜单重来", "restart": "从入口重来"}
+
+
+def happened(lines, names):
+    """What went on tick by tick: encounters, events, deaths and rooms. `at` is the tick in the
+    room, which counts anew with every entry and stands still while a door is crossed."""
+    found = []
+    counts = {line["tick"]: line.get("in_room") for line in lines if line["type"] == "tick"}
+    for line in lines:
+        kind, who = line["type"], names.get(line.get("id"), line.get("id"))
+        if kind == "room":
+            why = WHY.get(line["why"], line["why"])
+            text = "进入 %s，%s" % (names.get(line["room"], line["room"]), why % names.get(line.get("by"), line.get("by")) if "%s" in why else why)
+        elif kind == "group":
+            text = GROUP[line["does"]] % ((who, line["wave"]) if line["does"] == "wave" else who)
+            text += "，之前清空过，不再出现" if line.get("kept") else ""
+        elif kind == "arrive":
+            text = "%s 出现" % who
+        elif kind == "defeat":
+            text = "%s 被击破" % who
+        elif kind == "event":
+            text = "%s：%s" % (who, ACTIONS[line["do"]] % names.get(line["target"], line["target"]))
+            text += "，第 %d 次" % line["count"] if line["count"] > 1 else ""
+            text += "，已经是这样，没有变化" if line.get("idle") else ""
+        elif kind == "death":
+            text = "阵亡"
+        elif kind == "clear":
+            text = "过关，%s" % names.get(line["by"], line["by"])
+        else:
+            continue
+        found.append({"tick": line["tick"], "at": counts.get(line["tick"], line.get("in_room")), "room": line["room"], "type": kind, "object": line.get("id", ""), "text": text})
+    return found
+
+
 def first_difference(old, new):
     """Where two runs part: the tick and what differs."""
     old, new = ([line for line in lines if line["type"] == "tick"] for lines in (old, new))
     for before, after in zip(old, new):
-        for key in ("room", "player", "hp", "state", "camera", "guards", "shots"):
+        for key in ("room", "player", "hp", "state", "camera", "guards", "bosses", "shots"):
             if before.get(key) != after.get(key):
                 return {"tick": after["tick"], "what": key, "before": before.get(key), "after": after.get(key)}
     if len(old) != len(new):
@@ -218,6 +260,7 @@ def play(map_path, base, source, entrance="", session=None, replay=None, headles
         names = names_of(level)
         for line in result["hits"] + result["deaths"]:
             line["name"] = names.get(line["by"], "")
+        result["events"] = story(lines, names)
         first, last = (lines[0], lines[-1]) if lines else ({}, {})
         if first.get("type") != "start":
             # Without a record the reasons are only on the console.

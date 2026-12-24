@@ -78,7 +78,7 @@ class CatalogTest(unittest.TestCase):
         self.assertIn('"%s": 0x1,' % data["terrain"]["solid"]["cell"], zone)
         lab = (ROOT / "prototype/scripts/repair_lab.gd").read_text(encoding="utf-8")
         guard = data["kinds"]["guard"]["properties"]
-        self.assertIn('"patrol": %d, "cooldown": %d}\n' % (guard["patrol"]["default"], guard["cooldown"]["default"]), zone)
+        self.assertIn('"patrol": %d, "cooldown": %d, "id": ""}\n' % (guard["patrol"]["default"], guard["cooldown"]["default"]), zone)
         self.assertIn("guard.patrol_distance = spec.patrol\n", lab)
         self.assertIn("guard.cooldown_ticks = spec.cooldown\n", lab)
         kinds = data["kinds"]

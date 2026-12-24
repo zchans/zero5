@@ -1,6 +1,6 @@
 # 关卡类型表与坐标约定
 
-地图用 [Tiled](https://www.mapeditor.org/) 编辑，存为 `levels/*.tmj`。地图里能放什么、每个属性的默认值和范围，都登记在 [catalog.json](catalog.json)。样例是 [levels/demo.tmj](../../levels/demo.tmj)，图块为原创灰盒。[levels/outpost.tmj](../../levels/outpost.tmj) 是验收时在 Tiled 里搭出来的，经过见[首版验收记录](ACCEPTANCE.md)。[levels/junction.tmj](../../levels/junction.tmj) 有三个房间，用来示范[连接](CONNECTIONS.md)。动手搭关卡见[在 Tiled 里搭关卡](../tiled/README.md)，本文讲格式。检查和导出的命令见[导出说明](EXPORT.md)，在游戏里打开见[试玩说明](PLAY.md)，让 AI 提修改方案见 [AI 助手](ASSISTANT.md)，比较和采纳见[方案说明](REVIEW.md)，提案的格式见[提案说明](PROPOSALS.md)。
+地图用 [Tiled](https://www.mapeditor.org/) 编辑，存为 `levels/*.tmj`。地图里能放什么、每个属性的默认值和范围，都登记在 [catalog.json](catalog.json)。样例是 [levels/demo.tmj](../../levels/demo.tmj)，图块为原创灰盒。[levels/outpost.tmj](../../levels/outpost.tmj) 是验收时在 Tiled 里搭出来的，经过见[首版验收记录](ACCEPTANCE.md)。[levels/junction.tmj](../../levels/junction.tmj) 有三个房间，用来示范[连接](CONNECTIONS.md)。[levels/ambush.tmj](../../levels/ambush.tmj) 示范[遭遇组和事件](ENCOUNTERS.md)。动手搭关卡见[在 Tiled 里搭关卡](../tiled/README.md)，本文讲格式。检查和导出的命令见[导出说明](EXPORT.md)，在游戏里打开见[试玩说明](PLAY.md)，让 AI 提修改方案见 [AI 助手](ASSISTANT.md)，比较和采纳见[方案说明](REVIEW.md)，提案的格式见[提案说明](PROPOSALS.md)。
 
 请用 Tiled 1.12.2。旧版 1.8.2 保存时会丢掉图层的 `class`，地图随即失效，其他版本没有试过。
 
@@ -13,7 +13,7 @@ python3 -B -m unittest discover -s tools/tests -p 'test_level_*.py'
 
 - **地图**　正交，16 × 16 px 图块，无限画布，图块数据用 Tiled 的 CSV 格式。自定义属性有 `schema_version`、`level_id`、`name`，以及 `start`，写进入关卡时用的出生点。
 - **房间**　顶层只能是图层组，每组一个房间，`class` 为 `room`，自定义属性有 `id`、`width`、`height`，显示名用图层组名。组偏移只决定房间在画布上摆在哪里，须为 16 的倍数，不影响房间内的任何坐标。宽高都不超过 16384 px。
-- **图层**　房间内按 `class` 区分 `terrain`（图块）、`objects`（对象）和 `links`（出口），每种最多一层。图层名只供显示，图层自身不设偏移。
+- **图层**　房间内按 `class` 区分 `terrain`（图块）、`objects`（对象）、`links`（出口）和 `events`（遭遇组和事件），每种最多一层。图层名只供显示，图层自身不设偏移。
 - **地形**　图块在图块集里的类别写地形名，如 `solid`。不放图块就是空的。可以用多个图块集，图块不翻转。
 - **对象**　Tiled 的类别写类型名，自定义属性 `id` 写编号。Tiled 自带的数字编号和对象名都不作引用。不旋转，不用 Tiled 的对象模板。名称都只有一行。
 - 图层和对象在 Tiled 里隐藏只影响编辑时的显示，照样导出。
@@ -33,12 +33,12 @@ python3 -B -m unittest discover -s tools/tests -p 'test_level_*.py'
 | `label` | 显示给人看的名称 |
 | `layer`、`shape`、`anchor` | 放在哪类图层、点还是矩形、坐标指哪里 |
 | `edit` | 谁能改。`any` 人和 AI，`human` 只有人，`fixed` 创建后不改。写在类型上管新增、移动和删除，写在属性上只管这个值 |
-| `height`、`min_width` | 矩形的固定高度和最小宽度 |
+| `height`、`min_width`、`min_height` | 矩形的固定高度、最小宽度和最小高度。不写 `height` 的矩形是区域，宽高都能改 |
 | `type`、`unit`、`min`、`max`、`step`、`values` | 属性的类型、单位和范围。`values` 写 `templates` 时，取该类型的全部模板 |
 | `labels` | `values` 里每个值显示给人看的名称 |
 | `format` | `id` 表示值要符合编号规则 |
 | `default` 或 `required` | 二选一。等于默认值的属性不必写进地图，写了也作默认值处理。登记为小数的属性写成整数也可以 |
-| `ref` | 属性值是某类对象的完整编号，空串表示没有 |
+| `ref`、`scope` | 属性值是某类对象的完整编号，空串表示没有。可以写几类，如 `["encounter", "boss"]`。`scope` 写 `room` 时只能指向同一个房间里的对象 |
 | `preview` | 画布上的颜色、轮廓，以及用哪个属性画范围 |
 | `runtime` | 对应的游戏组件和坐标偏移 |
 | `cell` | 该地形在[分区定义](../../prototype/FACTORY_ZONES.md)里的字符 |

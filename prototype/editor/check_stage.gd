@@ -54,8 +54,8 @@ func _check() -> void:
 	for room: Dictionary in loaded.level.rooms:
 		for item: Dictionary in room.objects:
 			if item.kind == "player_start": todo.get_or_add(room.id, item.id)
-	for fault: Dictionary in route.faults:
-		var finding := fault.merged({"rule": "link", "marks": []})
+	for fault: Dictionary in route.faults + loaded.events.faults:
+		var finding := fault.merged({"rule": "event" if fault in loaded.events.faults else "link", "marks": []})
 		if fault.at == null: finding.erase("at")
 		else:
 			finding.at = _point(fault.at)
@@ -73,8 +73,12 @@ func _check() -> void:
 		route = other.route
 	_finish()
 
-# What to mark for a fault: the mouth of an exit, or the player at a spawn.
+# What to mark for a fault: the mouth of an exit, an encounter or event, or the player at a spawn.
 func _mouth(fault: Dictionary) -> Rect2:
+	for room: Dictionary in loaded.level.rooms:
+		for item: Dictionary in room.objects:
+			if item.id in fault.objects and item.kind == "encounter": return Rect2(item.at, item.size)
+			if item.id in fault.objects and item.kind == "event": return Rect2(item.at - Vector2i(7, 7), Vector2(14, 14))
 	for index in route.size():
 		for way: Dictionary in route.ways(index):
 			if way.id in fault.objects: return Passage.mouth(way, route.zone(index).size.x)
@@ -99,6 +103,9 @@ func _check_room(index: int) -> void:
 			return Vector2i(_camera_target(center)) - Checks.VIEW / 2))
 		_landings(here, routes[-1])
 	for way: Dictionary in route.ways(index): _exit(here, way, routes)
+	for group: Dictionary in loaded.events.rooms[here.id].groups:
+		if group.trigger == "area": _area(group, routes)
+	for item: Dictionary in _objects("boss"): _boss(item)
 	await _guards(here, index)
 
 # A player who comes through a door walks from the left edge to the spawn.
@@ -137,14 +144,55 @@ func _spawns() -> void:
 		if why: _found("spawn", "fail" if why == "buried" else "risk", [item.id], feet, {"why": why, "marks": [_mark("bad", body)]})
 	for leaf: StaticBody2D in door: leaf.collision_layer = 1
 
+# --- encounters -------------------------------------------------------------------
+
+# Bosses are measured in _boss() and stay out of the rooms.
+func add_enemy(enemy: Dictionary) -> Node2D:
+	return super(enemy) if enemy.kind == "guard" else null
+
+# Whether one gets into an area, walking or on a ladder. Jumps are only looked at roughly.
+func _area(group: Dictionary, routes: Array) -> void:
+	var grounds := []
+	for ways: Array in routes: grounds.append_array(ways.map(func(way: Dictionary) -> Dictionary: return way.ground))
+	if grounds.is_empty(): return
+	var walks := grounds.map(func(ground: Dictionary) -> Rect2: return Rect2(ground.from - 7, ground.y - 30, ground.to - ground.from + 14, 30))
+	walks += Checks.ladders(world).map(func(ladder: Dictionary) -> Rect2: return Rect2(ladder.x - 8, ladder.top - 30, 16, ladder.foot - ladder.top + 30))
+	var touches := func(rect: Rect2) -> bool: return rect.intersects(group.area)
+	if walks.any(touches): return
+	var near := walks.any(func(walk: Rect2) -> bool:
+		return touches.call(walk.grow_individual(Rules.MAX_GAP, Checks.JUMP, Rules.MAX_GAP, map.size.y)))
+	_found("event", "note" if near else "risk", [group.id], group.area.get_center(), {"why": "jump" if near else "far",
+		"title": "走过去碰不到触发框" if near else "到不了触发框",
+		"more": "要跳起来或落下时才碰得到，可能从旁边绕过去。把框拉到地面" if near else "能站的地方都离它太远，敌人不会出现",
+		"marks": [_mark("bad", group.area)]})
+
+# All that the body of a boss covers: it hovers at both ends of its dash.
+func _boss(item: Dictionary) -> void:
+	var feet := Vector2(item.at)
+	var end := feet + Vector2(item.properties.dash * (1 if feet.x < map.size.x / 2.0 else -1), 0)
+	var body := func(at: Vector2, rise: int) -> Rect2: return Rect2(at.x - 15, at.y - 61 - rise, 30, 56 + rise)
+	var parts := {"hover": body.call(feet, 26), "dash": body.call(feet, 0).merge(body.call(end, 0)), "turn": body.call(end, 26)}
+	var space := world.get_world_2d().direct_space_state
+	for why: String in parts:
+		if Checks.has_room(space, parts[why].grow(-0.1)): continue
+		_found("boss", "fail", [item.id], feet, {"why": why, "to": _point(end), "outside": parts[why].position.x < 0 or parts[why].end.x > map.size.x,
+			"marks": [_mark("patrol", parts.dash), _mark("bad", parts[why])]})
+		return
+
 # --- guards ---------------------------------------------------------------------
 
 func _guards(here: Zone, index: int) -> void:
 	var ids := _ids("guard")
-	var guards := world.get_children().filter(func(node: Node) -> bool: return node is RmzClassicEnemy)
-	var summary := {"id": here.id, "guards": ids.size()}
+	var events := loaded.events
+	var there := {}
+	for node in world.get_children(): if node is RmzClassicEnemy: there[node.get_meta(&"id")] = node
+	var summary := {"id": here.id, "guards": ids.size(), "bosses": _ids("boss").size()}
 	rooms.append(summary)
 	if ids.is_empty(): return
+	# Those who come later are put in their places for a moment.
+	var later := _objects("guard").filter(func(item: Dictionary) -> bool: return not there.has(item.id))
+	for item: Dictionary in later: there[item.id] = _add_guard({"id": item.id, "at": Vector2(item.at)}.merged(item.properties))
+	var guards := ids.map(func(id: String) -> RmzClassicEnemy: return there[id])
 	var space := world.get_world_2d().direct_space_state
 	var patrols: Array[Rect2] = []
 	for i in ids.size():
@@ -152,8 +200,12 @@ func _guards(here: Zone, index: int) -> void:
 		var box := _guard_body(guard)
 		box.position += guard.origin - guard.global_position
 		patrols.append(box.grow_individual(guard.patrol_distance, 0, guard.patrol_distance, 0))
-		# The player comes from where the room is entered, the first way in if there are more.
-		var side := -1 if here.spawn.x <= guard.origin.x else 1
+		# The player comes from where the room is entered, the first way in if there are more,
+		# or from where the guard is called up.
+		var from := float(here.spawn.x)
+		for group: Dictionary in events.rooms[here.id].groups:
+			if group.trigger == "area" and events.group_has(group, ids[i]): from = group.area.get_center().x
+		var side := -1 if from <= guard.origin.x else 1
 		var result := Checks.patrol(space, player, guard.origin, box, guard.patrol_distance, side)
 		if result.failed.is_empty() and result.stand.is_finite(): continue
 		var marks := [_mark("patrol", patrols[i]), _mark("bad", box)]
@@ -174,42 +226,58 @@ func _guards(here: Zone, index: int) -> void:
 		_found("guard", "fail", [ids[i]], guard.origin, {"failed": failed, "side": side, "overlap": result.overlap,
 			"stand": _point(result.stand + Vector2(0, 15)) if result.stand.is_finite() else null, "marks": marks,
 			"played": _defeats(ids[i])})
-	_close(ids, patrols)
-	var crowd := Checks.Crowd.new(Rect2i(Vector2i.ZERO, map.size))
+	_close(ids, patrols, here.id)
+	var width := _guard_body(guards[0]).size.x
+	# Those who are sure to be there together are watched as one set.
+	var sets := [ids.filter(func(id: String) -> bool: return not later.any(func(item: Dictionary) -> bool: return item.id == id))]
+	for group: Dictionary in events.rooms[here.id].groups:
+		if not group.begins: continue
+		for wave: Array in group.waves: sets.append(wave.slice(0, group.limit).map(func(enemy: Dictionary) -> String: return enemy.id))
+	var crowds := sets.map(func(_who: Array) -> Checks.Crowd: return Checks.Crowd.new(Rect2i(Vector2i.ZERO, map.size)))
+	var crowd := Checks.Crowd.new(Rect2i(Vector2i.ZERO, map.size))  # all of them, for where they get to
 	for tick in WATCH:
-		if not guards.all(is_instance_valid): break
+		if not guards.all(func(guard: Variant) -> bool: return is_instance_valid(guard)): break
 		var boxes: Array[Rect2] = []
-		for guard: RmzClassicEnemy in guards: boxes.append(_guard_body(guard))
+		for guard in guards: boxes.append(_guard_body(guard))
 		crowd.watch(boxes)
+		for i in sets.size():
+			var some: Array[Rect2] = []
+			for k in ids.size(): some.append(boxes[k] if ids[k] in sets[i] else Rect2())
+			crowds[i].watch(some)
 		await get_tree().physics_frame
+	for item: Dictionary in later: if is_instance_valid(there[item.id]): there[item.id].free()
+	var full: Array[Dictionary] = []
+	for one: Checks.Crowd in crowds: for screen in one.full: Checks.Crowd._keep(full, screen)
 	var potential := crowd.potential(patrols)
-	summary.merge({"most": crowd.most.count, "potential": potential.count, "ticks": crowd.ticks})
+	var most := func(screen: Dictionary) -> int: return events.most(here.id, screen.who.map(func(i: int) -> String: return ids[i]))
+	var screens := Checks.Crowd.screens(crowd.bounds, potential.boxes)
+	if screens: potential.count = maxi(screens.map(most).max(), mini(potential.count, Rules.MAX_VISIBLE))
+	summary.merge({"most": crowds.map(func(one: Checks.Crowd) -> int: return one.most.count).max(), "potential": potential.count, "ticks": crowd.ticks})
 	# What was seen says more than what is possible with the same guards.
-	var possible := Checks.Crowd.screens(crowd.bounds, potential.boxes).filter(func(screen: Dictionary) -> bool:
-		return not crowd.full.any(func(other: Dictionary) -> bool:
+	var possible := screens.filter(func(screen: Dictionary) -> bool:
+		return most.call(screen) > Rules.MAX_VISIBLE and not full.any(func(other: Dictionary) -> bool:
 			var common: int = screen.who.filter(func(i: int) -> bool: return i in other.who).size()
 			return common == mini(screen.who.size(), other.who.size())))
-	var width := _guard_body(guards[0]).size.x if is_instance_valid(guards[0]) else 18.0
-	for screen: Dictionary in crowd.full + possible:
+	for screen: Dictionary in full + possible:
 		var who: Array = screen.who.map(func(i: int) -> String: return ids[i])
 		var boxes: Array = screen.get("boxes", potential.boxes)
 		var played := _crowds(here.id, who, patrols[0].size.y, width)
 		var level := "fail" if screen.has("tick") or played.get("count", 0) > Rules.MAX_VISIBLE else "risk"
 		# Guards that hold a gate are fought together on purpose.
 		if passages.any(func(out: Passage) -> bool: return out.outgoing == Passage.Kind.LOCK and out.way.gate == "style"): level = "note"
-		var more := {"count": who.size(), "ticks": crowd.ticks, "locked": level == "note", "played": played,
+		var more := {"count": who.size() if screen.has("tick") else most.call(screen), "ticks": crowd.ticks, "locked": level == "note", "played": played,
 			"marks": [_view(screen.at)] + screen.who.map(func(i: int) -> Array: return _mark("bad", boxes[i]))}
 		if screen.has("tick"): more.tick = screen.tick
 		_found("crowd", level, who, Rect2(screen.at, Checks.VIEW).get_center(), more)
 
 # Guards that can stand in each other look like one, and shoot like two. Those that
 # are joined by others are one finding.
-func _close(ids: Array, patrols: Array[Rect2]) -> void:
+func _close(ids: Array, patrols: Array[Rect2], room: String) -> void:
 	var group := range(ids.size())
 	var pairs := []
 	for i in ids.size():
 		for j in range(i + 1, ids.size()):
-			if not patrols[i].intersection(patrols[j]).has_area(): continue
+			if not patrols[i].intersection(patrols[j]).has_area() or loaded.events.most(room, [ids[i], ids[j]]) < 2: continue
 			pairs.append([i, j])
 			var old: int = group[j]
 			group = group.map(func(of: int) -> int: return group[i] if of == old else of)

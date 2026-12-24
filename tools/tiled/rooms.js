@@ -19,12 +19,11 @@ zero5.push(function (z5) {
     const STATES = {
         open: { color: 0x4dffb8, text: "" },
         wait: { color: 0xffd23f, text: "清掉守卫才开" },
+        event: { color: 0xffd23f, text: "等事件打开" },
         shut: { color: 0xff4a4a, text: "封闭", gap: 10 },
         end: { color: 0xffffff, text: "" },
         broken: { color: 0xff4a4a, text: "目标不存在", gap: 10 }
     };
-    // Numbers in the picture: five rows of three px, each digit here holds the bits of one.
-    const GLYPHS = ["75557", "26227", "71747", "71717", "55711", "74717", "74757", "71111", "75757", "75717"];
 
     let drag = null;          // { exit, x, y, to, map }, positions on the canvas; `map` is the content
     let status = "", page = 0;
@@ -52,14 +51,16 @@ zero5.push(function (z5) {
     // a room without a number is not found, one that is not `entered` lies behind closed exits.
     function read(map) {
         const rooms = z5.rooms(map).map(room => ({ room, id: room.property("id"), number: 0, ways: [], spawns: [], entered: false }));
-        const spawns = {};
-        for (const here of rooms)
+        const spawns = {}, events = z5.events.read(map);
+        for (const here of rooms) {
+            here.finishers = events.finishers(here.id);
             for (const object of z5.objects(here.room)) {
                 if (object.className === "player_start") {
                     here.spawns.push(object);
                     spawns[z5.fullId(object)] = { here, object };
                 } else if (object.className === "exit") here.ways.push({ exit: object, id: z5.fullId(object), here });
             }
+        }
         for (const here of rooms) {
             here.ways.sort((a, b) => a.id < b.id ? -1 : 1);
             for (const way of here.ways) {
@@ -67,8 +68,10 @@ zero5.push(function (z5) {
                 way.style = z5.value(way.exit, "style");
                 way.target = target;
                 way.to = spawns[target] || null;
-                way.shut = gate === "shut";
-                way.state = !target ? way.shut ? "shut" : "end" : !way.to ? "broken" : way.shut ? "shut"
+                const opened = gate === "shut" && events.openers(way.id).length > 0;
+                way.shut = gate === "shut" && !opened;  // for good
+                way.ends = !target && !way.shut;
+                way.state = target && !way.to ? "broken" : way.shut ? "shut" : opened ? "event" : !target ? "end"
                     : gate === "style" && way.style === "lock" ? "wait" : "open";
             }
         }
@@ -135,9 +138,12 @@ zero5.push(function (z5) {
                     if (x < u + s && u < x + w && y < v + t && v < y + h) fault("overlap", placed(way.exit) + " 和 " + named(other.exit) + " 叠在一起", here, [way, other]);
                 }
             });
-        const ends = played.filter(way => way.state === "end" && way.here.entered);
-        if (ends.length > 1) for (const way of ends) fault("end", "从 " + placed(way.exit) + " 出去就通关，共有 " + ends.length + " 处", way.here, [way]);
-        if (!ends.length) fault("endless", "走得到的房间里没有能通关的出口", null);
+        const ends = [];
+        for (const here of entered.slice().sort((a, b) => a.number - b.number))
+            ends.push(...here.finishers.map(event => ({ here, event })), ...here.ways.filter(way => way.ends));
+        if (ends.length > 1) for (const { here, event, exit, id } of ends)
+            fault("end", (event ? placed(event.object) + " 会通关" : "从 " + placed(exit) + " 出去就通关") + "，共有 " + ends.length + " 处", here, [{ id: event ? event.id : id }]);
+        if (!ends.length) fault("endless", "走得到的房间里没有能通关的出口或事件", null);
         else {
             const home = reach(ends.map(way => way.here), here => entered.filter(from => out(from).includes(here)));
             for (const here of entered) if (!home.includes(here)) fault("stuck", "进了" + here.room.name + "就到不了终点", here);
@@ -151,7 +157,7 @@ zero5.push(function (z5) {
     // What table and picture are made of, to notice when it changes.
     const content = map => JSON.stringify([map.fileName, map.property("start"), z5.rooms(map).map(room =>
         [room.id, room.name, room.property("id"), room.offset.x, room.offset.y, size(room), z5.locked(room),
-            z5.objects(room).filter(object => ["exit", "player_start"].includes(object.className))
+            z5.objects(room).filter(object => ["exit", "player_start", "encounter", "event", "boss", "guard"].includes(object.className))
                 .map(object => [object.id, object.name, object.className, object.x, object.y, object.properties()])])]);
 
     // --- the picture ------------------------------------------------------------------
@@ -175,30 +181,8 @@ zero5.push(function (z5) {
         return onCanvas(z5.roomOf(exit.layer), x + w / 2, y + h / 2);
     };
 
-    // Points are pairs here: the engine of Tiled mixes up two parameters that are taken apart.
-    function arrow(picture, from, to, color, thick, gap) {
-        const long = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
-        const dx = (to[0] - from[0]) / long, dy = (to[1] - from[1]) / long;
-        picture.line(from[0], from[1], to[0], to[1], color, thick, gap);
-        for (const side of [-1, 1]) picture.line(to[0], to[1], to[0] - 14 * dx + side * 8 * dy, to[1] - 14 * dy - side * 8 * dx, color, thick);
-    }
-
-    // Frames that lie around each other, the first one at x, y.
-    function frames(picture, x, y, w, h, color, count) {
-        for (let wide = 0; wide < count; wide++) picture.frame(x - wide, y - wide, w + 2 * wide, h + 2 * wide, color);
-    }
-
     // The body of a player who stands there.
-    const player = (picture, feet, color, count) => frames(picture, feet[0] - 7, feet[1] - 30, 15, 30, color, count);
-
-    function digits(picture, number, x, y, scale, color) {
-        for (const digit of String(number).padStart(2, "0")) {
-            [...GLYPHS[digit]].forEach((bits, row) => [4, 2, 1].forEach((bit, column) => {
-                if (bits & bit) picture.fill(x + column * scale, y + row * scale, scale, scale, color);
-            }));
-            x += 4 * scale;
-        }
-    }
+    const player = (picture, feet, color, count) => picture.frames(feet[0] - 7, feet[1] - 30, 15, 30, color, count);
 
     // Which way a player goes on who has arrived, as [x, y].
     function heading(way) {
@@ -230,8 +214,8 @@ zero5.push(function (z5) {
         for (const here of table.rooms) {
             const from = onCanvas(here.room, 0, 0), all = size(here.room);
             const color = !here.number ? STATES.broken.color : here.entered ? 0xffffff : STATES.wait.color;
-            frames(picture, from[0], from[1], all[0], all[1], light(color, here.entered ? 176 : 255), here.entered ? 1 : 3);
-            if (here.number) digits(picture, here.number, from[0] + 8, from[1] + 8, 4, light(color, 200));
+            picture.frames(from[0], from[1], all[0], all[1], light(color, here.entered ? 176 : 255), here.entered ? 1 : 3);
+            if (here.number) picture.digits(String(here.number).padStart(2, "0"), from[0] + 8, from[1] + 8, 4, light(color, 200));
             else for (let at = 32; at < all[0] + all[1]; at += 32)
                 picture.line(from[0] + Math.min(at, all[0]), from[1] + Math.max(0, at - all[0]),
                     from[0] + Math.max(0, at - all[1]), from[1] + Math.min(at, all[1]), light(color, 90));
@@ -242,13 +226,13 @@ zero5.push(function (z5) {
             const { color, gap } = STATES[way.state], area = mouth(way.exit), corner = onCanvas(here.room, area[0], area[1]);
             const own = chosen.includes(way.exit.id) || !!way.to && chosen.includes(way.to.object.id);
             picture.fill(corner[0], corner[1], area[2], area[3], light(color, own ? 150 : 80));
-            frames(picture, corner[0], corner[1], area[2], area[3], strong(color), own ? 3 : 2);
+            picture.frames(corner[0], corner[1], area[2], area[3], strong(color), own ? 3 : 2);
             const from = middle(way.exit);
             if (way.to) {
                 const to = head(way.to.object), go = heading(way), side = go[0] || 1;
-                arrow(picture, from, to, strong(color), own ? 5 : 3, gap);
+                picture.arrow(from, to, strong(color), own ? 5 : 3, gap);
                 const start = [to[0] + 14 * side, to[1] + 6 - 8 * go[1]];
-                arrow(picture, start, [start[0] + 16 * go[0], start[1] + 16 * go[1]], strong(color), 2);
+                picture.arrow(start, [start[0] + 16 * go[0], start[1] + 16 * go[1]], strong(color), 2);
             } else if (way.state === "broken") for (const side of [-1, 1])
                 picture.line(from[0] - 12, from[1] - side * 12, from[0] + 12, from[1] + side * 12, strong(color), 3);
         }
@@ -271,7 +255,7 @@ zero5.push(function (z5) {
             const high = [0, 1].map(i => Math.ceil((Math.max(from[i], to[i]) + 40) / CELL) * CELL);
             const picture = z5.picture(low[0], low[1], high[0] - low[0], high[1] - low[1]);
             const color = drag.to || drag.at ? 0xffffffff : 0xffb0b0b0;
-            arrow(picture, from, to, color, 5);
+            picture.arrow(from, to, color, 5);
             if (drag.at || drag.to) player(picture, [to[0], to[1] + CHEST], color, 3);
             pictures.push(picture);
         }
@@ -371,6 +355,7 @@ zero5.push(function (z5) {
     }
 
     function press(map, button, x, y) {
+        if (button === 4) return;  // moves the view
         if (button !== 1) {
             if (!drag) return z5.author.setMode("");
             drag = null;

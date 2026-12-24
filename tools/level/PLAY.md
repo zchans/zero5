@@ -11,7 +11,7 @@ python3 tools/level/export.py levels/demo.tmj &&
 
 改了地图就重新导出。`&&` 不要省：地图有错时导出会失败并保留上一次的文件，单独运行第二条命令打开的就是旧布局。过关后按重试会重新读取文件，阵亡后的重试不会。`--level` 的相对路径从仓库根目录算起。
 
-关卡沿用[修理工厂的流程](../../prototype/FACTORY_ZONES.md)，角色、守卫、踏板、镜头、门和重试都是同一份代码。走进没有填通往的出口就过关。
+关卡沿用[修理工厂的流程](../../prototype/FACTORY_ZONES.md)，角色、守卫、踏板、镜头、门和重试都是同一份代码。走进没有填通往的出口就过关，也可以用[事件](ENCOUNTERS.md)通关。
 
 ## 文件有问题时
 
@@ -37,11 +37,12 @@ demo.json：intro.guard-a：这个版本的游戏还没有类型 turret
 | [level_loader.gd](../../prototype/scripts/runtime/level_loader.gd) | 读文件，核对版本、字段、数值和编号 |
 | [level_builder.gd](../../prototype/scripts/runtime/level_builder.gd) | 认识每种类型，把房间翻成分区定义 |
 | [level_passages.gd](../../prototype/scripts/runtime/level_passages.gd) | 房间之间的连接，找出对不上的地方 |
-| [level_stage.gd](../../prototype/scripts/level_stage.gd) | 打开文件，显示错误页 |
+| [level_events.gd](../../prototype/scripts/runtime/level_events.gd) | 遭遇组、波次和事件，找出对不上的地方 |
+| [level_stage.gd](../../prototype/scripts/level_stage.gd) | 打开文件，显示错误页，生成敌人，开关门 |
 
 巡逻半径至少为 1，因为 0 会让守卫每帧转身。需要站定的守卫由 ED15 接入，朝向也还没有登记。
 
-坐标偏移只在场景生成对象时加一次。守卫和门使用本地素材，没有守卫和门的关卡不需要。
+坐标偏移只在场景生成对象时加一次。守卫和门使用本地素材，没有守卫、首领和门的关卡不需要。
 
 ## 测试
 
@@ -50,10 +51,11 @@ G="tools/godot-4.7/Godot_v4.7-stable_linux.x86_64 --headless --fixed-fps 60 --pa
 $G res://tests/level_loader_test.gd    # 样例逐项核对、类型表、各类错误和 400 份随机改坏的文件
 $G res://tests/level_play_test.gd      # 真实按键通关、死亡重试、改一处地图后只变一处
 $G res://tests/level_passages_test.gd  # 三个房间的分支、封闭的门、梯井，以及换房间时重试
+$G res://tests/level_events_test.gd    # 波次、上限、延迟、重试、清空开门、首领阶段和循环，逐帧核对
 $G res://tests/editor_demo_test.gd     # 设计者在 Tiled 里搭的前哨，按那一局的按键逐帧重走到出口
 ```
 
-三个通关测试从 `levels/` 的地图现场导出，需要 `python3`。前哨的按键存在 [editor_demo.json](../../prototype/tests/fixtures/editor_demo.json)，改了 `levels/outpost.tmj` 或角色手感后要重新打一局，换法见[首版验收记录](ACCEPTANCE.md#更换样例的回放)。
+这些测试从 `levels/` 的地图现场导出，需要 `python3`。前哨的按键存在 [editor_demo.json](../../prototype/tests/fixtures/editor_demo.json)，改了 `levels/outpost.tmj` 或角色手感后要重新打一局，换法见[首版验收记录](ACCEPTANCE.md#更换样例的回放)。
 
 ## 从代码里打开
 

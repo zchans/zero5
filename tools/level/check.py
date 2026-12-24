@@ -175,7 +175,9 @@ def about_close(finding, names, _rooms):
 
 def about_crowd(finding, names, _rooms):
     who = "、".join(names[item] for item in finding["objects"])
-    view = "左上角在 %s 的一屏里有 %d 名守卫：%s" % (spot(finding["marks"][0][1:3]), finding["count"], who)
+    fewer = finding["count"] < len(finding["objects"])  # of an encounter not all are there at once
+    view = "左上角在 %s 的一屏里%s %d 名守卫：%s" % (spot(finding["marks"][0][1:3]), "放得下这些守卫，按波次和同时在场上限会有" if fewer else "有",
+                                        finding["count"], who)
     seconds = finding["ticks"] / play.TICKS
     if "tick" in finding:
         lines = [("模拟", "%s，最多允许 2 名。观察守卫巡逻 %.0f 秒，第 %d 帧时走到这样的位置" % (view, seconds, finding["tick"]))]
@@ -234,6 +236,15 @@ def about_link(finding, names, _rooms):
     return finding["title"], [("说明", more)]
 
 
+about_event = about_link
+
+
+def about_boss(finding, _names, _rooms):
+    part = {"hover": "在脚点上方悬停时", "dash": "冲到 x=%d 的路上" % round(finding["to"][0]), "turn": "冲到 x=%d 再升起时" % round(finding["to"][0])}[finding["why"]]
+    return "会飞进地形", [("估算", "%s身体%s。首领从脚点朝房间中间冲刺，来回飞，改冲刺距离或脚点" % (
+        part, "有一部分在房间外" if finding["outside"] else "和地形重叠"))]
+
+
 def tell(result):
     """Adds a `text` for people to the result and to everything that it lists."""
     if "findings" in result:
@@ -241,8 +252,9 @@ def tell(result):
         result["verdict"] = "fail" if not result["ok"] else "pending" if pending else "pass"
         counts = ["%d %s%s" % (count, "条" if key == "note" else "处", label) for key, label in LEVELS.items()
                   if (count := sum(finding["level"] == key for finding in result["findings"]))]
-        result["text"] = "%s，查了 %d 个房间、%d 名守卫%s" % (
-            "，".join(counts) or "没有发现问题", len(result["rooms"]), sum(room["guards"] for room in result["rooms"]),
+        bosses = sum(room["bosses"] for room in result["rooms"])
+        result["text"] = "%s，查了 %d 个房间、%d 名守卫%s%s" % (
+            "，".join(counts) or "没有发现问题", len(result["rooms"]), sum(room["guards"] for room in result["rooms"]), "、%d 个首领" % bosses if bosses else "",
             {"fail": "，还不能验收", "pending": "，%d 处待实测" % pending, "pass": ""}[result["verdict"]])
     else:
         result["text"] = "没有检查，%d 处错误" % len(result["errors"])

@@ -428,7 +428,7 @@ run("delete", () => {
     m.undo(); asks = []; answer = false;
     select(m, "intro.start", "intro.exit");  // the exit goes too, so it is not listed
     a.remove(m);
-    out.together = [asks[0].includes("关卡起点"), asks[0].includes("intro.exit 的")];
+    out.together = [asks[0].includes("关卡起点"), asks[0].includes("intro.exit")];
     select(m, "intro.guard-a", "intro.pad-1"); asks = [];
     out.plain = [step(m, () => a.remove(m)), asks.length, list(z.rooms(m)[0])];
     return out;
