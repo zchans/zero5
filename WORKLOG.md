@@ -589,3 +589,13 @@
 - 遗留　尚未合入主线，未接入关卡。预告辨识度需人工确认，战斗手感和攻击判定留待后续玩法任务验证。
 - 额度　未知，缺少可靠读数，按不足处理，保存本轮后暂停。
 - 下一步　审核 AS01 的 tools/assets/README.md 及九套原尺寸预览。合入后 AM01 和 AE01 按 tasks/ASSETS.md 制作首关教学屏与敌人变体。
+
+## 2026-12-24T03:31:10Z | AS01 | Codex | 已完成
+- 开始时间　2026-12-24T03:28:44Z
+- 基线　agent/Codex-AS01-b6997349，71ecf69，已核实原 AS01 领取记录 b6997349。
+- 改动　按用户要求保存本轮美术经验，结合灰稿和彩稿的实测差异，记录参考选择、三格试画、换脚、预告辨认、特效分层和验收方法。
+- 文件　tools/assets/as01/README.md 和三张自制示例图，tasks/ASSETS.md 与 tools/assets/README.md 增加入口。示例放在工具目录，未改运行素材。
+- 验证　Pandoc 解析 GFM 图表，核对复盘链接、图片解码和两版接地中点。运行 tools/assets/check.py 和 python3 -m unittest tools.tests.test_assets，九套素材与 31 项专项通过。preview.py 两招各跑亮暗底和两种尺寸。纯文档改动沿用上一轮 Godot 与打包结果。
+- 遗留　待审核合入，实际关卡内支撑脚、攻击判定和预告反应时间需接入后试玩。
+- 额度　未知，按不足处理，保存本轮后暂停。
+- 下一步　复核 tools/assets/as01/README.md 的两个动作示例。AS01 合入后，AE01 按 tasks/ASSETS.md 检查负重搬运兵的磁钩遮挡和贴墙挣扎动作。

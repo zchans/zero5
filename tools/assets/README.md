@@ -1,6 +1,6 @@
 # AS01 公共动作与预览
 
-[素材任务书](../../tasks/ASSETS.md) · [彩稿来源与校验值](../../prototype/assets/stages/common/SOURCE.md)
+[素材任务书](../../tasks/ASSETS.md) · [灰稿与彩稿对照、步态和攻击预告复盘](as01/README.md) · [彩稿来源与校验值](../../prototype/assets/stages/common/SOURCE.md)
 
 需要 Python 3.10+ 和 Pillow 10+。以下命令从仓库根目录执行。素材检查与预览只读取指定素材目录，不依赖原作文件、游戏引擎或网络。
 
