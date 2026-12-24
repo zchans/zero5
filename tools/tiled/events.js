@@ -273,8 +273,10 @@ zero5.push(function (z5) {
 
     // Puts enemies into a group, or takes them out of theirs for null.
     function join(map, enemies, group) {
-        change(map, enemies, "group", group ? z5.fullId(group) : "");
-        return say(enemies.map(named).join("、") + (group ? " 归 " + named(group) : " 不归任何组，进房间时就在")) || true;
+        const id = group ? z5.fullId(group) : "", names = enemies.map(named).join("、");
+        if (enemies.every(enemy => z5.value(enemy, "group") === id)) return say(group ? "已经是这样：" + names + " 归 " + named(group) : names + " 本来就不归任何组");
+        if (!change(map, enemies, "group", id)) return false;
+        return say(names + (group ? " 归 " + named(group) : " 不归任何组，进房间时就在")) || true;
     }
 
     // A place for the marker of an event: above what it is about, beside the markers there.
@@ -370,13 +372,13 @@ zero5.push(function (z5) {
 
     // The area with these edges at the mouse, in steps like those of the panel of the levels.
     function resized(room, object, edges, x, y, fine) {
-        const step = fine ? 1 : z5.author.settings.step, least = z5.kind(object).min_width, all = size(room);
+        const step = fine ? 1 : z5.author.settings.step, least = z5.kind(object).min_width, low = 8, all = size(room);
         const to = [x, y].map((value, i) => clamp(Math.round(value / step) * step, 0, all[i]));
         const sides = [object.x, object.y, object.x + object.width, object.y + object.height];
         if (edges[0]) sides[0] = Math.min(to[0], sides[2] - least);
-        if (edges[1]) sides[1] = Math.min(to[1], sides[3] - 8);
+        if (edges[1]) sides[1] = Math.min(to[1], sides[3] - low);
         if (edges[2]) sides[2] = Math.max(to[0], sides[0] + least);
-        if (edges[3]) sides[3] = Math.max(to[1], sides[1] + 8);
+        if (edges[3]) sides[3] = Math.max(to[1], sides[1] + low);
         return [sides[0], sides[1], sides[2] - sides[0], sides[3] - sides[1]];
     }
 
@@ -442,9 +444,10 @@ zero5.push(function (z5) {
         const object = hit(room, x, y), kind = object ? object.className : "";
         z5.author.select(map, room, object ? [object] : []);
         const edges = kind === "encounter" && edgesAt(object, x, y);
-        if (object && kind !== "event" && free(object.layer))
+        const held = object && kind !== "event";
+        if (held && free(object.layer))
             drag = Object.assign({ room, start: [x, y], moved: false, map: content(map) }, edges ? { area: object, edges } : { from: object });
-        say({ guard: "拖到遭遇组的框上，就归那一组", boss: "拖到遭遇组的框上，或拖到出口上", exit: "从遭遇组或首领拖到这里",
+        if (drag || !held) say({ guard: "拖到遭遇组的框上，就归那一组", boss: "拖到遭遇组的框上，或拖到出口上", exit: "从遭遇组或首领拖到这里",
             encounter: edges ? "拖动改大小" : "拖到出口上清空开门，拖到敌人上收进组", event: "在面板里改这条事件" }[kind] || "从敌人、遭遇组或首领拖起");
         draw(map, [x, y]);
     }
@@ -614,15 +617,20 @@ zero5.push(function (z5) {
         const locked = objects.some(object => z5.locked(object.layer));
         const field = (key, list = objects) => {
             const spec = z5.kind(list[0]).properties[key], value = z5.value(list[0], key), save = next => { change(map, list, key, next); draw(map); renew(); };
+            // A number that none of them has, so that each one that can be meant is a change.
+            const mixed = list.some(object => z5.value(object, key) !== value);
             if (spec.values) ui.choice(spec.label, spec.values.map(v => [v, spec.labels[v]]), value, save, !locked);
+            else if (mixed) ui.number(spec.label, { min: spec.min - 1, max: spec.max, suffix: "（不一样）" }, spec.min - 1, next => { if (next >= spec.min) save(next); }, !locked);
             else ui.number(spec.label, { min: spec.min, max: spec.max, suffix: z5.unit(spec) }, value, save, !locked);
         };
         // Objects of one kind in this room.
         const pick = (key, kind, empty) => {
             const value = z5.value(objects[0], key), fits = here.groups.concat(here.enemies, here.exits).filter(thing => thing.object.className === kind);
             const options = [["", empty]].concat(fits.map(thing => [thing.id, named(thing.object)]));
-            if (!options.some(option => option[0] === value)) options.push([value, called(map, value) + "（选错了）"]);
-            ui.choice(z5.kind(objects[0]).properties[key].label, options, value, next => { change(map, objects, key, next); draw(map); renew(); }, !locked);
+            const mixed = objects.some(object => z5.value(object, key) !== value);
+            if (mixed) options.unshift([null, "（不一样）"]);
+            else if (!options.some(option => option[0] === value)) options.push([value, called(map, value) + "（选错了）"]);
+            ui.choice(z5.kind(objects[0]).properties[key].label, options, mixed ? null : value, next => { if (next !== null) change(map, objects, key, next); draw(map); renew(); }, !locked);
         };
         if (enemies.length) {
             pick("group", "encounter", "（不归组，进房间就在）");

@@ -304,8 +304,8 @@
                          "type":"event",
                          "visible":true,
                          "width":0,
-                         "x":232,
-                         "y":40
+                         "x":208,
+                         "y":24
                         }],
                  "opacity":1,
                  "type":"objectgroup",

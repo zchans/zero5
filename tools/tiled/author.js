@@ -709,7 +709,8 @@ zero5.push(function (z5) {
                     const spec = kind.properties[key], id = spec.ref && z5.value(object, key), target = id && z5.find(map, id);
                     if (!id) continue;
                     const where = z5.fullId(object) + (object.className === "exit" ? " 通往的 " : " 的“" + spec.label + "” ") + id;
-                    if (!target || !z5.refs(spec).includes(target.className)) found.push(where + " 不存在");
+                    if (!target) found.push(where + " 不存在");
+                    else if (!z5.refs(spec).includes(target.className)) found.push(where + " 不是" + z5.refs(spec).map(kind => kinds()[kind].label).join("或"));
                     else if (spec.scope === "room" && z5.roomOf(target.layer) !== room) found.push(where + " 在别的房间里");
                 }
             }
