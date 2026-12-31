@@ -350,7 +350,7 @@ class PermissionTest(unittest.TestCase):
 
         enemy, tuning = (lambda pattern: number("rmz_classic_enemy", pattern)), (lambda pattern: number("feel_tuning", pattern))
         aim, shot = enemy(r"_set_state\(&\"fire\", (\d+), 0\)"), enemy(r"HUNTER_SHOT_TICK := (\d+)")
-        pause = enemy(r"state_ticks <= 0:\n\t+cooldown_ticks = (\d+)\n\t+_set_state\(&\"patrol\"")
+        pause = enemy(r"hunter_rest := (\d+)")
         shots = enemy(r"MAX_HP := \[(\d+),") / tuning(r"BUSTER_NORMAL_DAMAGE := (\d+)")
         told = "".join(context.RULES)
         for words, value in {
@@ -358,8 +358,8 @@ class PermissionTest(unittest.TestCase):
             "左右相距不超过 %g px": number("factory_guard", r"minf\(max_x, (\d+)\)"),
             "高低差不超过 %g px": number("factory_guard", r"minf\(max_y, (\d+)\)"),
             "瞄准 %g 帧": aim - shot,
-            "上方 %g px": enemy(r"direction\) \* 13\.0, -([\d.]+)\)\)"),
-            "飞出，每秒 %g px": enemy(r"direction\) \* ([\d.]+), 0\), Vector2\(float\(direction\) \* 13"),
+            "上方 %g px": enemy(r"direction\) \* 13\.0, -([\d.]+)\) \* hunter_size"),
+            "飞出，每秒 %g px": enemy(r"hunter_speed := ([\d.]+)"),
             "至少隔 %g 帧": aim + pause,
             "玩家每秒跑 %g px": tuning(r"RUN_SPEED := ([\d.]+)"),
             "最快每 %g 帧一发": tuning(r"BUSTER_COOLDOWN_TICKS := (\d+)"),

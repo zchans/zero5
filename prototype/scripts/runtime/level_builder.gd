@@ -9,12 +9,13 @@ const Passages := preload("res://scripts/runtime/level_passages.gd")
 const Events := preload("res://scripts/runtime/level_events.gd")
 const Zone := preload("res://scripts/runtime/stage_zone.gd")
 const TERRAIN := {"solid": "#", "ladder": "H"}  # characters of stage_zone.gd
-const TEMPLATES := {"factory_guard": "res://scripts/factory_guard.gd"}
+const Profiles := preload("res://scripts/runtime/level_profiles.gd")
+const TEMPLATES := {"armored_guard": "res://scripts/factory_guard.gd", "factory_guard": "res://scripts/factory_guard.gd"}
 const BOSSES := {"factory_hellbat": "res://scripts/factory_hellbat.gd"}
 # Properties of each kind: the values to choose from, or a type and the least value.
 const KINDS := {
-	"player_start": {},
-	"guard": {"template": TEMPLATES, "patrol": [TYPE_FLOAT, 1], "cooldown": [TYPE_INT, 0], "group": [TYPE_STRING, ""], "wave": [TYPE_INT, 1]},
+	"player_start": {"loadout": Profiles.LOADOUTS},
+	"guard": {"template": TEMPLATES, "frame": Profiles.OPTIONS, "fire": Profiles.OPTIONS, "patrol": [TYPE_FLOAT, 1], "cooldown": [TYPE_INT, 0], "group": [TYPE_STRING, ""], "wave": [TYPE_INT, 1]},
 	"pad": {},
 	"exit": {"style": Passages.STYLES, "target": [TYPE_STRING, ""], "gate": Passages.GATES},
 	"boss": {"template": BOSSES, "dash": [TYPE_INT, 48], "group": [TYPE_STRING, ""], "wave": [TYPE_INT, 1]},
@@ -32,6 +33,8 @@ const PAD_HEIGHT := 6
 # From the feet of a boss to its origin.
 const BOSS_ORIGIN := Vector2(0, -3)
 
+var guard_profiles := {}
+var main_weapon := "settings"
 var source: String
 var level := {}
 var route: Passages
@@ -82,6 +85,9 @@ func _build() -> void:
 			if item.kind == "exit" and key == "target": _check_target(named, item.id, key, ["player_start"])
 			elif REFERENCES.has(key): _check_target(named, item.id, key, REFERENCES[key], item.id.get_slice(".", 0))
 	if problems: return
+	for item: Dictionary in _items:
+		if item.kind == "guard": guard_profiles[item.id] = item.properties
+		if item.id == level.start: main_weapon = item.properties.loadout
 	events = Events.new(level)
 	var made := Passages.new(level, _zone, _whole, events)
 	for problem in made.problems: problems.append(_say("关卡", problem))
@@ -107,7 +113,8 @@ func _object(item: Dictionary) -> void:
 func _properties(values: Dictionary, specs: Dictionary, place: String) -> void:
 	for key: String in specs:
 		if values.has(key): continue
-		if ADDED.has(key): values[key] = ADDED[key]
+		if Profiles.DEFAULTS.has(key): values[key] = Profiles.DEFAULTS[key]
+		elif ADDED.has(key): values[key] = ADDED[key]
 		else: problems.append(_say(place, "缺少属性 %s" % key))
 	for key: String in values:
 		var shown := Loader.shown(values[key])

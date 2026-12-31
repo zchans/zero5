@@ -16,6 +16,8 @@ static var _motions: Dictionary = {}
 
 static func load_frames() -> bool:
 	if not _frames.is_empty(): return true
+	for path: String in SOURCES:
+		if not FileAccess.file_exists(path): return false
 	var data = JSON.parse_string(FileAccess.get_file_as_string(SOURCES[0]))
 	if not data is Dictionary or data.get("data",[]).size() != 15: return false
 	var sheet := Frames.read_keyed(SOURCES[1], Color.BLACK)
@@ -54,7 +56,7 @@ func _target_in_front(max_x: float, max_y: float) -> bool:
 		return false
 	var hud := Vector2(0, HUD_HEIGHT)
 	var view := Rect2(camera.get_screen_center_position() - VIEW / 2 + hud, VIEW - hud)
-	var muzzle := global_position + Vector2(direction * 13, -21)
+	var muzzle := global_position + hunter_muzzle()
 	if not view.has_point(muzzle) or not view.has_point(target.global_position):
 		return false
 	var ray := PhysicsRayQueryParameters2D.create(muzzle, target.global_position, 1)

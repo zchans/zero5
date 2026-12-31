@@ -192,12 +192,16 @@ func _enter(index: int, from_x := -1.0, keep_old := false, by := {}) -> void:
 	_present()
 	queue_redraw()
 
+func _configure_guard(_guard: RmzClassicEnemy, _id: String) -> void:
+	pass
+
 # `spec` is like GUARD of stage_zone.gd.
 func _add_guard(spec: Dictionary) -> RmzClassicEnemy:
 	var guard := preload("res://scripts/factory_guard.gd").new()
 	guard.position = spec.at
 	guard.patrol_distance = spec.patrol
 	guard.set_meta(&"id", spec.id)
+	_configure_guard(guard, spec.id)
 	world.add_child(guard)
 	guard.set_player_target(player)
 	guard.cooldown_ticks = spec.cooldown

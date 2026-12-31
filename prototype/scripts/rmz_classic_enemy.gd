@@ -39,6 +39,16 @@ var animation_tick := 0
 var current_submotion := -1
 var state := &""
 var state_ticks := 0
+var hunter_size: Vector2 = BODY_SIZES[0]
+var hunter_speed := 120.0
+var hunter_rest := 75
+
+func hunter_muzzle() -> Vector2:
+	return Vector2(float(direction) * 13.0, -21.0) * hunter_size / BODY_SIZES[0]
+
+func _body_size() -> Vector2:
+	return hunter_size if kind == Kind.PANTHEON_HUNTER else BODY_SIZES[kind]
+
 var cooldown_ticks := 0
 var origin := Vector2.ZERO
 var flight_velocity := Vector2.ZERO
@@ -142,9 +152,9 @@ func _update_hunter(delta: float) -> void:
 		if state_ticks >= HUNTER_SHOT_TICK and require_continuous_aim and not _hunter_has_target():
 			_set_state(&"patrol", 0, 9)
 		elif state_ticks == HUNTER_SHOT_TICK:
-			_spawn_projectile(Vector2(float(direction) * 120.0, 0), Vector2(float(direction) * 13.0, -21.0))
+			_spawn_projectile(Vector2(float(direction) * hunter_speed, 0), hunter_muzzle())
 		elif state_ticks <= 0:
-			cooldown_ticks = 75
+			cooldown_ticks = hunter_rest
 			_set_state(&"patrol", 0, 9)
 	else:
 		if cooldown_ticks <= 0 and _hunter_has_target():
@@ -220,9 +230,9 @@ func _update_batring(delta: float) -> void:
 
 func _build_collisions() -> void:
 	var body_shape := RectangleShape2D.new()
-	body_shape.size = BODY_SIZES[kind]
+	body_shape.size = _body_size()
 	_body_collision = CollisionShape2D.new()
-	_body_collision.position = Vector2(0, -BODY_SIZES[kind].y * 0.5) if kind != Kind.BATRING else Vector2.ZERO
+	_body_collision.position = Vector2(0, -_body_size().y * 0.5) if kind != Kind.BATRING else Vector2.ZERO
 	_body_collision.shape = body_shape
 	add_child(_body_collision)
 
@@ -232,7 +242,7 @@ func _build_collisions() -> void:
 	_contact_area.monitoring = true
 	_contact_area.monitorable = false
 	var contact_shape := RectangleShape2D.new()
-	contact_shape.size = CONTACT_SIZES[kind]
+	contact_shape.size = hunter_size + Vector2(2, 1) if kind == Kind.PANTHEON_HUNTER else CONTACT_SIZES[kind]
 	_contact_collision = CollisionShape2D.new()
 	_contact_collision.position = _body_collision.position
 	_contact_collision.shape = contact_shape
@@ -309,7 +319,7 @@ func _turn() -> void:
 func _update_floor_probe() -> void:
 	if not is_instance_valid(_floor_probe):
 		return
-	_floor_probe.position = Vector2(float(direction) * (BODY_SIZES[kind].x * 0.5 + 2.0), -2.0)
+	_floor_probe.position = Vector2(float(direction) * (_body_size().x * 0.5 + 2.0), -2.0)
 	_floor_probe.target_position = Vector2(0, 8.0)
 
 
@@ -345,6 +355,8 @@ func _draw() -> void:
 	if texture == null:
 		return
 	var modulate := Color(1.8, 1.8, 1.8) if flash_ticks > 0 and flash_ticks % 2 == 1 else Color.WHITE
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(float(direction * _motion.source_facing), 1.0))
+	var facing := Vector2(float(direction * _motion.source_facing), 1.0)
+	if kind == Kind.PANTHEON_HUNTER: facing *= hunter_size / BODY_SIZES[0]
+	draw_set_transform(Vector2.ZERO, 0.0, facing)
 	draw_texture(texture, -Vector2(_motion.pivot), modulate)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

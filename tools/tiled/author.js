@@ -99,7 +99,8 @@ zero5.push(function (z5) {
     // Outline of an object at a place, relative to the room.
     function box(kind, at, width, height) {
         if (kind.shape !== "point") return [at.x, at.y, width, kind.height || height];
-        const [w, h] = kind.preview.box || [CELL, 2 * CELL];
+        const fallback = kind.preview.box || [CELL, 2 * CELL];
+        const [w, h] = z5.guardBox ? z5.guardBox(at, fallback) : fallback;
         return [Math.round(at.x - w / 2), kind.anchor === "center" ? Math.round(at.y - h / 2) : at.y - h, w, h];
     }
 

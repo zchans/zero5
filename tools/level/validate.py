@@ -346,6 +346,11 @@ class _Reader:
             right, low = (1, 1) if is_point else (width, height)
             if size and not (0 <= x <= size[0] - right and 0 <= y <= size[1] - low):
                 self.error("outside-room", "对象超出房间范围，房间为 %d × %d px。" % tuple(size), pointer, **where)
+        # Keep previous level bytes when no profile override is requested.
+        for key, default in ({"frame": "inherit", "fire": "inherit"} if kind == "guard" else
+                             {"loadout": "settings"} if kind == "player_start" else {}).items():
+            if values.get(key) == default:
+                del values[key]
         entry["properties"] = values
         place = {"tiled_id": tiled_id, "layer_id": where.get("layer_id"), "layer": where["layer"],
                  "canvas": canvas, "pointer": pointer}

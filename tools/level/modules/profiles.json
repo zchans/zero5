@@ -1,0 +1,15 @@
+{
+  "catalog": 1, "module": "profiles", "owner": "ED15",
+  "templates": {
+    "armored_guard": {"label": "重装猎兵", "kind": "guard", "runtime": "prototype/scripts/factory_guard.gd", "assets": "local"}
+  },
+  "extend": {
+    "player_start": {
+      "loadout": {"label": "主武器", "type": "string", "values": ["settings", "buster", "saber"], "default": "settings", "edit": "human"}
+    },
+    "guard": {
+      "frame": {"label": "体型与受击框", "type": "string", "values": ["inherit", "standard", "heavy"], "default": "inherit", "edit": "human"},
+      "fire": {"label": "射击模式", "type": "string", "values": ["inherit", "standard", "heavy"], "default": "inherit", "edit": "human"}
+    }
+  }
+}

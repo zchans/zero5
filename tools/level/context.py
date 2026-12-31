@@ -441,7 +441,8 @@ def build(draft, selection, checked=None):
         "nearby": {"area": around, "objects": nearby, "terrain": [
             {"kind": part["kind"], "rect": cut} for part in scope.room["terrain"] for cut in [_cut(part["rect"], around)] if cut]},
         "used_ids": [item["id"] for item in scope.room["objects"]],
-        "rules": RULES,
+        "rules": [rule.replace("两枪至少隔 107 帧，改不了。", "标准射击两枪至少隔 107 帧。重装体型宽 24、高 36 px，枪口高 25.2 px。重装射击每秒 90 px，两枪至少隔 137 帧。armored_guard 默认两项都用重装，frame 和 fire 可分别覆盖。")
+                  for rule in RULES] if "armored_guard" in draft.registry["templates"] else RULES,
         "findings": _findings(checked, scope, problems) if checked is not None else [],
         "answer": {
             "limits": {"ops": scope.limit, "groups": GROUPS, "needs": "可省略", "reason": "一行，最多 %d 个字" % REASON, "name": "一行，最多 %d 个字" % NAME},

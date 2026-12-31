@@ -744,10 +744,15 @@ func active_loadout_id() -> String:
 	return "A"
 
 
+var level_weapon := "settings"
+
 func equipped_weapon(slot: String) -> String:
 	var normalized_slot := slot.to_lower()
 	if normalized_slot != "main" and normalized_slot != "sub":
 		return ""
+	if level_weapon != "settings":
+		if normalized_slot == "main": return level_weapon
+		return "saber" if level_weapon == "buster" else "buster"
 	var settings := _settings_service()
 	if settings != null and settings.has_method("get_loadout_weapon"):
 		var weapon := String(settings.call("get_loadout_weapon", active_loadout_id(), normalized_slot)).to_lower()

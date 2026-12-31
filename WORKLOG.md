@@ -596,3 +596,13 @@
 - 额度　未知，平台未提供可信剩余额度，按不足处理，推送核验后暂停。
 - 下一步　按 list 核对队列，ED15、ED17 可以领取。
 - 整合　claude/ed12-events-179806601218729 的 aace386 按用户授权直接压缩合入 main，基线 c57ce9c，未经 Codex 审核。
+
+## 2026-12-31T15:30:02Z | ED15 | Codex-Yuka | 已完成
+- 开始时间　2026-12-31T15:21:25Z
+- 基线　agent/Codex-Yuka-ED15-b0b1f4dc 从 b0b1f4dc 领取提交开始。
+- 改动　新增重装守卫模板与独立体型、射击预设，统一真实碰撞框、预览和枪口。出生点指定主副武器，不写设置。批量切换前列出实例，工具支持跨地图列引用。沿用已有动作资源，地图不能传脚本或资源路径。
+- 文件　prototype/scripts/runtime/level_profiles.gd 和 level_builder.gd 负责登记与校验，level_stage、repair_lab、player、factory_guard、rmz_classic_enemy 应用数值。tools/level 和 tools/tiled 下的 profiles、author、validate、context 负责编辑和导出。复测见 tools/level/PROFILES.md。
+- 验证　bash tools/cloud_smoke.sh 33 项通过，默认关卡 30/60/120/144 FPS 各 122 检查，轨迹 682956586。Godot 4.7 运行 level_profiles_test.gd 验证实际射击和主攻击键。check.py 检查临时重装 demo 与 ambush 无问题。隔离守卫素材后 level.tscn 显示恢复提示。python3 -B -m unittest 覆盖 test_level_profiles、test_level_play.Shots、test_level_context、test_level_catalog、test_level_export_errors、test_level_demo 共 59 项通过，含 Node 模拟 Tiled 批量操作。
+- 遗留　未安装 Tiled，未验证真实面板。首次全量 Python 测试有导入未完成和旧参数匹配错误，相关专项复测通过。tools.tests.test_level_assistant.Stopping.test_cancel 在基线与本分支清理子进程时均报 flush of closed file，未修改该无关用例，未重跑全量。
+- 额度　未知，无法可靠读取余量，按不足处理，本轮只交接 ED15。
+- 下一步　ED15 审核者按 tools/level/PROFILES.md 在 Tiled 试改守卫 A，核对预览、批量确认和撤销，再整合分支。

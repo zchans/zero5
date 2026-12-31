@@ -56,6 +56,9 @@ func _missing_art() -> String:
 
 # --- encounters and events ------------------------------------------------------------
 
+func _configure_guard(guard: RmzClassicEnemy, id: String) -> void:
+	Builder.Profiles.apply(guard, loaded.guard_profiles[id])
+
 func _enter(index: int, from_x := -1.0, keep_old := false, by := {}) -> void:
 	# What events did to the exits ends with the visit.
 	for way: Dictionary in route.ways(index): way.gate = way.given
@@ -63,6 +66,7 @@ func _enter(index: int, from_x := -1.0, keep_old := false, by := {}) -> void:
 	ended_by = ""
 	super(index, from_x, keep_old, by)
 	if process_mode == PROCESS_MODE_DISABLED: return
+	player.level_weapon = loaded.main_weapon
 	signs = Node2D.new()
 	signs.draw.connect(_draw_signs)
 	world.add_child(signs)
