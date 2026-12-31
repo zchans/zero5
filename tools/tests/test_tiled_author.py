@@ -978,5 +978,44 @@ class Modules(InTiled, unittest.TestCase):
         self.assert_registry()
 
 
+class GuardDrag(InTiled, unittest.TestCase):
+    module = "tools/level/modules/profiles.json"
+    extra = {module: (ROOT / module).read_text(encoding="utf-8")}
+    script = r"""
+run("guard_drag", () => {
+    const m = tiled.activeAsset, guard = obj(m, "intro.guard-a"), t = a.tool;
+    a.show(m);
+    a.setMode("");
+    guard.setProperty("template", "armored_guard");
+    const picture = z.picture, frames = [];
+    z.picture = (...args) => {
+        const overlay = picture(...args), draw = overlay.frame;
+        overlay.frame = (...rect) => { frames.push(rect.slice(0, 4)); draw(...rect); };
+        return overlay;
+    };
+    try {
+        const drag = x => {
+            t.mouseMoved(96 + guard.x, 64 + guard.y - 10, 0);
+            t.mousePressed(1, 96 + guard.x, 64 + guard.y - 10, 0);
+            frames.length = 0;
+            t.mouseMoved(96 + x, 64 + guard.y - 10, SHIFT);
+            const ghost = frames[frames.length - 1];
+            t.mouseReleased();
+            return [ghost, at(guard)];
+        };
+        const heavy = drag(200);
+        guard.setProperty("frame", "standard");
+        return [heavy, drag(224)];
+    } finally { z.picture = picture; }
+});
+"""
+
+    def test_drag_uses_template_and_local_frame(self):
+        self.assertEqual(self.record("guard_drag"), [
+            [[188, 108, 24, 36], [200, 144]],
+            [[215, 114, 18, 30], [224, 144]],
+        ])
+
+
 if __name__ == "__main__":
     unittest.main()

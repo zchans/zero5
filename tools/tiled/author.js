@@ -97,10 +97,10 @@ zero5.push(function (z5) {
     }
 
     // Outline of an object at a place, relative to the room.
-    function box(kind, at, width, height) {
+    function box(kind, at, width, height, object = at) {
         if (kind.shape !== "point") return [at.x, at.y, width, kind.height || height];
         const fallback = kind.preview.box || [CELL, 2 * CELL];
-        const [w, h] = z5.guardBox ? z5.guardBox(at, fallback) : fallback;
+        const [w, h] = z5.guardBox ? z5.guardBox(object, fallback) : fallback;
         return [Math.round(at.x - w / 2), kind.anchor === "center" ? Math.round(at.y - h / 2) : at.y - h, w, h];
     }
 
@@ -469,7 +469,7 @@ zero5.push(function (z5) {
         const mark = (kind, at, w, tall, range, strong) => {
             const rgb = parseInt(kind.preview.color.slice(1), 16);
             const alpha = a => (a * 0x1000000 + rgb) >>> 0;
-            const [x, y, bw, bh] = box(kind, at, w, tall);
+            const [x, y, bw, bh] = box(kind, at, w, tall, at === ghost && drag ? drag.object : at);
             if (range) {
                 fill(at.x - range, at.y - 2, 2 * range, 2, alpha(strong ? 255 : 210));
                 for (const side of [-1, 1]) fill(at.x + side * range - 1, at.y - 8, 2, 8, alpha(strong ? 255 : 210));

@@ -606,3 +606,13 @@
 - 遗留　未安装 Tiled，未验证真实面板。首次全量 Python 测试有导入未完成和旧参数匹配错误，相关专项复测通过。tools.tests.test_level_assistant.Stopping.test_cancel 在基线与本分支清理子进程时均报 flush of closed file，未修改该无关用例，未重跑全量。
 - 额度　未知，无法可靠读取余量，按不足处理，本轮只交接 ED15。
 - 下一步　ED15 审核者按 tools/level/PROFILES.md 在 Tiled 试改守卫 A，核对预览、批量确认和撤销，再整合分支。
+
+## 2026-12-31T15:45:32Z | ED15 | Codex-Yuka | 已完成
+- 开始时间　2026-12-31T15:43:51Z
+- 基线　agent/Codex-Yuka-ED15-b0b1f4dc 的 ddcb687，原领取 b0b1f4dc 已再次核验。
+- 改动　拖动中的临时坐标对象缺少模板属性。轮廓位置仍跟随鼠标，尺寸改从原对象读取。
+- 文件　tools/tiled/author.js 与 tools/tests/test_tiled_author.py 的 GuardDrag 用例。
+- 验证　Tiled 1.12.2 离屏编辑器在 demo.tmj 模拟按下、移动、松开，修复前重装框 18×30，修复后 24×36，标准覆盖 18×30，落点均正确。test_tiled_author 与上轮 59 项合计 100 项通过。Godot 4.7 的 level_profiles_test 和 60 FPS level_play_test 通过，122 项检查，轨迹 682956586。
+- 遗留　未人工目视拖动，未测 Windows、macOS、手柄或音频。未重跑全量套件，基线已有的早跳冲刺和关闭输入流异常不在此次改动范围内。
+- 额度　未知，沿用本轮授权完成原任务修正，没有实时余量读数，不另领任务。
+- 下一步　ED15 由主 Agent 审核 tools/tiled/author.js 的拖动轮廓改动，整合时保留其他任务修改。
