@@ -60,7 +60,7 @@
 | ED12 | P2 | 已完成 | Claude | 遭遇组、波次与事件 | scripts/runtime/level_events.gd、../tools/tiled/events.js [任务书](tasks/EDITOR.md#ed12) | ED11 | 进区刷怪、清场开门、首领阶段和重试可回放，循环触发受限 | 大 | 2026-12-24T00:19:27Z |
 | ED13 | P2 | 进行中 | Gemini | 机关、危险区与道具 | scripts/runtime/level_props.gd、../tools/tiled/props.js [任务书](tasks/EDITOR.md#ed13) | ED10 | 配置梯子、双向传送带、移动台、尖刺、拾取与检查点，切区恢复正确 | 大 | — |
 | ED14 | P2 | 待领取 | — | 镜头、分层动画与声音 | scripts/runtime/level_presentation.gd、../tools/tiled/presentation.js [任务书](tasks/EDITOR.md#ed14) | ED11、ED13 | 能配镜头边界、背景循环、提示、音乐及音效，暂停、过门和重试不残留 | 中 | — |
-| ED15 | P2 | 待领取 | — | 角色、武器与行为模板 | scripts/runtime/level_profiles.gd、../tools/tiled/profiles.js [任务书](tasks/EDITOR.md#ed15) | ED10 | 玩家初始装备、敌人尺寸、弹体和行为参数按模板生效，越界属性被拒，默认手感不变 | 中 | — |
+| ED15 | P2 | 进行中 | Codex-Yuka | 角色、武器与行为模板 | scripts/runtime/level_profiles.gd、../tools/tiled/profiles.js [任务书](tasks/EDITOR.md#ed15) | ED10 | 玩家初始装备、敌人尺寸、弹体和行为参数按模板生效，越界属性被拒，默认手感不变 | 中 | — |
 | ED16 | P2 | 待领取 | — | 复用组合与 AI 布局方案 | ../tools/level/prefabs.py、../tools/tiled/prefabs.js [任务书](tasks/EDITOR.md#ed16) | ED12、ED13、ED14、ED15 | 复制房间重映射内部引用，保留外部端口约束，AI 可在锁定的两端之间提两案 | 大 | — |
 | ED17 | P2 | 待领取 | — | 内容分发隔离与构建检查 | ../tools/build_playtest_pack.gd、../tools/check_playtest_pack.gd、../tools/build_playtest.sh [任务书](tasks/EDITOR.md#ed17) | ED10、QA04 | 工具、草稿和提案不入两包，私有配置不入便携包，误打包反例被拒 | 中 | — |
 | ED18 | P2 | 待领取 | — | 工厂单区迁移试验 | ../tools/level/import_factory.py、scripts/runtime/factory_map.gd、scripts/repair_lab.gd [任务书](tasks/EDITOR.md#ed18) | ED16、ED17、ART01、ART02 | 第 01 区用新数据重放，地形、两个守卫、出口与重试对齐，有明确回退路径 | 中 | — |
