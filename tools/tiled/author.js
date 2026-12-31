@@ -448,6 +448,7 @@ zero5.push(function (z5) {
 
     // --- drawing on the canvas -------------------------------------------------------
 
+    let drag = null;
     const view = { seen: "", problems: "", shown: "" };
 
     function draw(map, room, ghost) {
@@ -500,7 +501,6 @@ zero5.push(function (z5) {
 
     // Mouse positions are those of the canvas, objects those of their room.
     const PAINT = "paint:";   // a mode with the class of terrain after it, or nothing to clear
-    let drag = null;
     const painting = () => mode.startsWith(PAINT);
 
     function roomAt(map, x, y) {

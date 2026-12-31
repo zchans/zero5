@@ -616,3 +616,13 @@
 - 遗留　未人工目视拖动，未测 Windows、macOS、手柄或音频。未重跑全量套件，基线已有的早跳冲刺和关闭输入流异常不在此次改动范围内。
 - 额度　未知，沿用本轮授权完成原任务修正，没有实时余量读数，不另领任务。
 - 下一步　ED15 由主 Agent 审核 tools/tiled/author.js 的拖动轮廓改动，整合时保留其他任务修改。
+
+## 2026-12-31T21:10:50Z | ED15 | Codex-Yuka | 已完成
+- 开始时间　2026-12-31T21:10:16Z
+- 基线　agent/Codex-Yuka-ED15-b0b1f4dc 的 f9f47ca，main 领取记录 b0b1f4dc 已核验。
+- 改动　将 drag 的声明移到 draw 前，保持初始化值及拖动逻辑。
+- 文件　tools/tiled/author.js。
+- 验证　Tiled 1.12.2 离屏运行 GuardDrag，声明顺序警告由两条降为零，轮廓和落点不变。test_tiled_author 与 ED15 专项共 100 项通过。Godot 4.7 的 level_profiles_test 通过，level_play_test 在 60 FPS 下 122 项通过，轨迹 682956586。
+- 遗留　独立验收在 f9f47ca 确认真实鼠标拖动通过。分别导入后，Python 全量基线 674 项中 19 失败、5 错误，ED15 679 项中 14 失败、5 错误，未发现新增失败用例。Busy 初始化超时，相关断言未覆盖。本轮未重跑全量，未改基线低帧率早跳冲刺及关闭 stdin 清理异常。
+- 额度　未知，本轮无实时读数，完成指定修正后暂停。
+- 下一步　ED15 交主 Agent 审核 tools/tiled/author.js 的声明位置和交接记录。
